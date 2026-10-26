@@ -23,8 +23,13 @@ export function MarketSessionProvider({ identityKey, children }) {
     return snapshot
   }, [identityKey])
 
-  const writeWatchlist = useCallback(({ quotes, selectedSymbol } = {}) => {
-    const snapshot = { identityKey, quotes, selectedSymbol: normalizeMarketSessionSymbol(selectedSymbol), capturedAt: new Date().toISOString() }
+  const writeWatchlist = useCallback(({ quotes, selectedSymbol, selectedGroup, nextRefreshAt } = {}) => {
+    const reusableQuotes = (Array.isArray(quotes) ? quotes : []).filter((quote) => isReusableQuoteEvidence(quote))
+    const requestedSymbol = normalizeMarketSessionSymbol(selectedSymbol)
+    const reusableSelectedSymbol = reusableQuotes.some((quote) => normalizeMarketSessionSymbol(quote.symbol) === requestedSymbol)
+      ? requestedSymbol
+      : normalizeMarketSessionSymbol(reusableQuotes[0]?.symbol)
+    const snapshot = { identityKey, quotes: reusableQuotes, selectedSymbol: reusableSelectedSymbol, selectedGroup, nextRefreshAt, capturedAt: new Date().toISOString() }
     if (!identityKey || !isReusableWatchlistSnapshot(snapshot)) return false
     snapshotRef.current = immutableSnapshot(snapshot)
     return true

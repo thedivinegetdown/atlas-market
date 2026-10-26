@@ -1630,6 +1630,42 @@ h1 {
   overflow-x: auto;
 }
 
+.watchlist-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.watchlist-groups button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+
+.watchlist-groups span,
+.watchlist-pacing,
+.watchlist-research-only {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.watchlist-research-only {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.watchlist-research-only h4,
+.watchlist-research-only p {
+  margin: 0;
+}
+
+.watchlist-research-only p {
+  margin-top: 6px;
+}
+
 .panel-actions h3 {
   font-size: 18px;
 }

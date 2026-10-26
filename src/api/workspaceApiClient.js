@@ -153,8 +153,8 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       })
       return response.atlasAi
     },
-    getWatchlist() {
-      return request('watchlist', {}, 'Unable to load watchlist')
+    getWatchlist(group = 'core') {
+      return request('watchlist', { group }, 'Unable to load watchlist')
     },
 
     getHealth() {

@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { workspaceApiClient } from '../api/workspaceApiClient.js'
 import { createPollingSubscription } from '../../lib/market/pollingSubscription.js'
+import {
+  getWatchlistSecurities,
+  normalizeWatchlistGroup,
+  RESEARCH_ONLY_SECURITIES,
+  WATCHLIST_GROUPS,
+} from '../../lib/market/longTermWatchlist.js'
 
-const defaultSymbols = ['SPY', 'QQQ', 'AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'META']
+const defaultSymbols = getWatchlistSecurities(WATCHLIST_GROUPS.CORE).map((item) => item.symbol)
 const emptyQuotes = []
+const PROVIDER_MINUTE_MS = 60 * 1000
 
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : 'Unable to load market data'
@@ -26,51 +33,90 @@ function getMockOnlyMessage(response, quotes) {
   return `${base} Provider failure classification: unavailable.`
 }
 
+function mergeGroupQuotes(current, next, group) {
+  const groupSymbols = new Set(getWatchlistSecurities(group).map((item) => item.symbol))
+  return [...current.filter((quote) => !groupSymbols.has(quote.symbol)), ...next]
+}
+
 export function useWatchlist({
   initialQuotes = emptyQuotes,
   initialSymbol = defaultSymbols[0],
+  initialGroup = WATCHLIST_GROUPS.CORE,
+  initialNextRefreshAt = null,
   pollingIntervalMs = null,
   autoLoad = true,
   onSnapshot,
+  providerMinuteMs = PROVIDER_MINUTE_MS,
 } = {}) {
+  const normalizedInitialGroup = normalizeWatchlistGroup(initialGroup) ?? WATCHLIST_GROUPS.CORE
   const [quotes, setQuotes] = useState(initialQuotes)
   const [selectedSymbol, setSelectedSymbol] = useState(initialSymbol)
+  const [selectedGroup, setSelectedGroup] = useState(normalizedInitialGroup)
   const [isLoading, setIsLoading] = useState(autoLoad && initialQuotes.length === 0)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [error, setError] = useState(null)
+  const [nextRefreshAt, setNextRefreshAt] = useState(Number(initialNextRefreshAt) || 0)
+  const [isPacing, setIsPacing] = useState(Boolean(Number(initialNextRefreshAt)))
+  const autoLoadStarted = useRef(false)
 
-  const fetchQuotes = useCallback(async () => {
+  const fetchQuotes = useCallback(async (group = selectedGroup) => {
+    const normalizedGroup = normalizeWatchlistGroup(group)
+    if (!normalizedGroup) return []
+    if (Date.now() < nextRefreshAt) {
+      setError('Provider pacing is active. Wait for the next provider minute before refreshing another Watchlist group.')
+      return []
+    }
+    setIsPacing(false)
+
+    const reservedUntil = Date.now() + providerMinuteMs
     setIsRefreshing(true)
     setError(null)
 
     try {
-      const response = await workspaceApiClient.getWatchlist()
-      const nextQuotes = response.quotes ?? []
-      const nextSelectedSymbol = nextQuotes.some((quote) => quote.symbol === selectedSymbol)
+      const response = await workspaceApiClient.getWatchlist(normalizedGroup)
+      const nextGroupQuotes = response.quotes ?? []
+      const pacedUntil = Number(response.acquisition?.requestedCredits) > 0 ? reservedUntil : nextRefreshAt
+      if (pacedUntil > nextRefreshAt) {
+        setNextRefreshAt(pacedUntil)
+        setIsPacing(true)
+      }
+      const groupSecurities = getWatchlistSecurities(normalizedGroup)
+      const nextSelectedSymbol = groupSecurities.some((item) => item.symbol === selectedSymbol)
         ? selectedSymbol
-        : nextQuotes[0]?.symbol ?? selectedSymbol
-      setQuotes(nextQuotes)
-      setError(getMockOnlyMessage(response, nextQuotes))
-      if (nextSelectedSymbol !== selectedSymbol) setSelectedSymbol(nextSelectedSymbol)
-      onSnapshot?.({ quotes: nextQuotes, selectedSymbol: nextSelectedSymbol })
-
-      return nextQuotes
+        : groupSecurities[0]?.symbol ?? selectedSymbol
+      setQuotes((current) => {
+        const mergedQuotes = mergeGroupQuotes(current, nextGroupQuotes, normalizedGroup)
+        onSnapshot?.({ quotes: mergedQuotes, selectedSymbol: nextSelectedSymbol, selectedGroup: normalizedGroup, nextRefreshAt: pacedUntil })
+        return mergedQuotes
+      })
+      setSelectedSymbol(nextSelectedSymbol)
+      setError(getMockOnlyMessage(response, nextGroupQuotes))
+      return nextGroupQuotes
     } catch (fetchError) {
+      setNextRefreshAt(reservedUntil)
+      setIsPacing(true)
       setError(getErrorMessage(fetchError))
       return []
     } finally {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [onSnapshot, selectedSymbol])
+  }, [nextRefreshAt, onSnapshot, providerMinuteMs, selectedGroup, selectedSymbol])
 
   useEffect(() => {
-    if (initialQuotes.length > 0 || !autoLoad) return
+    const remaining = nextRefreshAt - Date.now()
+    const timeoutId = setTimeout(() => setIsPacing(false), Math.max(0, remaining))
+    return () => clearTimeout(timeoutId)
+  }, [nextRefreshAt])
+
+  useEffect(() => {
+    if (initialQuotes.length > 0 || !autoLoad || autoLoadStarted.current) return
+    autoLoadStarted.current = true
 
     if (pollingIntervalMs) {
       const subscription = createPollingSubscription({
         intervalMs: pollingIntervalMs,
-        fetcher: fetchQuotes,
+        fetcher: () => fetchQuotes(selectedGroup),
         onError: (subscriptionError) => setError(getErrorMessage(subscriptionError)),
       })
       subscription.start()
@@ -78,29 +124,44 @@ export function useWatchlist({
     }
 
     let active = true
-    void Promise.resolve().then(() => active && fetchQuotes())
+    void Promise.resolve().then(() => active && fetchQuotes(selectedGroup))
     return () => { active = false }
-  }, [autoLoad, fetchQuotes, initialQuotes, pollingIntervalMs])
+  }, [autoLoad, fetchQuotes, initialQuotes, pollingIntervalMs, selectedGroup])
 
   const selectedQuote = useMemo(() => {
-    return quotes.find((quote) => quote.symbol === selectedSymbol) ?? quotes[0] ?? null
+    return quotes.find((quote) => quote.symbol === selectedSymbol) ?? null
   }, [quotes, selectedSymbol])
 
   const selectSymbol = useCallback((symbol) => {
     if (symbol) {
       setSelectedSymbol(symbol)
-      onSnapshot?.({ quotes, selectedSymbol: symbol })
+      onSnapshot?.({ quotes, selectedSymbol: symbol, selectedGroup, nextRefreshAt })
     }
-  }, [onSnapshot, quotes])
+  }, [nextRefreshAt, onSnapshot, quotes, selectedGroup])
+
+  const selectGroup = useCallback((group) => {
+    const normalizedGroup = normalizeWatchlistGroup(group)
+    if (!normalizedGroup) return
+    const firstSymbol = getWatchlistSecurities(normalizedGroup)[0]?.symbol
+    setSelectedGroup(normalizedGroup)
+    if (firstSymbol) setSelectedSymbol(firstSymbol)
+    onSnapshot?.({ quotes, selectedSymbol: firstSymbol, selectedGroup: normalizedGroup, nextRefreshAt })
+  }, [nextRefreshAt, onSnapshot, quotes])
 
   return {
     quotes,
     selectedSymbol,
     setSelectedSymbol: selectSymbol,
     selectedQuote,
+    selectedGroup,
+    setSelectedGroup: selectGroup,
+    securities: getWatchlistSecurities(selectedGroup),
+    researchOnly: RESEARCH_ONLY_SECURITIES,
     isLoading,
     isRefreshing,
+    isPacing,
+    nextRefreshAt,
     error,
-    refresh: fetchQuotes,
+    refresh: () => fetchQuotes(selectedGroup),
   }
 }

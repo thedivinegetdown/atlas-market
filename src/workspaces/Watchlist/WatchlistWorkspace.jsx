@@ -10,6 +10,8 @@ export default function WatchlistWorkspace() {
   const watchlist = useWatchlist({
     initialQuotes: restoredWatchlist?.quotes,
     initialSymbol: restoredWatchlist?.selectedSymbol,
+    initialGroup: restoredWatchlist?.selectedGroup,
+    initialNextRefreshAt: restoredWatchlist?.nextRefreshAt,
     autoLoad: !restoredWatchlist,
     onSnapshot: marketSession?.writeWatchlist,
   })
@@ -29,6 +31,12 @@ export default function WatchlistWorkspace() {
           selectedSymbol={watchlist.selectedSymbol}
           onSelectSymbol={watchlist.setSelectedSymbol}
           onOpenSymbol={openResearch}
+          securities={watchlist.securities}
+          researchOnly={watchlist.researchOnly}
+          selectedGroup={watchlist.selectedGroup}
+          onSelectGroup={watchlist.setSelectedGroup}
+          pacing={watchlist.isPacing}
+          nextRefreshAt={watchlist.nextRefreshAt}
           refreshing={watchlist.isRefreshing}
           loading={watchlist.isLoading}
           error={watchlist.error}

@@ -74,8 +74,14 @@ const defaultPanelQuote = {
 
 export function WatchlistPanel({
   quotes,
+  securities,
+  researchOnly,
   selectedSymbol,
   onSelectSymbol,
+  selectedGroup,
+  onSelectGroup,
+  pacing,
+  nextRefreshAt,
   refreshing,
   loading,
   error,
@@ -94,11 +100,25 @@ export function WatchlistPanel({
   const resolvedError = error ?? (!hasControlledQuotes ? fallback.error : null)
   const resolvedOnRefresh = onRefresh ?? fallback.refresh
   const resolvedOnSelect = onSelectSymbol ?? fallback.setSelectedSymbol
+  const resolvedSecurities = securities ?? (!hasControlledQuotes ? fallback.securities : resolvedQuotes)
+  const resolvedResearchOnly = researchOnly ?? (!hasControlledQuotes ? fallback.researchOnly : [])
+  const resolvedGroup = selectedGroup ?? fallback.selectedGroup
+  const resolvedOnSelectGroup = onSelectGroup ?? fallback.setSelectedGroup
+  const resolvedPacing = pacing ?? fallback.isPacing
+  const resolvedNextRefreshAt = nextRefreshAt ?? fallback.nextRefreshAt
   const [sortKey, setSortKey] = useState(initialSortKey)
   const [direction, setDirection] = useState(sortDirection)
 
   const displayQuotes = useMemo(() => {
-    return [...(resolvedQuotes ?? [])].sort((left, right) => {
+    const quoteBySymbol = new Map((resolvedQuotes ?? []).map((quote) => [quote.symbol, quote]))
+    const rows = (resolvedSecurities?.length ? resolvedSecurities : resolvedQuotes ?? []).map((security) => {
+      const symbol = security.symbol
+      const quote = quoteBySymbol.get(symbol)
+      return quote
+        ? { ...security, ...quote, evidenceAvailable: quote.provenance?.dataStatus !== 'UNAVAILABLE' }
+        : { ...security, symbol, evidenceAvailable: false, provenance: { provider: 'unknown', dataStatus: 'UNAVAILABLE', sourceObservedAt: null, observedAt: null, fallbackUsed: false, mock: false } }
+    })
+    return rows.sort((left, right) => {
       const leftValue = sortKey === 'symbol' ? left?.symbol ?? '' : Number(left?.[sortKey] ?? 0)
       const rightValue = sortKey === 'symbol' ? right?.symbol ?? '' : Number(right?.[sortKey] ?? 0)
       const result = typeof leftValue === 'string'
@@ -107,13 +127,13 @@ export function WatchlistPanel({
 
       return direction === 'asc' ? result : -result
     })
-  }, [direction, resolvedQuotes, sortKey])
+  }, [direction, resolvedQuotes, resolvedSecurities, sortKey])
 
   const quotesWithSignals = useMemo(() => {
     return displayQuotes.map((quote) => ({
       ...quote,
-      signal: signalEngine.evaluateQuote(quote),
-      trendDirection: getTrendDirection(quote),
+      signal: quote.evidenceAvailable ? signalEngine.evaluateQuote(quote) : { action: 'UNAVAILABLE' },
+      trendDirection: quote.evidenceAvailable ? getTrendDirection(quote) : 'N/A',
     }))
   }, [displayQuotes])
 
@@ -145,11 +165,18 @@ export function WatchlistPanel({
           >
             {direction === 'asc' ? 'Ascending' : 'Descending'}
           </button>
-          <button type="button" aria-label="Refresh watchlist" onClick={resolvedOnRefresh}>
+          <button type="button" aria-label="Refresh watchlist" onClick={resolvedOnRefresh} disabled={resolvedRefreshing || resolvedPacing}>
             {resolvedRefreshing ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
       </div>
+
+      <div className="watchlist-groups" role="group" aria-label="Watchlist research group">
+        <button type="button" aria-pressed={resolvedGroup === 'core'} onClick={() => resolvedOnSelectGroup('core')}>Core watchlist</button>
+        <button type="button" aria-pressed={resolvedGroup === 'long-term'} onClick={() => resolvedOnSelectGroup('long-term')}>Long-term additions</button>
+        <span>{resolvedGroup === 'core' ? 'Eight-credit core batch' : 'Six-credit long-term batch'}</span>
+      </div>
+      {resolvedPacing ? <p className="watchlist-pacing" role="status">Provider pacing active until {new Date(resolvedNextRefreshAt).toLocaleTimeString()}. Another group will not refresh in this provider minute.</p> : null}
 
       <div className="table-card">
         <table>
@@ -157,6 +184,7 @@ export function WatchlistPanel({
           <thead>
             <tr>
               <th>Symbol</th>
+              <th>Research class</th>
               <th>Last price</th>
               <th>Daily %</th>
               <th>Daily $</th>
@@ -187,14 +215,15 @@ export function WatchlistPanel({
                     {quote.symbol}
                   </button>
                 </td>
-                <td>{formatCurrency(quote.price)}</td>
+                <td>{quote.researchClass ?? 'Research security'}</td>
+                <td>{quote.evidenceAvailable ? formatCurrency(quote.price) : 'N/A'}</td>
                 <td className={Number(quote.changePercent ?? 0) >= 0 ? 'positive' : 'negative'}>
-                  {formatPercent(quote.changePercent)}
+                  {quote.evidenceAvailable ? formatPercent(quote.changePercent) : 'N/A'}
                 </td>
                 <td className={Number(quote.change ?? 0) >= 0 ? 'positive' : 'negative'}>
-                  {formatCurrency(quote.change)}
+                  {quote.evidenceAvailable ? formatCurrency(quote.change) : 'N/A'}
                 </td>
-                <td>{formatNumber(quote.volume)}</td>
+                <td>{quote.evidenceAvailable ? formatNumber(quote.volume) : 'N/A'}</td>
                 <td>{quote.trendDirection}</td>
                 <td><span className={`signal-badge ${quote.signal.action.toLowerCase()}`}>{quote.signal.action}</span></td>
                 <td><MarketDataStatus provenance={quote.provenance} compact /></td>
@@ -206,6 +235,10 @@ export function WatchlistPanel({
         {resolvedError ? <StateMessage type="error">{resolvedError}</StateMessage> : null}
         {!resolvedLoading && !resolvedError && quotesWithSignals.length === 0 ? <EmptyState label={autoLoad ? 'No watchlist symbols available.' : 'Watchlist data has not been requested.'} /> : null}
       </div>
+      <section className="watchlist-research-only" aria-label="Research-only securities">
+        <h4>Research-only identity pending</h4>
+        {resolvedResearchOnly.map((security) => <p key={security.symbol}><strong>{security.symbol}</strong> — {security.issuer}. {security.reason}</p>)}
+      </section>
     </div>
   )
 }
