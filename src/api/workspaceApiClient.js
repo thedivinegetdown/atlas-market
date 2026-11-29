@@ -190,6 +190,15 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       })
     },
 
+    getInvestmentAccountContext(decisionDomain) {
+      return request('investment-account-contexts', { organizationId: 'org-atlas-local', decisionDomain }, 'Unable to load investment account context')
+    },
+
+    saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings }) {
+      return request('investment-account-contexts', {}, 'Unable to save investment account context', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, reviewConfirmed: true } })
+    },
+
     getStrategySuitability(symbol, timeframe = '1D') {
       return request('strategy-suitability', { symbol, timeframe }, 'Unable to load strategy suitability')
     },

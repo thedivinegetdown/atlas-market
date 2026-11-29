@@ -77,6 +77,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Portfolio defaults to the long-term Roth IRA planning context. Existing Atlas `paper-portfolio` positions, performance and exits appear only inside the swing workflow with an explicit statement that they are not Fidelity holdings or cash.
 - Both contexts preserve manual Owner execution and `LIVE_BROKER_EXECUTION=NEVER`; no brokerage connection, credentials, database mutation or financial operation is introduced.
 - Workflow-focused validation: 19 tests passed across domain, UI, paper-exit and responsive workspace behavior. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline.
+- Separate workflow checkpoint: `63df9a77661aa6de64a1d9bc8fc0000c447318d5`.
+- An authenticated `investment-account-contexts` GET/POST boundary now derives the account exclusively from the decision domain, validates bounded cash/contribution/holding snapshots, and saves immutable content-addressed snapshots in existing tenant/team/user-scoped operator storage.
+- Writes require Owner/admin authority, CSRF and explicit Human Save Review. Values remain `OWNER_REPORTED_UNVERIFIED`; current market values, paper-ledger records and recommendation authority are excluded. No schema migration is required.
+- Account-context focused validation: 36 tests passed across normalization, repository, API, client, CSRF and API-inventory controls. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. No database connection or mutation occurred during validation.
 
 ## Non-negotiable boundaries
 
@@ -86,7 +90,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add authenticated, tenant/user/account-scoped Owner portfolio inputs for actual cash, contributions and holdings using existing append-only operator storage; keep them Owner-reported/unverified and separate from the paper ledger.
+1. Add the two-step Owner portfolio input form and latest-snapshot presentation to the separated Portfolio contexts; never auto-save or present Owner-reported values as broker-verified.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

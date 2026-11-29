@@ -10,19 +10,19 @@ This inventory reports source-level controls. It does not prove production ident
 
 | Classification | Count |
 | --- | ---: |
-| Total functions | 284 |
+| Total functions | 285 |
 | Wrapper: team-authenticated | 8 |
-| Wrapper: organization-authenticated | 253 |
+| Wrapper: organization-authenticated | 254 |
 | Wrapper: authenticated | 21 |
 | Wrapper: plain-api | 2 |
 | Wrapper: unknown | 0 |
 | Access: read | 82 |
 | Access: mutation | 60 |
-| Access: read-and-mutation | 142 |
+| Access: read-and-mutation | 143 |
 | Priority: P0 | 0 |
 | Priority: P1 | 0 |
 | Priority: P2 | 0 |
-| Priority: P3 | 284 |
+| Priority: P3 | 285 |
 
 ## Control semantics
 
@@ -173,6 +173,7 @@ This inventory reports source-level controls. It does not prove production ident
 | `institutional-chart-layouts` | `netlify/functions/institutional-chart-layouts.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `institutional-chart-workspaces` | `netlify/functions/institutional-chart-workspaces.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `investigation-remediation-health` | `netlify/functions/investigation-remediation-health.js` | AUTHENTICATED_READ | Protected by the existing authenticated control and authorization boundary. | GET | read | organization-authenticated | organization | no | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
+| `investment-account-contexts` | `netlify/functions/investment-account-contexts.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `investment-theses` | `netlify/functions/investment-theses.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `invitation-acceptance` | `netlify/functions/invitation-acceptance.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | POST | mutation | authenticated | authenticated-user/workspace-role | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `invitation-revocation` | `netlify/functions/invitation-revocation.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | POST | mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
