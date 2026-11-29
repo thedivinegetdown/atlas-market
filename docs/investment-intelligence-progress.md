@@ -30,7 +30,17 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Balance-sheet and capital evidence checkpoint: `cd2dbc27b11c7fcac0cd781bbd46fcf005e21e0f`.
 - Evidence includes assets, liabilities, shareholders' equity, common shares outstanding, weighted-average diluted shares and share repurchases.
 - Deterministic annual operating margin, net margin, free-cash-flow margin and debt-to-equity calculations require aligned accession numbers and periods; zero or misaligned denominators fail closed.
-- Annual filed-observation history and adjacent-period growth are in progress. Historical free cash flow is derived only from aligned operating-cash-flow and capital-expenditure filings; zero and sign-crossing denominators abstain.
+- Annual filed-observation history and growth checkpoint: `f316cd050d59b4a45f9db8a1f9419c09dbbecc4f`.
+- Historical free cash flow is derived only from aligned operating-cash-flow and capital-expenditure filings; zero and sign-crossing denominators abstain.
+
+## Phase 3 — Valuation intelligence
+
+- In progress for AAPL only; no recommendation authority is introduced.
+- Deterministic bear/base/bull equity valuation uses disclosed equity-FCF DCF, diluted-EPS multiple and FCF-per-share multiple methods.
+- The DCF treats operating cash flow minus capital expenditure as an equity-FCF approximation and therefore does not subtract debt again.
+- All growth, dilution, discount-rate, terminal-growth and multiple inputs are versioned analyst assumptions, never presented as market facts.
+- Missing/degraded identity-bound evidence, non-positive FCF/EPS, invalid share counts or invalid terminal assumptions produce `INSUFFICIENT_EVIDENCE`.
+- Price-relative upside and margin of safety require identified `LIVE` price provenance; intrinsic values remain research estimates.
 
 ## Non-negotiable boundaries
 

@@ -3,6 +3,8 @@ import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
+import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
+import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import './SymbolResearchWorkspace.css'
 
 const TIMEFRAMES = Object.freeze([
@@ -185,6 +187,37 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
   </WorkspacePanel>
 }
 
+function ValuationPanel({ valuation, symbol }) {
+  if (!valuation || valuation.status !== 'AVAILABLE') {
+    return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
+      <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — a positive, identity-bound FCF, EPS and share count are required for {symbol}.</p>
+    </WorkspacePanel>
+  }
+  return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
+    <p className="research-boundary"><strong>Model boundary:</strong> analyst assumptions are not market facts. Values are research estimates, not BUY/SELL recommendations.</p>
+    <div className="fundamental-instant-grid">
+      <article><span>Intrinsic-value range</span><strong>{currency(valuation.intrinsicValueRange.low)}–{currency(valuation.intrinsicValueRange.high)}</strong><small>Base synthesis {currency(valuation.intrinsicValueRange.base)} per share</small></article>
+      <article><span>Evidence basis</span><strong>{financialValue(valuation.basis.freeCashFlow)} FCF</strong><small>{financialValue(valuation.basis.sharesOutstanding)} · {valuation.assumptionProfileVersion}</small></article>
+    </div>
+    <div className="fundamental-table-wrap"><table className="fundamental-table">
+      <caption>Bear, base and bull equity-value scenarios</caption>
+      <thead><tr><th>Scenario</th><th>DCF</th><th>Earnings multiple</th><th>FCF multiple</th><th>Synthesized value</th><th>Price comparison</th></tr></thead>
+      <tbody>{['bear', 'base', 'bull'].map((name) => {
+        const scenario = valuation.scenarios[name]
+        return <tr key={name}><th>{name.toUpperCase()}</th>
+          <td>{currency(scenario.methods.equityFreeCashFlowDcf.valuePerShare)}<br /><small>{(scenario.assumptions.explicitGrowthRate * 100).toFixed(1)}% growth · {(scenario.assumptions.discountRate * 100).toFixed(1)}% discount</small></td>
+          <td>{currency(scenario.methods.earningsMultiple.valuePerShare)}<br /><small>{scenario.assumptions.earningsMultiple}× diluted EPS</small></td>
+          <td>{currency(scenario.methods.freeCashFlowMultiple.valuePerShare)}<br /><small>{scenario.assumptions.freeCashFlowMultiple}× FCF/share</small></td>
+          <td><strong>{currency(scenario.intrinsicValuePerShare)}</strong><br /><small>Median synthesis</small></td>
+          <td>{scenario.priceAssessment.available ? <><strong>{scenario.priceAssessment.impliedUpsidePercent.toFixed(1)}% implied</strong><br /><small>{scenario.priceAssessment.marginOfSafetyPercent.toFixed(1)}% margin of safety · {scenario.priceAssessment.source}</small></> : <span className="fundamental-missing">Unavailable — verified current price required</span>}</td>
+        </tr>
+      })}</tbody>
+    </table></div>
+    <details><summary>Model formulas and assumptions</summary><p className="research-evidence-note">Equity FCF DCF uses operating cash flow minus capital expenditure on a per-share basis. It does not subtract debt again. Each scenario exposes growth, dilution, discount rate, terminal growth and valuation multiples.</p></details>
+    <p className="research-boundary"><strong>Authority boundary:</strong> recommendation authority disabled; governed trading authority disabled; live broker execution NEVER; Owner review required.</p>
+  </WorkspacePanel>
+}
+
 export default function SymbolResearchWorkspace({
   symbol,
   initialQuote = null,
@@ -198,6 +231,11 @@ export default function SymbolResearchWorkspace({
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
   const quote = overview?.quote ?? null
+  const valuation = useMemo(() => buildValuationAnalysis({
+    packet: fundamentalEvidence,
+    assumptions: getValuationAssumptions(symbol),
+    priceEvidence: quote ? { price: quote.price, provenance: quote.provenance } : null,
+  }), [fundamentalEvidence, quote, symbol])
   const estimate = overview?.provisionalResearch
   const provisional = estimate?.version === 'provisional-research-v1' && estimate?.evidenceClass === 'PROVISIONAL_RESEARCH_ESTIMATE'
     && estimate?.symbol === symbol && estimate?.completion?.status === 'UNKNOWN'
@@ -246,6 +284,8 @@ export default function SymbolResearchWorkspace({
     </WorkspacePanel>
 
     <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
+
+    <ValuationPanel valuation={valuation} symbol={symbol} />
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
