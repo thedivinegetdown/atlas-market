@@ -54,6 +54,34 @@ describe('Fundamental Evidence Packet normalization', () => {
     expect(packet.ratios.debtToEquity.derivation.formula).toBe('debt / shareholdersEquity')
   })
 
+  it('retains deterministic annual history and calculates growth from adjacent filed periods', () => {
+    const packet = build()
+    expect(packet.metrics.revenue.history.annual.map((item) => [item.end, item.value])).toEqual([
+      ['2024-09-28', 391000], ['2023-09-30', 383000], ['2022-09-24', 394000],
+    ])
+    expect(packet.metrics.freeCashFlow.history.annual.map((item) => item.value)).toEqual([108000, 99000, 111300])
+    expect(packet.growth.revenue).toMatchObject({ value: ((391000 / 383000) - 1) * 100, latestEnd: '2024-09-28', priorEnd: '2023-09-30' })
+    expect(packet.growth.weightedAverageDilutedShares.value).toBe(((15300 / 15800) - 1) * 100)
+    expect(packet.growth.freeCashFlow.value).toBe(((108000 / 99000) - 1) * 100)
+    expect(packet.growth.freeCashFlow.derivation.inputs.latest.derivation.formula).toBe('operatingCashFlow - capitalExpenditure')
+  })
+
+  it('withholds annual growth when the prior filed value is zero', () => {
+    const zeroPrior = appleAcquisitionFixture()
+    zeroPrior.companyFacts.data.facts['us-gaap'].NetIncomeLoss.units.USD.find((item) => item.end === '2023-09-30').val = 0
+    const packet = build(zeroPrior)
+    expect(packet.growth.netIncome).toBeNull()
+    expect(packet.issues).toContain('growth_denominator_zero:netIncome')
+  })
+
+  it('does not present sign-crossing losses as meaningful percentage growth', () => {
+    const losses = appleAcquisitionFixture()
+    losses.companyFacts.data.facts['us-gaap'].NetIncomeLoss.units.USD.find((item) => item.end === '2023-09-30').val = -1000
+    const packet = build(losses)
+    expect(packet.growth.netIncome).toBeNull()
+    expect(packet.issues).toContain('growth_not_meaningful_nonpositive:netIncome')
+  })
+
   it('withholds ratios when periods conflict or a denominator is zero', () => {
     const mismatch = appleAcquisitionFixture()
     mismatch.companyFacts.data.facts['us-gaap'].OperatingIncomeLoss.units.USD[0].accn = '0000320193-24-000999'
@@ -101,7 +129,8 @@ describe('Fundamental Evidence Packet normalization', () => {
   it('withholds same-filing conflicts and preserves missing concepts as null', () => {
     const conflict = appleAcquisitionFixture()
     const values = conflict.companyFacts.data.facts['us-gaap'].OperatingIncomeLoss.units.USD
-    values.push({ ...values[1], val: values[1].val + 1 })
+    const quarterly = values.find((item) => item.start === '2024-12-29' && item.end === '2025-03-29')
+    values.push({ ...quarterly, val: quarterly.val + 1 })
     delete conflict.companyFacts.data.facts['us-gaap'].EarningsPerShareDiluted
     const packet = build(conflict)
     expect(packet.metrics.operatingIncome.periods.quarterly).toBeNull()

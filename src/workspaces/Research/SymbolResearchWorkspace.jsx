@@ -152,6 +152,9 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
   const instantMetrics = ['cashAndCashEquivalents', 'debt', 'assets', 'liabilities', 'shareholdersEquity', 'sharesOutstanding']
     .map((key) => evidence.metrics?.[key]).filter(Boolean)
   const ratios = Object.values(evidence.ratios ?? {}).filter(Boolean)
+  const growth = Object.values(evidence.growth ?? {}).filter(Boolean)
+  const annualHistory = ['revenue', 'operatingIncome', 'netIncome', 'dilutedEps', 'weightedAverageDilutedShares', 'operatingCashFlow', 'freeCashFlow']
+    .map((key) => evidence.metrics?.[key]).filter((metric) => metric?.history?.annual?.length)
   return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel fundamental-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only">
     <section className={`fundamental-status fundamental-status--${String(evidence.status).toLowerCase()}`} aria-label={`Fundamental evidence ${evidence.status}`}>
       <div><strong>{evidence.issuer?.name ?? symbol}</strong><span>{evidence.issuer?.symbol ?? symbol} · SEC CIK {evidence.issuer?.cik ?? 'Unavailable'}</span></div>
@@ -172,6 +175,11 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
     </table></div> : <p className="research-insufficient" role="status">No compatible duration facts are available.</p>}
     {instantMetrics.length ? <div className="fundamental-instant-grid">{instantMetrics.map((metric) => <article key={metric.key}><span>{metric.label}</span><FundamentalObservation observation={metric.periods?.instant} />{metric.definition ? <small>{metric.definition}</small> : null}</article>)}</div> : null}
     {ratios.length ? <div className="fundamental-instant-grid" aria-label="Derived financial ratios">{ratios.map((ratio) => <article key={ratio.key}><span>{ratio.label}</span><FundamentalObservation observation={ratio} /></article>)}</div> : null}
+    {growth.length ? <div className="fundamental-instant-grid" aria-label="Annual financial growth">{growth.map((item) => <article key={item.key}><span>{item.label}</span><strong>{financialValue(item)}</strong><small>{item.priorEnd} to {item.latestEnd} · Derived: {item.derivation.formula}</small></article>)}</div> : null}
+    {annualHistory.length ? <details><summary>Annual SEC evidence history</summary><div className="fundamental-table-wrap"><table className="fundamental-table">
+      <thead><tr><th>Metric</th><th>Filed annual observations</th></tr></thead>
+      <tbody>{annualHistory.map((metric) => <tr key={metric.key}><th>{metric.label}</th><td>{metric.history.annual.map((observation) => <div key={`${observation.end}-${observation.accessionNumber}`}><strong>{financialValue(observation)}</strong> · {observation.end} · {observation.form} filed {observation.filed}</div>)}</td></tr>)}</tbody>
+    </table></div></details> : null}
     {evidence.issues?.length ? <details><summary>Evidence cautions ({evidence.issues.length})</summary><ul>{evidence.issues.map((issue) => <li key={issue}>{issue.replaceAll('_', ' ')}</li>)}</ul></details> : null}
     <p className="research-boundary"><strong>Authority boundary:</strong> read-only Owner research; governed trading authority disabled; paper-decision authority disabled; live broker execution NEVER.</p>
   </WorkspacePanel>

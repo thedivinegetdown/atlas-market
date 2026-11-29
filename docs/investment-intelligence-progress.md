@@ -27,8 +27,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Foreign private issuers are identity-verified but remain unavailable until 20-F/6-K and taxonomy behavior is implemented and tested.
 - SPCX remains research-only despite an SEC identity match; Atlas provider request/response binding remains unqualified.
 - OTCM, VTI and QQQ were not present in that SEC exchange response and are not inferred into company-fundamental coverage. ETFs require a separate fund-evidence model.
-- Balance-sheet and capital evidence now includes assets, liabilities, shareholders' equity, common shares outstanding, weighted-average diluted shares and share repurchases.
+- Balance-sheet and capital evidence checkpoint: `cd2dbc27b11c7fcac0cd781bbd46fcf005e21e0f`.
+- Evidence includes assets, liabilities, shareholders' equity, common shares outstanding, weighted-average diluted shares and share repurchases.
 - Deterministic annual operating margin, net margin, free-cash-flow margin and debt-to-equity calculations require aligned accession numbers and periods; zero or misaligned denominators fail closed.
+- Annual filed-observation history and adjacent-period growth are in progress. Historical free cash flow is derived only from aligned operating-cash-flow and capital-expenditure filings; zero and sign-crossing denominators abstain.
 
 ## Non-negotiable boundaries
 

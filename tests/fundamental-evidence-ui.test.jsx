@@ -36,6 +36,8 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(panel.textContent).toContain('Common shares outstanding')
     expect(panel.textContent).toContain('Operating margin')
     expect(panel.textContent).toContain('Debt to equity')
+    expect(panel.textContent).toContain('Revenue annual growth')
+    expect(panel.textContent).toContain('Annual SEC evidence history')
     expect(panel.textContent).toContain('Year to date')
     expect(panel.textContent).toContain('Derived: operatingCashFlow - capitalExpenditure')
     expect(panel.textContent).toContain('governed trading authority disabled')
