@@ -199,6 +199,11 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.longTermDecisionIntelligence
     },
 
+    async getLongTermOpportunityDiscovery(symbols = ['AAPL', 'MSFT', 'NVDA']) {
+      const response = await request('long-term-opportunity-discovery', { symbols: symbols.join(','), organizationId: 'org-atlas-local' }, 'Unable to load long-term opportunity research')
+      return response.longTermOpportunityDiscovery
+    },
+
     saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings }) {
       return request('investment-account-contexts', {}, 'Unable to save investment account context', { method: 'POST',
         body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, reviewConfirmed: true } })

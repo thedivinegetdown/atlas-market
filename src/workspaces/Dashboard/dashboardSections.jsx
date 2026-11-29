@@ -7,6 +7,45 @@ import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
 
+function LongTermCandidateList({ title, candidates, blocked = false }) {
+  if (!candidates?.length) return null
+  return <section><h3>{title}</h3><ol>{candidates.map((candidate) => <li key={candidate.symbol}>
+    <strong>{candidate.symbol} · {display(candidate.recommendation)}</strong>
+    <p>{blocked ? 'Not ranked — required evidence is incomplete.' : `Transparent score ${candidate.rankingScore} · base-value margin of safety ${candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.`}</p>
+    {candidate.blockers?.length ? <p>Blocked: {candidate.blockers.map((item) => display(item.stage)).join(' · ')}</p> : null}
+    <a href={`/research/${candidate.symbol}`}>Open {candidate.symbol} Research</a>
+  </li>)}</ol></section>
+}
+
+export function LongTermOpportunityPanel({ state } = {}) {
+  const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
+  const resolved = state ?? liveState
+  async function discover() {
+    if (resolved.isLoading) return
+    setLiveState({ isLoading: true, discovery: null, error: null })
+    try {
+      setLiveState({ isLoading: false, discovery: await workspaceApiClient.getLongTermOpportunityDiscovery(), error: null })
+    } catch (error) {
+      setLiveState({ isLoading: false, discovery: null, error: error instanceof Error ? error.message : 'Long-term opportunity research is unavailable' })
+    }
+  }
+  const discovery = resolved.discovery
+  return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
+    <p>Atlas evaluates a bounded verified issuer set only when requested. Missing evidence blocks ranking; this does not scan the market continuously.</p>
+    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
+    {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
+    {discovery ? <>
+      <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked</strong> from {discovery.evaluatedCount} bounded candidates.</p>
+      <div className="analytics-columns">
+        <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} />
+        <LongTermCandidateList title="Watch" candidates={discovery.watch} />
+        <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} blocked />
+      </div>
+    </> : <p>Long-term discovery has not been run from this Dashboard session.</p>}
+    <p><strong>Authority boundary:</strong> research ranking only; human review required; no recommendation authority, broker connection, order submission, or automatic execution; live broker execution NEVER.</p>
+  </WorkspacePanel>
+}
+
 export function DailyBriefingPanel({ state } = {}) {
   const liveState = useDailyBriefing({ enabled: !state })
   const resolved = state ?? liveState
@@ -93,6 +132,7 @@ export function DashboardSections({ summary }) {
   const marketOverview = dailyBriefingState.marketOverview
   return (
     <>
+      <LongTermOpportunityPanel />
       <DailyBriefingPanel state={dailyBriefingState} />
       <GovernedDiscoveryPanel />
       <GovernedObservationPanel />
