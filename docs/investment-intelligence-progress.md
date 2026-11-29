@@ -61,6 +61,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Existing Symbol Research now exposes an explicit two-step Human Save Review control, immutable current-symbol history and stale-review failure guidance. Loading Research never saves a thesis, and rapid duplicate confirmation is suppressed client-side in addition to server idempotency.
 - The saved artifact remains a server-regenerated evidence snapshot, not a recommendation, approval or trading authorization. No database mutation was performed during automated development validation.
 - Human Save Review focused validation: 17 tests passed across UI, engine, API, repository and client contracts. Full `ci:verify` passed configuration, API-control inventory, standalone tests, lint, production build and performance budget; lint reported 23 warnings against the 26-warning baseline.
+- Human Save Review checkpoint: `d2c595cfc01059deeaeabe8086a92fd2718c6f80`.
+- A filing-document evidence foundation now derives a fixed SEC Archives URL only from a cross-checked CIK, 10-K accession and safe primary-document filename. Callers cannot supply an external URL; rate limiting is not retried; existing timeout, response-size, pacing and process-local cache controls apply.
+- The offline normalizer strips active HTML content, extracts bounded Business, Risk Factors and MD&A sections, records a document SHA-256 plus filing/retrieval provenance, and labels every section `UNTRUSTED_SEC_FILING_TEXT`. Missing sections and provenance mismatches degrade explicitly.
+- Filing-evidence focused validation: 28 tests passed across the SEC client, document evidence, financial packet, API and thesis engine. Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. No live SEC request was made for this checkpoint.
 
 ## Non-negotiable boundaries
 
@@ -70,7 +74,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add bounded filing-document evidence acquisition and offline source-shaped fixtures for AAPL business-model, risk, management and capital-allocation research; treat filing text as untrusted data.
+1. Consume filing-document evidence in the structured thesis using deterministic cited excerpts and explicit interpretation labels; do not convert filing text into AI instructions or recommendation authority.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

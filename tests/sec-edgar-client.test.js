@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createSecEdgarClient, isSecIdentifyingUserAgent } from '../lib/research/secEdgarClient.js'
-import { APPLE_IDENTITY, appleCompanyFactsFixture, appleSubmissionsFixture, jsonResponse } from './fixtures/secAppleFundamentalFixtures.js'
+import { buildSecFilingDocumentUrl, createSecEdgarClient, isSecIdentifyingUserAgent } from '../lib/research/secEdgarClient.js'
+import { APPLE_IDENTITY, appleAnnualFilingHtmlFixture, appleCompanyFactsFixture, appleSubmissionsFixture, jsonResponse } from './fixtures/secAppleFundamentalFixtures.js'
 
 const USER_AGENT = 'AtlasMarket/1.0 research@example.test'
 
@@ -63,5 +63,26 @@ describe('SEC EDGAR bounded acquisition', () => {
     expect(limited.submissions).toMatchObject({ code: 'sec_rate_limited', retryAfterSeconds: 30 })
     expect(limited.companyFacts.code).toBe('sec_rate_limited_without_retry')
     expect(limitedFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('acquires only a CIK-bound SEC filing document and caches the bounded response', async () => {
+    const filing = { accessionNumber: '0000320193-24-000123', form: '10-K', primaryDocument: 'aapl-20240928.htm' }
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => appleAnnualFilingHtmlFixture() }))
+    const client = createSecEdgarClient({ userAgent: USER_AGENT, fetchImpl, pacingMs: 0, now: () => Date.parse('2025-05-10T12:00:00Z') })
+    const first = await client.readFilingDocument(APPLE_IDENTITY, filing)
+    const second = await client.readFilingDocument(APPLE_IDENTITY, filing)
+    expect(first).toMatchObject({ ok: true, cache: 'MISS', sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm' })
+    expect(second.cache).toBe('HIT')
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ method: 'GET', redirect: 'error', headers: { accept: 'text/html, application/xhtml+xml', 'user-agent': USER_AGENT } })
+  })
+
+  it('rejects arbitrary paths, cross-issuer accessions and unsupported forms without transport', async () => {
+    const fetchImpl = vi.fn()
+    const client = createSecEdgarClient({ userAgent: USER_AGENT, fetchImpl, pacingMs: 0 })
+    expect(buildSecFilingDocumentUrl(APPLE_IDENTITY, { accessionNumber: '0000789019-24-000123', form: '10-K', primaryDocument: 'aapl.htm' })).toBeNull()
+    expect((await client.readFilingDocument(APPLE_IDENTITY, { accessionNumber: '0000320193-24-000123', form: '10-K', primaryDocument: '../secret.htm' })).code).toBe('sec_filing_identity_invalid')
+    expect((await client.readFilingDocument(APPLE_IDENTITY, { accessionNumber: '0000320193-24-000123', form: '8-K', primaryDocument: 'aapl.htm' })).code).toBe('sec_filing_identity_invalid')
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 })
