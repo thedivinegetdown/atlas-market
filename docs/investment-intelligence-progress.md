@@ -43,6 +43,15 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Price-relative upside and margin of safety require identified `LIVE` price provenance; intrinsic values remain research estimates.
 - A 3×3 base-scenario DCF sensitivity grid varies explicit growth and discount rate and is explicitly not a probability distribution.
 - Suitability metadata classifies the method as an equity-FCF approximation and records that cash/debt adjustments are not applied, preventing enterprise/equity-value confusion.
+- Sensitivity/suitability checkpoint: `d6e96750f0dd50439df1a8c7dfe6179df8a741ac`.
+
+## Phase 4 — Business quality and investment thesis
+
+- In progress as an evidence-only structured AAPL thesis foundation.
+- Verified financial facts carry SEC accession, filing, period, taxonomy, concept, unit and source references.
+- Deterministic valuation interpretations, Owner planning assumptions and research gaps are separately classified.
+- The draft records risks and machine-checkable invalidation criteria, but does not invent business-model, moat, management, regulatory or catalyst claims before filing-text evidence exists.
+- Persistence and version history are explicitly `NOT_PERSISTED`; no database mutation or schema is implied by the draft.
 
 ## Non-negotiable boundaries
 
