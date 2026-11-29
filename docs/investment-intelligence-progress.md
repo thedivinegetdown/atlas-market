@@ -47,7 +47,8 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Phase 4 — Business quality and investment thesis
 
-- In progress as an evidence-only structured AAPL thesis foundation.
+- Evidence-only thesis foundation checkpoint: `62d793771b195583a46bb9a9e7337e08fc57eeb9`.
+- The draft is integrated into existing Symbol Research with responsive SEC-linked facts, classified interpretations/risks, invalidation criteria and explicit missing research.
 - Verified financial facts carry SEC accession, filing, period, taxonomy, concept, unit and source references.
 - Deterministic valuation interpretations, Owner planning assumptions and research gaps are separately classified.
 - The draft records risks and machine-checkable invalidation criteria, but does not invent business-model, moat, management, regulatory or catalyst claims before filing-text evidence exists.

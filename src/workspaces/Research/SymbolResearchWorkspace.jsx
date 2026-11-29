@@ -3,6 +3,7 @@ import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
+import { buildStructuredInvestmentThesis } from '../../../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import './SymbolResearchWorkspace.css'
@@ -225,6 +226,38 @@ function ValuationPanel({ valuation, symbol }) {
   </WorkspacePanel>
 }
 
+function InvestmentThesisPanel({ thesis, symbol }) {
+  if (!thesis || thesis.status !== 'DRAFT_EVIDENCE_ONLY') {
+    return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
+      <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — an identity-bound fundamental packet and suitable valuation are required for {symbol}.</p>
+    </WorkspacePanel>
+  }
+  return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
+    <section className="fundamental-status" aria-label={`Investment thesis ${thesis.status}`}>
+      <div><strong>{thesis.issuer.name}</strong><span>{thesis.thesisType.replaceAll('_', ' ')} · created {timestamp(thesis.createdAt)}</span></div>
+      <div><strong>{thesis.status.replaceAll('_', ' ')}</strong><span>Owner review required · not persisted</span></div>
+    </section>
+    <p className="research-evidence-note">Verified financial facts, deterministic model interpretations and Owner assumptions are labeled separately. Missing qualitative research is not inferred.</p>
+    <div className="fundamental-instant-grid" aria-label="Thesis financial facts">{thesis.facts.map((item) => <article key={item.key}>
+      <span>{item.label}</span><strong>{financialValue(item)}</strong>
+      <small>{item.classification.replaceAll('_', ' ')} · {item.evidence.form} filed {item.evidence.filed}</small>
+      <a href={item.evidence.sourceUrl} target="_blank" rel="noreferrer">SEC evidence source</a>
+    </article>)}</div>
+    <div className="fundamental-table-wrap"><table className="fundamental-table">
+      <caption>Interpretations, assumptions and material risks</caption>
+      <thead><tr><th>Classification</th><th>Evidence-aware statement</th></tr></thead>
+      <tbody>{[...thesis.interpretations, ...thesis.risks].map((item) => <tr key={item.key}><th>{item.classification.replaceAll('_', ' ')}</th><td>{item.statement}</td></tr>)}</tbody>
+    </table></div>
+    <div className="fundamental-table-wrap"><table className="fundamental-table">
+      <caption>Thesis invalidation criteria</caption>
+      <thead><tr><th>Condition</th><th>Required response</th></tr></thead>
+      <tbody>{thesis.invalidationCriteria.map((item) => <tr key={item.key}><td>{item.condition}</td><td>{item.action}</td></tr>)}</tbody>
+    </table></div>
+    <details><summary>Missing research ({thesis.missingResearch.length})</summary><ul>{thesis.missingResearch.map((item) => <li key={item}>{item}</li>)}</ul></details>
+    <p className="research-boundary"><strong>Authority boundary:</strong> evidence-only draft; AI narrative disabled; recommendation authority disabled; governed trading authority disabled; live broker execution NEVER.</p>
+  </WorkspacePanel>
+}
+
 export default function SymbolResearchWorkspace({
   symbol,
   initialQuote = null,
@@ -243,6 +276,7 @@ export default function SymbolResearchWorkspace({
     assumptions: getValuationAssumptions(symbol),
     priceEvidence: quote ? { price: quote.price, provenance: quote.provenance } : null,
   }), [fundamentalEvidence, quote, symbol])
+  const investmentThesis = useMemo(() => buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation }), [fundamentalEvidence, valuation])
   const estimate = overview?.provisionalResearch
   const provisional = estimate?.version === 'provisional-research-v1' && estimate?.evidenceClass === 'PROVISIONAL_RESEARCH_ESTIMATE'
     && estimate?.symbol === symbol && estimate?.completion?.status === 'UNKNOWN'
@@ -293,6 +327,8 @@ export default function SymbolResearchWorkspace({
     <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
 
     <ValuationPanel valuation={valuation} symbol={symbol} />
+
+    <InvestmentThesisPanel thesis={investmentThesis} symbol={symbol} />
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
