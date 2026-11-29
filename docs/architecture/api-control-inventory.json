@@ -2,24 +2,24 @@
   "schemaVersion": 2,
   "generatedFrom": "netlify/functions/*.js",
   "summary": {
-    "total": 288,
+    "total": 289,
     "byWrapper": {
       "team-authenticated": 8,
-      "organization-authenticated": 257,
+      "organization-authenticated": 258,
       "authenticated": 21,
       "plain-api": 2,
       "unknown": 0
     },
     "byAccess": {
       "read": 84,
-      "mutation": 60,
+      "mutation": 61,
       "read-and-mutation": 144
     },
     "byPriority": {
       "P0": 0,
       "P1": 0,
       "P2": 0,
-      "P3": 288
+      "P3": 289
     }
   },
   "functions": [
@@ -2693,6 +2693,24 @@
       "permission": "dashboard.read",
       "csrfRequired": false,
       "endpointClassification": "AUTHENTICATED_READ",
+      "classificationReason": "Protected by the existing authenticated control and authorization boundary.",
+      "risk": "controlled",
+      "priority": "P3",
+      "remediation": "Retain wrapper coverage and verify production identity/provider configuration."
+    },
+    {
+      "function": "long-term-fundamental-monitor",
+      "path": "netlify/functions/long-term-fundamental-monitor.js",
+      "wrapper": "organization-authenticated",
+      "methods": [
+        "POST"
+      ],
+      "access": "mutation",
+      "authenticated": true,
+      "boundary": "organization",
+      "permission": "dashboard.read",
+      "csrfRequired": true,
+      "endpointClassification": "AUTHENTICATED_MUTATION",
       "classificationReason": "Protected by the existing authenticated control and authorization boundary.",
       "risk": "controlled",
       "priority": "P3",

@@ -170,6 +170,39 @@ describe('Phase 30D in-app notification center', () => {
     expect(update.status).toBe('updated')
   })
 
+  it('preserves same-scope read state on duplicate delivery and refuses a missing scoped conflict row', async () => {
+    const notification = { id: 'scoped-notification', userId, tenantContext, category: 'strategy research', severity: 'caution' }
+    const persisted = { ...notification, status: 'read' }
+    const query = vi.fn().mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ payload: persisted }] })
+      .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] })
+    const repository = createInAppNotificationRepository({ database: { connected: true, query } })
+    await expect(repository.create(notification)).resolves.toMatchObject({ ok: true, duplicate: true, notification: { status: 'read' } })
+    await expect(repository.create(notification)).resolves.toEqual({ ok: false, notification: null })
+    expect(query.mock.calls[0][0]).toMatch(/ON CONFLICT \(id\)\s+DO NOTHING/)
+    expect(query.mock.calls[1][1]).toEqual([notification.id, tenantContext.organizationId, tenantContext.teamWorkspaceId ?? null, userId])
+    expect(query.mock.calls[1][0]).toContain('user_id = $4')
+  })
+
+  it('binds notification writes to the authorized organization, team and user', async () => {
+    const scopeCheckedCreate = vi.fn(async (notification) => ({ ok: true, notification }))
+    const options = {
+      repositoryFactory: () => createMockPersistenceRepository(),
+      organizationMembershipRepository: membershipRepository('owner'),
+      preferenceRepository: preferenceRepository(),
+      notificationRepository: { create: scopeCheckedCreate },
+      env: { TRADING_MODE: 'paper' },
+    }
+    const result = parseResponse(await createInAppNotificationsHandler(options)(authEvent('POST', {
+      notification: { category: 'security', severity: 'critical', title: 'Security notice',
+        tenantScope: { organizationId: 'another-organization', userId: 'another-user' } },
+    })))
+    expect(result.statusCode).toBe(200)
+    expect(scopeCheckedCreate).toHaveBeenCalledOnce()
+    const [stored] = scopeCheckedCreate.mock.calls[0]
+    expect(stored.tenantScope.organizationId).not.toBe('another-organization')
+    expect(stored.tenantScope.userId).toBe(stored.userId)
+  })
+
   it('serves notification APIs without external delivery or sensitive session material', async () => {
     const options = {
       repositoryFactory: () => createMockPersistenceRepository(),

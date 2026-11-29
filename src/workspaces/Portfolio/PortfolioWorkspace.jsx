@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { EmptyWorkspaceState, MetricCard, WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { PortfolioSections } from './portfolioSections.jsx'
 import { selectPortfolioOverview } from './portfolioSelectors.js'
 import { INVESTMENT_DECISION_DOMAINS, getInvestmentWorkflow, listInvestmentWorkflows } from '../../../lib/investment/investmentWorkflow.js'
 import { normalizeOwnerPortfolioInput } from '../../../lib/investment/ownerPortfolioInput.js'
 import { useInvestmentAccountContext } from '../../hooks/useInvestmentAccountContext.js'
+import { workspaceApiClient } from '../../api/workspaceApiClient.js'
+import { getSupportedFundamentalIdentity } from '../../../lib/research/fundamentalIssuerRegistry.js'
 
 function planningContribution(workflow) {
   const range = workflow.planningAssumptions.contributionRangeUsd
@@ -98,15 +100,59 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
   </WorkspacePanel>
 }
 
+export function LongTermHoldingChecks({ holdings = [] }) {
+  const supported = holdings.filter((holding) => getSupportedFundamentalIdentity(holding.symbol))
+  const [symbol, setSymbol] = useState(supported[0]?.symbol ?? '')
+  const [result, setResult] = useState(null)
+  const [alerts, setAlerts] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(null)
+  const inFlight = useRef(false)
+
+  async function runCheck(loadAlerts) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setPending(true)
+    setError(null)
+    try {
+      if (loadAlerts) setAlerts(await workspaceApiClient.getLongTermFundamentalNotifications())
+      else setResult(await workspaceApiClient.checkLongTermHolding(symbol))
+    } catch (cause) { setError(cause?.message ?? 'The requested check is unavailable.') }
+    finally { inFlight.current = false; setPending(false) }
+  }
+
+  const evidence = result?.monitoring
+  return <>
+    {supported.length ? <>
+      <p>Check one saved Roth IRA holding for material changes in its annual SEC filings. Atlas uses your in-app notification preferences.</p>
+      <label>Holding <select value={symbol} disabled={pending} onChange={(event) => { setSymbol(event.target.value); setResult(null); setError(null) }}>
+        {supported.map((holding) => <option key={holding.symbol} value={holding.symbol}>{holding.symbol}</option>)}
+      </select></label>{' '}
+      <button type="button" disabled={pending} onClick={() => runCheck(false)}>Check filing changes</button>
+    </> : <EmptyWorkspaceState>Add a supported holding to the saved Roth IRA snapshot to check filing changes.</EmptyWorkspaceState>}
+    {' '}<button type="button" disabled={pending} onClick={() => runCheck(true)}>Load saved fundamental alerts</button>
+    {pending ? <p role="status">Checking the requested evidence…</p> : null}
+    {error ? <p role="alert">{error}</p> : null}
+    {evidence ? <div aria-label="Fundamental check result">
+      <p role="status">{evidence.symbol} · {evidence.status.replaceAll('_', ' ').toLowerCase()} · Notification {result.notificationStatus.replaceAll('_', ' ').toLowerCase()}.</p>
+      {evidence.event ? <><ul>{evidence.event.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul><a href={evidence.event.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a></> : null}
+      {evidence.limitations.length ? <ul>{evidence.limitations.map((item) => <li key={item}>{item}</li>)}</ul> : null}
+    </div> : null}
+    {alerts?.length === 0 ? <p>No saved fundamental alerts.</p> : null}
+    {alerts?.length ? <ul aria-label="Saved fundamental alerts">{alerts.map((alert) => <li key={alert.id}><strong>{alert.title}</strong> · {alert.status}<p>{alert.message}</p></li>)}</ul> : null}
+  </>
+}
+
 export default function PortfolioWorkspace() {
   const [activeDomain, setActiveDomain] = useState(INVESTMENT_DECISION_DOMAINS.LONG_TERM)
   const accountContext = useInvestmentAccountContext(activeDomain)
+  const holdings = latestSnapshot(accountContext, INVESTMENT_DECISION_DOMAINS.LONG_TERM)?.holdings ?? []
   return (
     <WorkspacePage title="Portfolio" description="Separated long-term investment planning and paper-only swing-trade evaluation.">
       <InvestmentWorkflowPanel activeDomain={activeDomain} onSelect={setActiveDomain} />
       <OwnerPortfolioInputPanel key={`${activeDomain}-${accountContext.context?.latest?.id ?? 'empty'}`} decisionDomain={activeDomain} state={accountContext} />
       {activeDomain === INVESTMENT_DECISION_DOMAINS.LONG_TERM ? <WorkspacePanel id="long-term-portfolio-context" title="Long-term Portfolio" subtitle="Owner-managed Fidelity Roth IRA context">
-        <EmptyWorkspaceState>Long-term holdings remain separate from the swing paper simulator. Valuation and recommendation eligibility will use only saved Owner-reported context with explicit uncertainty.</EmptyWorkspaceState>
+        <LongTermHoldingChecks key={accountContext.context?.latest?.id ?? 'no-long-term-snapshot'} holdings={holdings} />
       </WorkspacePanel> : <>
         <WorkspacePanel id="swing-paper-boundary" title="Swing Research & Paper Evaluation" subtitle="Fidelity Individual reference · Atlas paper simulator">
           <p><strong>PAPER ONLY.</strong> The records below belong to Atlas account `paper-portfolio`; they are not the Owner’s Fidelity Individual holdings or cash.</p>

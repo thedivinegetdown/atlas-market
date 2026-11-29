@@ -219,6 +219,16 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', symbol, recordId, operation: 'observe', observationConfirmed: true } })
     },
 
+    checkLongTermHolding(symbol) {
+      return request('long-term-fundamental-monitor', {}, 'Unable to check the holding', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', symbol, checkConfirmed: true } })
+    },
+
+    async getLongTermFundamentalNotifications() {
+      const response = await request('in-app-notifications', { organizationId: 'org-atlas-local', limit: 50 }, 'Unable to load saved alerts')
+      return (response.notifications ?? []).filter((item) => item.id?.startsWith('long-term-fundamental-'))
+    },
+
     async getLongTermOpportunityDiscovery(symbols = ['AAPL', 'MSFT', 'NVDA']) {
       const response = await request('long-term-opportunity-discovery', { symbols: symbols.join(','), organizationId: 'org-atlas-local' }, 'Unable to load long-term opportunity research')
       return response.longTermOpportunityDiscovery

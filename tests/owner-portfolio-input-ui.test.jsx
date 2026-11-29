@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { OwnerPortfolioInputPanel } from '../src/workspaces/Portfolio/PortfolioWorkspace.jsx'
+import { LongTermHoldingChecks, OwnerPortfolioInputPanel } from '../src/workspaces/Portfolio/PortfolioWorkspace.jsx'
+import { workspaceApiClient } from '../src/api/workspaceApiClient.js'
 
 let root
 let container
@@ -21,6 +22,7 @@ function button(label) {
 afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
+  vi.restoreAllMocks()
 })
 
 describe('Owner portfolio input presentation', () => {
@@ -51,5 +53,24 @@ describe('Owner portfolio input presentation', () => {
     expect(save).not.toHaveBeenCalled()
     const css = readFileSync('src/App.css', 'utf8')
     expect(css).toMatch(/@media \(max-width: 760px\)[\s\S]*\.owner-holding-row\s*\{[^}]*grid-template-columns:\s*1fr/)
+  })
+
+  it('checks only explicitly selected supported holdings and loads scoped alerts on demand', async () => {
+    const check = vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ monitoring: { symbol: 'AAPL', status: 'MATERIAL_CHANGE',
+      limitations: [], event: { reasons: ['Revenue changed -21.7% year over year.'], sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/' } }, notificationStatus: 'created' })
+    const alerts = vi.spyOn(workspaceApiClient, 'getLongTermFundamentalNotifications').mockResolvedValue([{ id: 'alert-1', title: 'AAPL filing needs review', status: 'unread', message: 'Annual revenue declined.' }])
+    container = document.createElement('div')
+    root = createRoot(container)
+    act(() => root.render(<LongTermHoldingChecks holdings={[{ symbol: 'AAPL' }, { symbol: 'SPCX' }]} />))
+    expect([...container.querySelectorAll('option')].map((item) => item.value)).toEqual(['AAPL'])
+    expect(check).not.toHaveBeenCalled()
+    expect(alerts).not.toHaveBeenCalled()
+    await act(async () => button('Check filing changes').click())
+    expect(check).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(container.textContent).toContain('Revenue changed -21.7% year over year.')
+    expect(container.querySelector('a').href).toContain('sec.gov')
+    await act(async () => button('Load saved fundamental alerts').click())
+    expect(alerts).toHaveBeenCalledOnce()
+    expect(container.textContent).toContain('AAPL filing needs review')
   })
 })

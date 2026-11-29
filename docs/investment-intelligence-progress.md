@@ -173,6 +173,15 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Focused validation passed 72 tests, including documented provider-shaped identity assertions, scoped API access, rejection of input prices, append-only deduplication, price math and Owner-triggered Research presentation.
 - Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. Qualification used offline fixtures. No actual investment outcome is inferred.
 - Vanguard and its SEC shareholder report identify VTI as Vanguard Morningstar Total Stock Market ETF. The registrant is Vanguard Index Funds (`0000036405`) and the NYSE listing uses `ARCX`. [Fund profile](https://investor.vanguard.com/investment-products/etfs/profile/vti) · [SEC shareholder report](https://www.sec.gov/Archives/edgar/data/36405/000110465926102230/R2.htm) · [NYSE listing](https://www.nyse.com/quote/ARCX:VTI)
+- Forward-price observation checkpoint `383acf5a8b212217f22f3c9678d1edadb3a2d695`.
+
+## Phase 9 — Manual fundamental monitoring
+
+- Hardened the existing notification repository before reuse. Stored notification scope is bound to authenticated organization, team and user. Creation is insert-only. Duplicate lookup uses the physical scope and preserves an existing notification's read or archived state. The generic notification endpoint reserves the fundamental-alert ID namespace for server-derived events.
+- Portfolio checks one supported symbol from the Owner's saved Roth IRA snapshot after an explicit action. The authenticated mutation requires Owner/admin membership, CSRF and server-owned filing evidence. It compares aligned annual revenue, operating income, net income and free cash flow. It surfaces freshness and comparability limits; the reviewed thesis-exit rule can trigger a cited alert.
+- Alerts are keyed by account scope, issuer, event class and filing accession and use the existing preference-aware in-app channel. Portfolio exposes on-demand checks and saved alerts. Scheduled monitoring, quarterly earnings events, concentration/valuation alerts and live delivery acceptance remain pending.
+- Focused validation passed 69 tests across financial evidence, tenant isolation, controlled API inventory, portfolio presentation and notifications. The notification-scope tests passed independently before monitoring was wired. Validation used fixtures and mocked persistence.
+- Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. The new route is recorded as an organization-authenticated mutation with CSRF required, and the source inventory contains 289 routes.
 
 ## Non-negotiable boundaries
 
@@ -182,8 +191,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend existing monitoring and alert deduplication to detect aligned, material filing changes and reviewed-thesis invalidation for scoped holdings.
-   - Before routing any new alert through the notification repository, bind stored tenant scope to the authenticated context and preserve read or archived status on duplicate delivery. The existing conflict write updates by ID alone, and the client notification object can currently carry a tenant-scope field.
+1. Extend issuer research and valuation coverage beyond AAPL with source-linked, explicitly versioned assumptions and meaningful unsupported-industry gates.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.

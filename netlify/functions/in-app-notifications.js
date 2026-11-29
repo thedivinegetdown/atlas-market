@@ -5,13 +5,19 @@ import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 export function createInAppNotificationsHandler(options = {}) {
   return createOrganizationAuthenticatedApiHandler(async ({ requestId, body, query, tenantContext, user, repository, event }) => {
-    const notificationRepository = options.notificationRepository ?? createInAppNotificationRepository(options)
-    const preferenceRepository = options.preferenceRepository ?? createNotificationPreferenceRepository(options)
+    const database = options.database ?? repository
+    const notificationRepository = options.notificationRepository ?? createInAppNotificationRepository({
+      database: event.httpMethod === 'POST' ? options.database : database,
+    })
+    const preferenceRepository = options.preferenceRepository ?? createNotificationPreferenceRepository({ database })
     const preferences = await preferenceRepository.getPreferences?.(user.id)
     if (String(event.httpMethod ?? 'GET').toUpperCase() === 'POST') {
+      if (String(body.notification?.id ?? '').startsWith('long-term-fundamental-')) return { ok: false, statusCode: 400,
+        error: { code: 'notification_id_reserved', message: 'this notification identifier is reserved for Atlas evidence checks' } }
       const created = await createInAppNotification({
         notification: {
           ...body.notification,
+          tenantScope: tenantContext,
           tenantContext,
           userId: user.id,
           sourceEventReference: body.notification?.sourceEventReference ?? body.sourceEventReference,

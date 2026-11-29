@@ -4,7 +4,7 @@ import { apiFoundationEvent } from './_shared/persistenceApi.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 export function createNotificationStatusUpdateHandler(options = {}) {
-  return createOrganizationAuthenticatedApiHandler(async ({ requestId, body, tenantContext, user }) => {
+  return createOrganizationAuthenticatedApiHandler(async ({ requestId, body, tenantContext, user, repository }) => {
     const update = await updateInAppNotificationStatus({
       id: sanitizeId(body.id, 'notification id'),
       status: body.status,
@@ -12,6 +12,7 @@ export function createNotificationStatusUpdateHandler(options = {}) {
       userId: user.id,
     }, {
       ...options,
+      database: options.database ?? repository,
       emitEvent: false,
     })
     return {
