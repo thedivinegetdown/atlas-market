@@ -196,7 +196,17 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
 
     async getLongTermDecisionIntelligence(symbol) {
       const response = await request('long-term-decision-intelligence', { symbol, organizationId: 'org-atlas-local' }, 'Unable to load long-term Decision Intelligence')
-      return response.longTermDecisionIntelligence
+      return { ...response.longTermDecisionIntelligence, recommendationReview: response.recommendationReview }
+    },
+
+    async getLongTermRecommendationRecords(symbol) {
+      const response = await request('long-term-recommendation-records', { symbol, organizationId: 'org-atlas-local' }, 'Unable to load recommendation history')
+      return response.records ?? []
+    },
+
+    saveLongTermRecommendationRecord({ symbol, expectedReviewFingerprint }) {
+      return request('long-term-recommendation-records', {}, 'Unable to save recommendation review', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', symbol, reviewConfirmed: true, expectedReviewFingerprint } })
     },
 
     async getLongTermOpportunityDiscovery(symbols = ['AAPL', 'MSFT', 'NVDA']) {

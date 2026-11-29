@@ -313,13 +313,19 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
 
 export function LongTermDecisionPanel({ symbol }) {
   const [decision, setDecision] = useState(null)
+  const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const [saveStatus, setSaveStatus] = useState(null)
   const evaluate = async () => {
     if (loading) return
     setLoading(true)
     setError(null)
-    try { setDecision(await workspaceApiClient.getLongTermDecisionIntelligence(symbol)) }
+    try {
+      const [nextDecision, records] = await Promise.all([workspaceApiClient.getLongTermDecisionIntelligence(symbol), workspaceApiClient.getLongTermRecommendationRecords(symbol)])
+      setDecision(nextDecision); setHistory(records)
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Long-term Decision Intelligence is unavailable') }
     finally { setLoading(false) }
   }
@@ -341,6 +347,27 @@ export function LongTermDecisionPanel({ symbol }) {
         {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} fractional shares`}
         {decision.sizing.allocationImpactPercent == null ? '' : ` · ${percent(decision.sizing.allocationImpactPercent)} of Owner-reported cash`}
         {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p>
+      {decision.price && decision.sizing.proposedAmountUsd != null ? <p>Proposed manual entry: <strong>{currency(decision.price.value)}</strong> current identified price · {currency(decision.sizing.proposedAmountUsd)} · {decision.sizing.proposedShareQuantity} fractional shares. Owner must review and execute separately through Fidelity.</p> : null}
+      <section className="thesis-review" aria-label="Recommendation Human Save Review"><div><strong>Recommendation Human Save Review</strong>
+        <p>Save the immutable decision-time evidence for later simulated performance evaluation. This does not record an actual Fidelity investment.</p>
+        <small>{history.length} saved recommendation record{history.length === 1 ? '' : 's'} for {symbol}.</small></div>
+        <button type="button" disabled={loading || decision.recommendationReview?.eligibility !== 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW'} onClick={() => setConfirming(true)}>Save Recommendation Review</button>
+      </section>
+      {saveStatus ? <p role="status">{saveStatus}</p> : null}
+      {confirming ? <div className="thesis-review-dialog" role="dialog" aria-modal="true" aria-labelledby="recommendation-review-title">
+        <h3 id="recommendation-review-title">Confirm Recommendation Save Review</h3>
+        <p>You reviewed the current price, valuation, evidence quality, proposed amount/shares, risks and missing evidence. Atlas will regenerate and reject changed evidence.</p>
+        <p><strong>This does not place an order or record an actual Owner investment.</strong></p>
+        <div><button type="button" onClick={async () => {
+          setLoading(true); setError(null)
+          try {
+            const result = await workspaceApiClient.saveLongTermRecommendationRecord({ symbol, expectedReviewFingerprint: decision.recommendationReview.reviewFingerprint })
+            setSaveStatus(result.idempotent ? 'This recommendation evidence was already saved.' : 'Immutable recommendation evidence saved for simulated evaluation.')
+            setHistory(await workspaceApiClient.getLongTermRecommendationRecords(symbol)); setConfirming(false)
+          } catch (cause) { setError(cause instanceof Error ? cause.message : 'Recommendation Save Review failed'); setConfirming(false) }
+          finally { setLoading(false) }
+        }}>Confirm Save Review</button><button type="button" onClick={() => setConfirming(false)}>Cancel</button></div>
+      </div> : null}
       <p className="research-boundary"><strong>Authority boundary:</strong> deterministic eligibility only; AI override disabled; human review required; recommendation authority disabled; no broker connected; live broker execution NEVER.</p>
       <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Refreshing current evidence…' : 'Refresh long-term evidence'}</button>
     </> : null}

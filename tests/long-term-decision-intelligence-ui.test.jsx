@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LongTermDecisionPanel } from '../src/workspaces/Research/SymbolResearchWorkspace.jsx'
@@ -13,6 +13,8 @@ function render() {
   root = createRoot(container)
   act(() => root.render(<LongTermDecisionPanel symbol="AAPL" />))
 }
+
+beforeEach(() => { vi.spyOn(workspaceApiClient, 'getLongTermRecommendationRecords').mockResolvedValue([]) })
 
 afterEach(() => {
   act(() => root?.unmount())
@@ -57,8 +59,10 @@ describe('long-term Decision Intelligence presentation', () => {
       evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
       valuation: { intrinsicValueRange: { low: 150, high: 240 } }, marginOfSafetyPercent: 30, actionPolicy: { version: 'long-term-action-policy-v1' },
       actionReasons: ['base-value margin of safety meets the 25% threshold'], missingEvidence: [],
+      recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143, allocationImpactPercent: 25,
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' } })
+    const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({ idempotent: false })
     render()
     await act(async () => container.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.textContent).toContain('BUY')
@@ -66,6 +70,13 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('$50.00 proposed')
     expect(container.textContent).toContain('0.357143 fractional shares')
     expect(container.textContent).toContain('OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN')
+    expect(container.textContent).toContain('Proposed manual entry')
+    expect(save).not.toHaveBeenCalled()
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Save Recommendation Review').click())
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    await act(async () => { [...container.querySelectorAll('button')].find((button) => button.textContent === 'Confirm Save Review').click(); await new Promise((resolve) => globalThis.setTimeout(resolve, 0)) })
+    expect(save).toHaveBeenCalledWith({ symbol: 'AAPL', expectedReviewFingerprint: 'review-fingerprint' })
+    expect(container.textContent).toContain('Immutable recommendation evidence saved')
     expect(container.textContent).not.toMatch(/place order|execute trade|connect fidelity/i)
   })
 })

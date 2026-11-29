@@ -141,6 +141,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - POST accepts only symbol, confirmation and the expected review fingerprint. Atlas reacquires/regenerates the complete decision server-side; custom recommendation/evidence input, unsupported issuers, ineligible decisions and stale fingerprints fail closed before persistence.
 - The read-only long-term Decision Intelligence response now exposes only the server-derived Save Review eligibility, fingerprint and observation time needed for a later reviewed save. It still exposes no mutation or execution control.
 - Recommendation-record API focused validation: 38 tests passed across CSRF/authentication, Owner authorization, tenant/account scope, exact staleness checks, ineligible decisions, shared composition, AUTH.2 and API inventory. The generated inventory records 288 controlled routes and classifies this boundary as an organization-authenticated read-and-mutation surface with CSRF required.
+- Reviewed recommendation-record API checkpoint: `5ff9cf81d12382c77fdb85cb072e23895c5062bc`.
+- Existing Symbol Research now integrates the complete Owner recommendation workflow: explicit evidence evaluation loads tenant-scoped history; eligible plans show identified entry price, proposed dollars, fractional shares and Owner-reported allocation context; Save Review opens a second confirmation dialog.
+- Confirming Save Review sends only the symbol and server-derived fingerprint through the CSRF-protected API. The server regenerates the decision, while the UI refreshes immutable history and never exposes an order or broker control.
+- Integrated recommendation workflow focused validation: 22 tests passed across UI, mobile Research, decision API and recommendation-record security.
 
 ## Non-negotiable boundaries
 
@@ -150,7 +154,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add a two-step Human Save Review control and immutable recommendation history to the existing long-term Decision Intelligence panel; never auto-save an evaluation.
+1. Add deterministic forward observation of saved recommendations against captured benchmark/price evidence, keeping outcomes simulated and original records immutable.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
