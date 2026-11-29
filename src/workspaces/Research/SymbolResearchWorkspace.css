@@ -50,12 +50,22 @@
 .fundamental-table tbody th { min-width:9rem; }
 .fundamental-observation span,.fundamental-observation a,.fundamental-filings small,.fundamental-instant-grid small,.fundamental-missing { color:var(--text-muted); font-size:.75rem; overflow-wrap:anywhere; }
 .fundamental-observation a,.fundamental-filings a { color:var(--accent); }
+.thesis-review { display:flex; justify-content:space-between; gap:1rem; align-items:center; padding:.85rem; border:1px solid var(--border); border-radius:10px; background:#0b1220; }
+.thesis-review > div { display:grid; gap:.3rem; }
+.thesis-review p { margin:0; color:var(--text-muted); font-size:.8rem; line-height:1.5; }
+.thesis-review small { color:var(--text-muted); }
+.thesis-review button,.thesis-review-dialog button { min-height:44px; }
+.thesis-review-dialog { display:grid; gap:.75rem; padding:1rem; border:1px solid rgba(56,189,248,.45); border-radius:12px; background:#0b1220; }
+.thesis-review-dialog h3,.thesis-review-dialog p { margin:0; }
+.thesis-review-dialog > div { display:flex; flex-wrap:wrap; gap:.65rem; }
 
 @media (max-width:760px) {
   .research-metric-grid,.research-level-columns { grid-template-columns:1fr 1fr; }
   .scanner-context-card { grid-template-columns:1fr; gap:8px; }
   .research-chart svg { min-height:190px; }
   .fundamental-status,.fundamental-filings,.fundamental-instant-grid { grid-template-columns:1fr; }
+  .thesis-review { align-items:stretch; flex-direction:column; }
+  .thesis-review > button { width:100%; }
 }
 
 @media (max-width:420px) {

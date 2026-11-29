@@ -6,7 +6,7 @@ function message(error, fallback) {
   return error instanceof Error ? error.message : fallback
 }
 
-export function useSymbolResearch({ symbol, initialOverview = null, initialQuote = null, initialScanner = null, initialFundamentalEvidence = null, autoLoad = true } = {}) {
+export function useSymbolResearch({ symbol, initialOverview = null, initialQuote = null, initialScanner = null, initialFundamentalEvidence = null, initialInvestmentThesisHistory = [], autoLoad = true } = {}) {
   const reusableQuote = isReusableQuoteEvidence(initialQuote ?? initialOverview?.quote, symbol)
     ? initialQuote ?? initialOverview.quote
     : null
@@ -15,11 +15,17 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     : initialOverview)
   const [scanner, setScanner] = useState(initialScanner)
   const [fundamentalEvidence, setFundamentalEvidence] = useState(initialFundamentalEvidence)
+  const [investmentThesisHistory, setInvestmentThesisHistory] = useState(initialInvestmentThesisHistory)
   const [overviewError, setOverviewError] = useState(null)
   const [scannerError, setScannerError] = useState(null)
   const [fundamentalError, setFundamentalError] = useState(null)
+  const [investmentThesisHistoryError, setInvestmentThesisHistoryError] = useState(null)
+  const [investmentThesisSaveError, setInvestmentThesisSaveError] = useState(null)
+  const [investmentThesisSaveResult, setInvestmentThesisSaveResult] = useState(null)
+  const [savingInvestmentThesis, setSavingInvestmentThesis] = useState(false)
   const [loading, setLoading] = useState(autoLoad)
   const requestSequence = useRef(0)
+  const investmentThesisSaveInFlight = useRef(false)
 
   const refresh = useCallback(async () => {
     if (!symbol) return
@@ -29,10 +35,12 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     setOverviewError(null)
     setScannerError(null)
     setFundamentalError(null)
-    const [overviewResult, scannerResult, fundamentalResult] = await Promise.allSettled([
+    setInvestmentThesisHistoryError(null)
+    const [overviewResult, scannerResult, fundamentalResult, thesisHistoryResult] = await Promise.allSettled([
       workspaceApiClient.getResearchHistory(symbol, { skipQuote: Boolean(reusableQuote) }),
       workspaceApiClient.getGovernedReviewPreparationStatus(),
       workspaceApiClient.getFundamentalEvidence(symbol),
+      workspaceApiClient.getInvestmentThesisVersions(symbol),
     ])
     if (requestSequence.current !== requestId) return
     if (overviewResult.status === 'fulfilled') {
@@ -45,8 +53,32 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     else setScannerError(message(scannerResult.reason, 'Stored Scanner evidence is unavailable'))
     if (fundamentalResult.status === 'fulfilled') setFundamentalEvidence(fundamentalResult.value)
     else setFundamentalError(message(fundamentalResult.reason, 'Fundamental evidence is unavailable'))
+    if (thesisHistoryResult.status === 'fulfilled') setInvestmentThesisHistory(thesisHistoryResult.value?.versions ?? [])
+    else setInvestmentThesisHistoryError(message(thesisHistoryResult.reason, 'Investment thesis history is unavailable'))
     setLoading(false)
   }, [reusableQuote, symbol])
+
+  const saveReviewedInvestmentThesis = useCallback(async ({ reviewFingerprint, assumptionProfileVersion } = {}) => {
+    if (!symbol || investmentThesisSaveInFlight.current) return null
+    investmentThesisSaveInFlight.current = true
+    setSavingInvestmentThesis(true)
+    setInvestmentThesisSaveError(null)
+    setInvestmentThesisSaveResult(null)
+    try {
+      const result = await workspaceApiClient.saveReviewedInvestmentThesis({ symbol, reviewFingerprint, assumptionProfileVersion })
+      if (result?.savedVersion) {
+        setInvestmentThesisHistory((current) => [result.savedVersion, ...current.filter((item) => item.id !== result.savedVersion.id)])
+      }
+      setInvestmentThesisSaveResult(result)
+      return result
+    } catch (error) {
+      setInvestmentThesisSaveError(message(error, 'Investment thesis Save Review failed'))
+      throw error
+    } finally {
+      investmentThesisSaveInFlight.current = false
+      setSavingInvestmentThesis(false)
+    }
+  }, [symbol])
 
   useEffect(() => {
     if (!autoLoad) return undefined
@@ -54,5 +86,7 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     return () => globalThis.clearTimeout(request)
   }, [autoLoad, refresh])
 
-  return { overview, scanner, fundamentalEvidence, overviewError, scannerError, fundamentalError, loading, refresh }
+  return { overview, scanner, fundamentalEvidence, investmentThesisHistory, overviewError, scannerError, fundamentalError,
+    investmentThesisHistoryError, investmentThesisSaveError, investmentThesisSaveResult, savingInvestmentThesis,
+    saveReviewedInvestmentThesis, loading, refresh }
 }

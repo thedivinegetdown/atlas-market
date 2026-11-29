@@ -57,7 +57,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Immutable repository checkpoint: `ec5643e6ebd1eaac262a6df79b6bde0a2643855a`.
 - An authenticated GET/POST API now lists scoped history and saves only a server-regenerated draft after Owner confirmation, CSRF validation and an exact evidence-review fingerprint match.
 - Client-supplied thesis content is ignored. The review fingerprint is stable across unchanged SEC retrieval timestamps but changes with filing, financial-input, engine or assumption revisions.
-- No save UI is exposed yet and no database mutation has been performed during development.
+- Reviewed-version API checkpoint: `2b26d2a0cb3845cd7bd6acd335ed00cef5bc868d`.
+- Existing Symbol Research now exposes an explicit two-step Human Save Review control, immutable current-symbol history and stale-review failure guidance. Loading Research never saves a thesis, and rapid duplicate confirmation is suppressed client-side in addition to server idempotency.
+- The saved artifact remains a server-regenerated evidence snapshot, not a recommendation, approval or trading authorization. No database mutation was performed during automated development validation.
+- Human Save Review focused validation: 17 tests passed across UI, engine, API, repository and client contracts. Full `ci:verify` passed configuration, API-control inventory, standalone tests, lint, production build and performance budget; lint reported 23 warnings against the 26-warning baseline.
 
 ## Non-negotiable boundaries
 
@@ -67,7 +70,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Qualify this registry checkpoint with focused and repository validation, then commit it.
-2. Extend the packet with shares, assets, liabilities and equity plus aligned historical series and growth calculations for supported domestic issuers.
+1. Add bounded filing-document evidence acquisition and offline source-shaped fixtures for AAPL business-model, risk, management and capital-allocation research; treat filing text as untrusted data.
+2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

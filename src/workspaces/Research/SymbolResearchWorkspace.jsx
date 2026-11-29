@@ -226,7 +226,12 @@ function ValuationPanel({ valuation, symbol }) {
   </WorkspacePanel>
 }
 
-function InvestmentThesisPanel({ thesis, symbol }) {
+function versionTimestamp(version) {
+  return version?.payload?.reviewedAt ?? version?.payload?.thesis?.createdAt ?? version?.created_at ?? version?.createdAt ?? null
+}
+
+function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, saveError, saveResult, saving, onSaveReview }) {
+  const [confirming, setConfirming] = useState(false)
   if (!thesis || thesis.status !== 'DRAFT_EVIDENCE_ONLY') {
     return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
       <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — an identity-bound fundamental packet and suitable valuation are required for {symbol}.</p>
@@ -235,7 +240,7 @@ function InvestmentThesisPanel({ thesis, symbol }) {
   return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
     <section className="fundamental-status" aria-label={`Investment thesis ${thesis.status}`}>
       <div><strong>{thesis.issuer.name}</strong><span>{thesis.thesisType.replaceAll('_', ' ')} · created {timestamp(thesis.createdAt)}</span></div>
-      <div><strong>{thesis.status.replaceAll('_', ' ')}</strong><span>Owner review required · not persisted</span></div>
+      <div><strong>{thesis.status.replaceAll('_', ' ')}</strong><span>Owner review required · {history.length ? `${history.length} immutable reviewed version${history.length === 1 ? '' : 's'}` : 'not persisted'}</span></div>
     </section>
     <p className="research-evidence-note">Verified financial facts, deterministic model interpretations and Owner assumptions are labeled separately. Missing qualitative research is not inferred.</p>
     <div className="fundamental-instant-grid" aria-label="Thesis financial facts">{thesis.facts.map((item) => <article key={item.key}>
@@ -254,6 +259,33 @@ function InvestmentThesisPanel({ thesis, symbol }) {
       <tbody>{thesis.invalidationCriteria.map((item) => <tr key={item.key}><td>{item.condition}</td><td>{item.action}</td></tr>)}</tbody>
     </table></div>
     <details><summary>Missing research ({thesis.missingResearch.length})</summary><ul>{thesis.missingResearch.map((item) => <li key={item}>{item}</li>)}</ul></details>
+    <section className="thesis-review" aria-label="Human Save Review">
+      <div>
+        <strong>Human Save Review</strong>
+        <p>Saving records an immutable, tenant-scoped evidence snapshot. It does not approve an investment, create a recommendation, or authorize a trade.</p>
+        {history.length ? <small>Latest reviewed version: {timestamp(versionTimestamp(history[0]))}</small> : null}
+      </div>
+      <button type="button" disabled={saving} onClick={() => setConfirming(true)}>Save Review</button>
+    </section>
+    {historyError ? <p className="research-insufficient" role="alert">Reviewed-version history unavailable — {historyError}</p> : null}
+    {saveError ? <p className="research-insufficient" role="alert">Save Review failed — {saveError}. Review the current evidence before trying again.</p> : null}
+    {saveResult ? <p className="research-evidence-note" role="status">{saveResult.idempotent ? 'This reviewed evidence version was already saved.' : 'Immutable reviewed thesis version saved.'} Recommendation and trading authority remain disabled.</p> : null}
+    {confirming ? <div className="thesis-review-dialog" role="dialog" aria-modal="true" aria-labelledby="thesis-review-title">
+      <h3 id="thesis-review-title">Confirm Human Save Review</h3>
+      <p>You reviewed the displayed SEC evidence, deterministic valuation assumptions, risks, invalidation criteria, and missing research. Atlas will regenerate the draft on the server and reject this save if the evidence changed.</p>
+      <p><strong>This is not a BUY, SELL, or trading authorization.</strong></p>
+      <div>
+        <button type="button" disabled={saving} onClick={async () => {
+          try {
+            await onSaveReview({ reviewFingerprint: thesis.reviewFingerprint, assumptionProfileVersion: thesis.assumptionProfileVersion })
+            setConfirming(false)
+          } catch {
+            setConfirming(false)
+          }
+        }}>{saving ? 'Saving reviewed version…' : 'Confirm Save Review'}</button>
+        <button type="button" disabled={saving} onClick={() => setConfirming(false)}>Cancel</button>
+      </div>
+    </div> : null}
     <p className="research-boundary"><strong>Authority boundary:</strong> evidence-only draft; AI narrative disabled; recommendation authority disabled; governed trading authority disabled; live broker execution NEVER.</p>
   </WorkspacePanel>
 }
@@ -264,10 +296,11 @@ export default function SymbolResearchWorkspace({
   initialOverview = null,
   initialScanner = null,
   initialFundamentalEvidence = null,
+  initialInvestmentThesisHistory = [],
   autoLoad = true,
 }) {
   const [timeframe, setTimeframe] = useState('3M')
-  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, autoLoad })
+  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialInvestmentThesisHistory, autoLoad })
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
   const quote = overview?.quote ?? null
@@ -277,6 +310,10 @@ export default function SymbolResearchWorkspace({
     priceEvidence: quote ? { price: quote.price, provenance: quote.provenance } : null,
   }), [fundamentalEvidence, quote, symbol])
   const investmentThesis = useMemo(() => buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation }), [fundamentalEvidence, valuation])
+  const investmentThesisHistory = research.investmentThesisHistory.filter((version) => {
+    const versionSymbol = version?.payload?.symbol ?? version?.payload?.thesis?.symbol
+    return versionSymbol === symbol
+  })
   const estimate = overview?.provisionalResearch
   const provisional = estimate?.version === 'provisional-research-v1' && estimate?.evidenceClass === 'PROVISIONAL_RESEARCH_ESTIMATE'
     && estimate?.symbol === symbol && estimate?.completion?.status === 'UNKNOWN'
@@ -328,7 +365,10 @@ export default function SymbolResearchWorkspace({
 
     <ValuationPanel valuation={valuation} symbol={symbol} />
 
-    <InvestmentThesisPanel thesis={investmentThesis} symbol={symbol} />
+    <InvestmentThesisPanel thesis={investmentThesis} symbol={symbol} history={investmentThesisHistory}
+      historyError={research.investmentThesisHistoryError} saveError={research.investmentThesisSaveError}
+      saveResult={research.investmentThesisSaveResult} saving={research.savingInvestmentThesis}
+      onSaveReview={research.saveReviewedInvestmentThesis} />
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
