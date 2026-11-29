@@ -756,6 +756,14 @@ h1 {
   gap: 10px;
 }
 
+.investment-workflow-tabs { display:flex; flex-wrap:wrap; gap:.65rem; }
+.investment-workflow-tabs button { min-height:44px; padding:.65rem .9rem; border:1px solid var(--border); border-radius:8px; background:#0b1220; color:var(--text-muted); }
+.investment-workflow-tabs button[aria-selected="true"] { border-color:var(--accent); color:var(--text-strong); background:rgba(56,189,248,.1); }
+.investment-workflow-card { display:grid; gap:.8rem; padding:1rem; border:1px solid var(--border); border-radius:10px; background:#0b1220; }
+.investment-workflow-card > div:first-child { display:grid; gap:.2rem; }
+.investment-workflow-card span,.investment-workflow-card p { color:var(--text-muted); }
+.investment-workflow-card p { margin:0; line-height:1.5; }
+
 .guardrail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

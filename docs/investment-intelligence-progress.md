@@ -70,6 +70,14 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Existing Symbol Research includes a Business Quality Evidence panel with escaped bounded excerpts, SEC filing links, retrieval/provenance state and explicit untrusted-content boundaries. The structured thesis accepts only exact current-issuer/current-accession Business, Risk Factors and MD&A evidence; the document hash participates in Human Save Review staleness detection.
 - Owner-facing filing integration focused validation: 38 tests passed; the wider Research/mobile integration set passed 58 tests. Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. Evidence is offline-fixture/local-build qualified only: no live filing-document acquisition, authenticated browser acceptance or production verification occurred.
 
+## Phase 5 — Separate investment workflows
+
+- In progress. A deterministic registry separates `LONG_TERM_INVESTMENT` / `fidelity-roth-ira` from `SWING_TRADE` / `fidelity-individual`.
+- Approximate initial capital, contribution cadence and investment horizon are labeled `NOT_A_VERIFIED_ACCOUNT_BALANCE`; no paper balance or planning assumption is promoted into actual Owner portfolio data.
+- Portfolio defaults to the long-term Roth IRA planning context. Existing Atlas `paper-portfolio` positions, performance and exits appear only inside the swing workflow with an explicit statement that they are not Fidelity holdings or cash.
+- Both contexts preserve manual Owner execution and `LIVE_BROKER_EXECUTION=NEVER`; no brokerage connection, credentials, database mutation or financial operation is introduced.
+- Workflow-focused validation: 19 tests passed across domain, UI, paper-exit and responsive workspace behavior. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -78,7 +86,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Implement explicit `LONG_TERM_INVESTMENT` and `SWING_TRADE` workspace/account planning contexts without treating planning assumptions as verified Fidelity balances.
+1. Add authenticated, tenant/user/account-scoped Owner portfolio inputs for actual cash, contributions and holdings using existing append-only operator storage; keep them Owner-reported/unverified and separate from the paper ledger.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
