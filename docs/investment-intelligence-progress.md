@@ -136,6 +136,11 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Only `BUY`, `ADD`, `HOLD` and `WAIT` decisions already eligible for human review can be saved. Incomplete decisions are explicitly ineligible.
 - The append-only repository reuses tenant/team/user-scoped operator storage, requires exact Human Save Review, is content-idempotent and never updates original evidence. It stores no brokerage credentials or actual Owner execution claim and labels outcomes simulated-only.
 - Recommendation-evidence focused validation: 15 tests passed across evidence fingerprinting, eligibility, append-only persistence, physical tenant/account scope and existing decision/thesis controls. No database connection or mutation occurred.
+- Immutable recommendation-evidence foundation checkpoint: `dd4e90d9cf4698cce9a7c6b25e10a17e64a0664e`.
+- A GET/POST organization-authenticated recommendation-record boundary now lists only tenant/user/Roth-scoped history and permits saves only to Owner/admin roles with CSRF and explicit Human Save Review.
+- POST accepts only symbol, confirmation and the expected review fingerprint. Atlas reacquires/regenerates the complete decision server-side; custom recommendation/evidence input, unsupported issuers, ineligible decisions and stale fingerprints fail closed before persistence.
+- The read-only long-term Decision Intelligence response now exposes only the server-derived Save Review eligibility, fingerprint and observation time needed for a later reviewed save. It still exposes no mutation or execution control.
+- Recommendation-record API focused validation: 38 tests passed across CSRF/authentication, Owner authorization, tenant/account scope, exact staleness checks, ineligible decisions, shared composition, AUTH.2 and API inventory. The generated inventory records 288 controlled routes and classifies this boundary as an organization-authenticated read-and-mutation surface with CSRF required.
 
 ## Non-negotiable boundaries
 
@@ -145,7 +150,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add an authenticated Human Save Review API that regenerates the long-term decision server-side, rejects stale fingerprints and lists immutable recommendation history.
+1. Add a two-step Human Save Review control and immutable recommendation history to the existing long-term Decision Intelligence panel; never auto-save an evaluation.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

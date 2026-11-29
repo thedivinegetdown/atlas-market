@@ -1,4 +1,5 @@
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
+import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
 import { getFundamentalIdentity } from '../../lib/market/longTermWatchlist.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
@@ -22,9 +23,13 @@ export function createLongTermDecisionIntelligenceHandler({ fundamentalService: 
     if (!getFundamentalIdentity(validation.symbol)) return { ok: false, statusCode: 400, error: { code: 'long_term_issuer_unsupported', message: 'long-term decision evidence is unavailable for this issuer' } }
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId, userId: tenantContext.userId ?? user.id,
       accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
-    const { intelligence } = await composeLongTermDecision({ symbol: validation.symbol, scope, repository })
+    const composed = await composeLongTermDecision({ symbol: validation.symbol, scope, repository })
+    const recommendationEvidence = buildLongTermRecommendationEvidence({ composed, accountRecord: composed.accountRecord })
+    const { intelligence } = composed
     return { longTermDecisionIntelligence: intelligence, readOnly: true, serverOwnedEvidence: true, decisionDomain: DECISION_DOMAIN,
-      accountId: ACCOUNT_ID, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
+      accountId: ACCOUNT_ID, recommendationReview: { eligibility: recommendationEvidence.eligibility,
+        reviewFingerprint: recommendationEvidence.reviewFingerprint, observedAt: recommendationEvidence.observedAt },
+      recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
   }, { allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-decision-intelligence', env, ...options })
 }
 

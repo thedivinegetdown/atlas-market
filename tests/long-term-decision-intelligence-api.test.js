@@ -43,6 +43,7 @@ describe('long-term Decision Intelligence API', () => {
     const data = JSON.parse(response.body).data
     expect(data).toMatchObject({ readOnly: true, serverOwnedEvidence: true, decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira',
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
+      recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String), observedAt: RETRIEVED_AT },
       longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
         actionPolicy: { version: 'long-term-action-policy-v1' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
