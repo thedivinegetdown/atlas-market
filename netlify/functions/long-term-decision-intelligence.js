@@ -1,5 +1,6 @@
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { buildLongTermDecisionIntelligence } from '../../lib/intelligence/longTermDecisionIntelligence.js'
+import { LONG_TERM_ACTION_POLICY } from '../../lib/intelligence/longTermActionPolicy.js'
 import { getFundamentalIdentity } from '../../lib/market/longTermWatchlist.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
@@ -42,7 +43,7 @@ export function createLongTermDecisionIntelligenceHandler({ fundamentalService: 
       filingDocumentEvidence: researchEvidence.filingDocumentEvidence, valuation, thesis,
       thesisReview: reviewedVersion ? { reviewFingerprint: reviewedVersion.payload.thesis.reviewFingerprint,
         reviewedAt: reviewedVersion.payload.reviewedAt ?? reviewedVersion.created_at } : null,
-      priceEvidence, accountContext: accountRecord?.payload?.snapshot ?? null, generatedAt })
+      priceEvidence, accountContext: accountRecord?.payload?.snapshot ?? null, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt })
     return { longTermDecisionIntelligence: intelligence, readOnly: true, serverOwnedEvidence: true, decisionDomain: DECISION_DOMAIN,
       accountId: ACCOUNT_ID, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
   }, { allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-decision-intelligence', env, ...options })

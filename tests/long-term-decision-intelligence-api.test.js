@@ -43,7 +43,8 @@ describe('long-term Decision Intelligence API', () => {
     const data = JSON.parse(response.body).data
     expect(data).toMatchObject({ readOnly: true, serverOwnedEvidence: true, decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira',
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
-      longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'POLICY_NOT_AUTHORIZED', sizing: { status: 'WITHHELD' } } })
+      longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
+        actionPolicy: { version: 'long-term-action-policy-v1' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
@@ -54,5 +55,17 @@ describe('long-term Decision Intelligence API', () => {
     const decision = JSON.parse(response.body).data.longTermDecisionIntelligence
     expect(decision.recommendation).toBe('INSUFFICIENT_EVIDENCE')
     expect(decision.missingEvidence.map((item) => item.key)).toEqual(['reviewedThesis', 'ownerAccountContext'])
+  })
+
+  it('applies the fixed policy to an eligible discounted fixture without accepting client thresholds', async () => {
+    const eligiblePrice = valuation.intrinsicValueRange.base * 0.7
+    const configured = options({ marketDataService: { getQuote: vi.fn(async () => ({ symbol: 'AAPL', price: eligiblePrice,
+      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT } })) } })
+    const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
+    const decision = JSON.parse(response.body).data.longTermDecisionIntelligence
+    expect(decision).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', marginOfSafetyPercent: 30,
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, allocationImpactPercent: 25,
+        classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' }, nextAction: 'HUMAN_REVIEW_REQUIRED',
+      actionPolicy: { version: 'long-term-action-policy-v1' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
   })
 })

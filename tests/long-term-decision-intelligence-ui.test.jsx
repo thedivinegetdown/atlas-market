@@ -22,15 +22,16 @@ afterEach(() => {
 
 describe('long-term Decision Intelligence presentation', () => {
   it('loads only on explicit request and displays policy-gated WAIT without action controls', async () => {
-    const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'POLICY_NOT_AUTHORIZED',
+    const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 180, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
-      valuation: { intrinsicValueRange: { low: 150, high: 220 } }, missingEvidence: [], sizing: { status: 'WITHHELD', reason: 'long-term action policy is not yet authorized' } })
+      valuation: { intrinsicValueRange: { low: 150, high: 220 } }, marginOfSafetyPercent: 10, actionPolicy: { version: 'long-term-action-policy-v1' },
+      actionReasons: ['base-value margin of safety is below 25%'], missingEvidence: [], sizing: { status: 'WITHHELD', reason: 'BUY threshold or cash requirement is not satisfied' } })
     render()
     expect(request).not.toHaveBeenCalled()
     await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Evaluate long-term evidence').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(request).toHaveBeenCalledExactlyOnceWith('AAPL')
     expect(container.textContent).toContain('WAIT')
-    expect(container.textContent).toContain('POLICY NOT AUTHORIZED')
+    expect(container.textContent).toContain('ELIGIBLE FOR HUMAN REVIEW')
     expect(container.textContent).toContain('6/6 evidence gates')
     expect(container.textContent).toContain('Model estimate, not a market fact')
     expect(container.textContent).toContain('amount unavailable · shares unavailable')
@@ -49,5 +50,22 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('INSUFFICIENT EVIDENCE')
     expect(container.textContent).toContain('reviewedThesis')
     expect(container.textContent).toContain('Owner-reported Roth IRA snapshot')
+  })
+
+  it('labels an eligible policy plan as manual and Owner-reported without execution controls', async () => {
+    vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
+      valuation: { intrinsicValueRange: { low: 150, high: 240 } }, marginOfSafetyPercent: 30, actionPolicy: { version: 'long-term-action-policy-v1' },
+      actionReasons: ['base-value margin of safety meets the 25% threshold'], missingEvidence: [],
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143, allocationImpactPercent: 25,
+        classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' } })
+    render()
+    await act(async () => container.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(container.textContent).toContain('BUY')
+    expect(container.textContent).toContain('30.00%')
+    expect(container.textContent).toContain('$50.00 proposed')
+    expect(container.textContent).toContain('0.357143 fractional shares')
+    expect(container.textContent).toContain('OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN')
+    expect(container.textContent).not.toMatch(/place order|execute trade|connect fidelity/i)
   })
 })

@@ -334,8 +334,13 @@ export function LongTermDecisionPanel({ symbol }) {
       </section>
       {decision.price ? <p>Identified price: <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.</p> : null}
       {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
+      {decision.marginOfSafetyPercent != null ? <p>Base-value margin of safety: <strong>{percent(decision.marginOfSafetyPercent)}</strong> · policy {decision.actionPolicy?.version ?? 'unavailable'}.</p> : null}
+      {decision.actionReasons?.length ? <div className="decision-blockers"><strong>Deterministic action reasons</strong><ul>{decision.actionReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div> : null}
       {decision.missingEvidence.length ? <div className="decision-blockers"><strong>Blocking evidence</strong><ul>{decision.missingEvidence.map((item) => <li key={item.key}>{item.key.replaceAll('_', ' ')} — {item.reason}</li>)}</ul></div> : null}
-      <p>Position sizing: <strong>{decision.sizing.status}</strong> · amount unavailable · shares unavailable · {decision.sizing.reason}.</p>
+      <p>Position sizing: <strong>{decision.sizing.status}</strong> · {decision.sizing.proposedAmountUsd == null ? 'amount unavailable' : `${currency(decision.sizing.proposedAmountUsd)} proposed`}
+        {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} fractional shares`}
+        {decision.sizing.allocationImpactPercent == null ? '' : ` · ${percent(decision.sizing.allocationImpactPercent)} of Owner-reported cash`}
+        {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p>
       <p className="research-boundary"><strong>Authority boundary:</strong> deterministic eligibility only; AI override disabled; human review required; recommendation authority disabled; no broker connected; live broker execution NEVER.</p>
       <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Refreshing current evidence…' : 'Refresh long-term evidence'}</button>
     </> : null}

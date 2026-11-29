@@ -102,6 +102,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - A versioned long-term action policy is implemented but not yet invoked by the endpoint. It integrity-checks its full definition and permits a fixture BUY plan only when all six evidence gates pass, base-value margin of safety is at least 25%, Owner-reported cash is positive, and no unpriced holding blocks allocation analysis.
 - Initial BUY sizing is capped at the lesser of 25% of Owner-reported cash or $50, assumes fractional shares, and is labeled `OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN`. Existing target holdings produce HOLD with size withheld; other unpriced holdings produce WAIT. ADD/REDUCE/SELL remain disabled.
 - Action-policy focused validation: 19 tests passed across policy, evaluator, authenticated composer and existing Decision Intelligence. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Endpoint behavior remains WAIT until a separate integration checkpoint.
+- Standalone long-term action-policy checkpoint: `b72aa13243a5df3940f1f79ef958dd654044793f`.
+- The authenticated composer now applies that exact fingerprinted policy. Eligible empty-portfolio BUY output exposes the 25% threshold, base-value margin of safety, bounded amount/fractional quantity and reported-cash allocation impact. WAIT/HOLD and withheld sizing remain first-class outcomes.
+- Research displays the policy version, action reasons, margin-of-safety math and `OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN` classification. It contains no order, broker or execution control; recommendation authority remains false and Owner manual execution is required.
+- Integrated policy focused validation: 25 tests passed across action policy, evaluator, authenticated endpoint, Owner UI and mobile Research. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Results are local/offline qualified only.
 
 ## Non-negotiable boundaries
 
@@ -111,7 +115,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Integrate the qualified action policy into the authenticated long-term endpoint and Owner panel, preserving manual execution and exposing exact threshold, margin-of-safety, sizing classification and missing portfolio valuation.
+1. Add a bounded staged opportunity-discovery foundation over the verified issuer registry, ranking only supplied fresh evidence and treating missing fundamentals/valuation as blockers rather than favorable scores.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
