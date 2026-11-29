@@ -94,6 +94,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Missing any input produces `INSUFFICIENT_EVIDENCE` with exact blockers. Complete fixture evidence produces policy-gated `WAIT`; BUY/ADD/HOLD/REDUCE/SELL and exact amount/share sizing remain withheld until a bounded action policy is separately implemented and qualified.
 - AI cannot override eligibility, intrinsic value is labeled as a model estimate, and fundamental research cannot become governed trading evidence. Broker connectivity and live execution remain disabled.
 - Long-term Decision Intelligence focused validation: 23 tests passed across the new evaluator and existing orchestrator/API/UI. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline.
+- Abstention-domain checkpoint: `b87d591aa3b41a65aa6d201a786a06e06c981fcf`.
+- A GET-only, organization-authenticated long-term composition endpoint now accepts only the issuer symbol and regenerates fundamentals, filing evidence, valuation and thesis server-side. It reads tenant/user/Roth-scoped reviewed-thesis and Owner-account snapshots and maps the existing quote contract into identified price evidence.
+- Symbol Research exposes this composition only through an explicit “Evaluate long-term evidence” action, preventing automatic duplicate provider use. The panel displays WAIT/INSUFFICIENT blockers, price provenance, model valuation and withheld amount/shares, with no execution control.
+- Authenticated composition/presentation focused validation: 45 tests passed across endpoint, evaluator, UI, mobile, API inventory and security. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Only offline fixtures were used; live provider, authenticated browser and production behavior remain unverified.
 
 ## Non-negotiable boundaries
 
@@ -103,7 +107,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add an authenticated read-only long-term Decision Intelligence composition endpoint/presentation that assembles only server-owned current evidence and exposes blockers; do not enable actionable states or sizing yet.
+1. Define and qualify a conservative deterministic long-term action policy with transparent valuation thresholds and thesis/portfolio gates. Keep personalized sizing withheld until exact policy eligibility and current Owner cash are both sufficient.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

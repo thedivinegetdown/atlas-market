@@ -194,6 +194,11 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return request('investment-account-contexts', { organizationId: 'org-atlas-local', decisionDomain }, 'Unable to load investment account context')
     },
 
+    async getLongTermDecisionIntelligence(symbol) {
+      const response = await request('long-term-decision-intelligence', { symbol, organizationId: 'org-atlas-local' }, 'Unable to load long-term Decision Intelligence')
+      return response.longTermDecisionIntelligence
+    },
+
     saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings }) {
       return request('investment-account-contexts', {}, 'Unable to save investment account context', { method: 'POST',
         body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, reviewConfirmed: true } })

@@ -6,6 +6,7 @@ import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js
 import { buildStructuredInvestmentThesis } from '../../../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
+import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
 
 const TIMEFRAMES = Object.freeze([
@@ -310,6 +311,37 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
   </WorkspacePanel>
 }
 
+export function LongTermDecisionPanel({ symbol }) {
+  const [decision, setDecision] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const evaluate = async () => {
+    if (loading) return
+    setLoading(true)
+    setError(null)
+    try { setDecision(await workspaceApiClient.getLongTermDecisionIntelligence(symbol)) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Long-term Decision Intelligence is unavailable') }
+    finally { setLoading(false) }
+  }
+  return <WorkspacePanel id="long-term-decision-intelligence" className="symbol-research-panel" title="Long-term Decision Intelligence" subtitle="Server-owned evidence · read-only">
+    <p className="research-evidence-note">Evaluation is on demand to bound provider use. Atlas regenerates current evidence on the server and accepts no browser-supplied price, valuation, holdings, or review fingerprint.</p>
+    {!decision ? <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Evaluating current evidence…' : 'Evaluate long-term evidence'}</button> : null}
+    {error ? <p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p> : null}
+    {decision ? <>
+      <section className="fundamental-status" aria-label={`Long-term recommendation ${decision.recommendation}`}>
+        <div><strong>{decision.recommendation.replaceAll('_', ' ')}</strong><span>{decision.recommendationEligibility.replaceAll('_', ' ')}</span></div>
+        <div><strong>{decision.evidenceQuality.completeness} evidence gates</strong><span>{decision.evidenceQuality.consistency} · {decision.evidenceQuality.freshness}</span></div>
+      </section>
+      {decision.price ? <p>Identified price: <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.</p> : null}
+      {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
+      {decision.missingEvidence.length ? <div className="decision-blockers"><strong>Blocking evidence</strong><ul>{decision.missingEvidence.map((item) => <li key={item.key}>{item.key.replaceAll('_', ' ')} — {item.reason}</li>)}</ul></div> : null}
+      <p>Position sizing: <strong>{decision.sizing.status}</strong> · amount unavailable · shares unavailable · {decision.sizing.reason}.</p>
+      <p className="research-boundary"><strong>Authority boundary:</strong> deterministic eligibility only; AI override disabled; human review required; recommendation authority disabled; no broker connected; live broker execution NEVER.</p>
+      <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Refreshing current evidence…' : 'Refresh long-term evidence'}</button>
+    </> : null}
+  </WorkspacePanel>
+}
+
 export default function SymbolResearchWorkspace({
   symbol,
   initialQuote = null,
@@ -393,6 +425,8 @@ export default function SymbolResearchWorkspace({
       historyError={research.investmentThesisHistoryError} saveError={research.investmentThesisSaveError}
       saveResult={research.investmentThesisSaveResult} saving={research.savingInvestmentThesis}
       onSaveReview={research.saveReviewedInvestmentThesis} />
+
+    <LongTermDecisionPanel symbol={symbol} />
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
