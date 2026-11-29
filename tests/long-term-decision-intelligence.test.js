@@ -5,6 +5,7 @@ import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesi
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { buildLongTermDecisionIntelligence } from '../lib/intelligence/longTermDecisionIntelligence.js'
+import { LONG_TERM_ACTION_POLICY } from '../lib/intelligence/longTermActionPolicy.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
@@ -51,5 +52,17 @@ describe('long-term Decision Intelligence foundation', () => {
     expect(result.recommendation).toBe('INSUFFICIENT_EVIDENCE')
     expect(result.missingEvidence.map((item) => item.key)).toEqual(['reviewedThesis', 'currentPrice', 'ownerAccountContext'])
     expect(result.price).toBeNull()
+  })
+
+  it('applies the versioned action policy without granting execution authority', () => {
+    const inputs = evidence()
+    inputs.priceEvidence.price = inputs.valuation.intrinsicValueRange.base * 0.7
+    inputs.valuation = buildValuationAnalysis({ packet: inputs.fundamentalEvidence, assumptions: getValuationAssumptions('AAPL'), priceEvidence: inputs.priceEvidence })
+    inputs.thesis = buildStructuredInvestmentThesis({ packet: inputs.fundamentalEvidence, valuation: inputs.valuation, filingEvidence: inputs.filingDocumentEvidence })
+    inputs.thesisReview = { reviewFingerprint: inputs.thesis.reviewFingerprint, reviewedAt: RETRIEVED_AT }
+    const result = buildLongTermDecisionIntelligence({ ...inputs, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })
+    expect(result).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50 }, nextAction: 'HUMAN_REVIEW_REQUIRED',
+      boundaries: { recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' } })
   })
 })
