@@ -114,7 +114,9 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Only fully evidenced `BUY`/`ADD` decisions can enter `QUALIFIED`; complete `HOLD`/`WAIT` decisions enter `WATCH`. Any missing stage enters `BLOCKED` with no ranking score, so absent evidence is never favorable.
 - The transparent score uses only available financial-quality components, price-relative valuation and the already policy-gated decision. Non-positive prices or intrinsic values fail closed.
 - Discovery has no recommendation authority, performs no acquisition, exposes no execution path and preserves `LIVE_BROKER_EXECUTION=NEVER`.
-- Focused validation: 12 tests passed across discovery, verified issuer identity and long-term Decision Intelligence. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Evidence is local/offline only; no provider, authenticated browser or production verification occurred.
+- Foundation checkpoint: `9a67f76382adce3fa4fc1f342857f1118c5f4bf0`.
+- A source-shaped regression corrected the annual-growth integration to the actual Fundamental Evidence Packet contract (`growth.revenue`); synthetic field aliases are not accepted.
+- Focused validation: 24 tests passed across discovery, the SEC-shaped packet and long-term Decision Intelligence. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Evidence is local/offline only; no provider, authenticated browser or production verification occurred.
 
 ## Non-negotiable boundaries
 

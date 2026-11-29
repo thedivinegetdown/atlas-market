@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildLongTermOpportunityDiscovery } from '../lib/discovery/longTermOpportunityDiscovery.js'
+import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const identities = { AAPL: ['0000320193', 'Apple Inc.'], MSFT: ['0000789019', 'MICROSOFT CORP'], NVDA: ['0001045810', 'NVIDIA CORP'] }
@@ -7,7 +9,7 @@ function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const thesis = { reviewFingerprint: `${symbol}-review` }
   return { symbol, fundamentalEvidence: { symbol, status: 'AVAILABLE', freshness: { status: 'FRESH' }, issuer: { symbol, cik, name },
     ratios: { operatingMargin: { value: 30 }, netMargin: { value: 24 }, freeCashFlowMargin: { value: 26 }, debtToEquity: { value: 1.2 } },
-    growth: { revenueAnnualGrowth: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
+    growth: { revenue: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
     valuation: { status: 'AVAILABLE', intrinsicValueRange: { base: 200 } }, priceEvidence: { price: 140, provenance: { dataStatus: 'LIVE' } },
     liquidityEvidence: { status: 'AVAILABLE', eligible: true }, portfolioCompatibility: { status: 'AVAILABLE', compatible: true }, thesis,
     thesisReview: { status: 'REVIEWED', reviewFingerprint: thesis.reviewFingerprint }, decision: { recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW' }, ...overrides }
@@ -50,6 +52,15 @@ describe('bounded long-term opportunity discovery', () => {
     expect(result.blocked).toHaveLength(2)
     expect(result.blocked.every((item) => item.rankingScore === null)).toBe(true)
     expect(result.blocked.every((item) => item.blockers.some((blocker) => blocker.stage === 'valuation'))).toBe(true)
+  })
+
+  it('uses the real Fundamental Evidence Packet growth contract', () => {
+    const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY,
+      acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
+    const result = buildLongTermOpportunityDiscovery({ candidates: [candidate('AAPL', 'BUY', { fundamentalEvidence: packet })] })
+    expect(packet.growth.revenue).toBeDefined()
+    expect(result.blocked).toEqual([])
+    expect(result.qualified[0]).toMatchObject({ symbol: 'AAPL', scoreComponents: { financialQuality: 50 } })
   })
 
   it('bounds supplied candidates without performing acquisition or mutating inputs', () => {
