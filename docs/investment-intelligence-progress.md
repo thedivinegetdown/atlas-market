@@ -116,7 +116,13 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Discovery has no recommendation authority, performs no acquisition, exposes no execution path and preserves `LIVE_BROKER_EXECUTION=NEVER`.
 - Foundation checkpoint: `9a67f76382adce3fa4fc1f342857f1118c5f4bf0`.
 - A source-shaped regression corrected the annual-growth integration to the actual Fundamental Evidence Packet contract (`growth.revenue`); synthetic field aliases are not accepted.
+- Packet-contract correction checkpoint: `f5ddb8d5cf65d120ba79df9a857972a2fbb6beb1`.
 - Focused validation: 24 tests passed across discovery, the SEC-shaped packet and long-term Decision Intelligence. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Evidence is local/offline only; no provider, authenticated browser or production verification occurred.
+- A GET-only organization-authenticated discovery boundary composes at most three unique supported issuers sequentially through the existing server-owned fundamental, quote, valuation, thesis-review, Owner-account and deterministic decision services. Browser-supplied scores, policies, recommendations and unsupported issuers are rejected before acquisition.
+- The existing single-symbol decision route now shares the same composition service, preventing parallel decision logic. The Owner-account snapshot is read once for the discovery request and remains tenant/user/Roth-scoped.
+- Liquidity requires a `LIVE` quote with positive observed volume and a versioned 100,000-share minimum; missing provider volume blocks ranking. Existing unpriced holdings block portfolio compatibility because concentration cannot be calculated safely.
+- Endpoint/refactor focused validation: 44 tests passed across authentication, tenant isolation, GET-only behavior, query controls, staged discovery, shared single-symbol composition, AUTH.2 and API inventory. Wrong-tenant requests fail before repository access; the scoped Owner-account record is read once and passed through the exact organization/user/Roth scope.
+- The generated inventory records 287 controlled functions and classifies this route as an organization-authenticated, organization-bound, controlled read with no mutation or CSRF path. The first full run exposed only the stale aggregate P3 count (286 versus 287); the focused security proof passed before that documented count was corrected.
 
 ## Non-negotiable boundaries
 
@@ -126,7 +132,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add an authenticated read-only discovery composition boundary that assembles only bounded verified-registry candidates from existing evidence services; do not accept client-supplied scores or recommendations.
+1. Add an explicit Owner-triggered, read-only discovery panel using this bounded endpoint; never auto-run provider acquisition on page load and show blocked evidence rather than hiding candidates.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

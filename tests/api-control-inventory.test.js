@@ -15,18 +15,21 @@ describe('API control inventory', () => {
 
   it('covers every Netlify Function with a known shared wrapper', () => {
     const inventory = buildApiControlInventory()
-    expect(inventory.summary.total).toBe(286)
+    expect(inventory.summary.total).toBe(287)
     expect(inventory.summary.byWrapper).toEqual({
       'team-authenticated': 8,
-      'organization-authenticated': 255,
+      'organization-authenticated': 256,
       authenticated: 21,
       'plain-api': 2,
       unknown: 0,
     })
-    expect(inventory.summary.byAccess).toEqual({ read: 83, mutation: 60, 'read-and-mutation': 143 })
-    expect(inventory.summary.byPriority).toEqual({ P0: 0, P1: 0, P2: 0, P3: 286 })
+    expect(inventory.summary.byAccess).toEqual({ read: 84, mutation: 60, 'read-and-mutation': 143 })
+    expect(inventory.summary.byPriority).toEqual({ P0: 0, P1: 0, P2: 0, P3: 287 })
     expect(inventory.functions.filter((entry) => entry.wrapper === 'plain-api').map((entry) => entry.function)).toEqual(['health', 'watchlist'])
-    expect(inventory.functions).toHaveLength(286)
+    expect(inventory.functions.find((entry) => entry.function === 'long-term-opportunity-discovery')).toMatchObject({
+      access: 'read', wrapper: 'organization-authenticated', boundary: 'organization', csrfRequired: false, risk: 'controlled', priority: 'P3',
+    })
+    expect(inventory.functions).toHaveLength(287)
     expect(inventory.functions.every((entry) => entry.path.startsWith('netlify/functions/'))).toBe(true)
   })
 })

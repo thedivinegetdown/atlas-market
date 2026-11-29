@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createLongTermOpportunityDiscoveryHandler } from '../netlify/functions/long-term-opportunity-discovery.js'
+import { getFundamentalIssuerRecord } from '../lib/research/fundamentalIssuerRegistry.js'
+
+const authentication = { authenticate: async () => ({ ok: true, user: { id: 'user-a', status: 'active' },
+  session: { id: 'session-a', userId: 'user-a', status: 'active', expiresAt: '2099-01-01T00:00:00.000Z' } }) }
+const membership = { getMembership: async () => ({ organizationId: 'org-a', userId: 'user-a', role: 'viewer', status: 'active' }) }
+const event = (query = {}) => ({ httpMethod: 'GET', headers: { authorization: 'Bearer token' },
+  queryStringParameters: { organizationId: 'org-a', symbols: 'AAPL', ...query } })
+
+function composed(symbol, recommendation = 'BUY') {
+  const issuer = getFundamentalIssuerRecord(symbol)
+  const reviewFingerprint = `${symbol}-review-v1`
+  return { fundamentalEvidence: { symbol, status: 'AVAILABLE', freshness: { status: 'FRESH' }, identity: { valid: true },
+    issuer: { symbol, cik: issuer.cik, name: issuer.issuer }, ratios: { operatingMargin: { value: 30 }, netMargin: { value: 20 },
+      freeCashFlowMargin: { value: 25 }, debtToEquity: { value: 1 } }, growth: { revenue: { value: 8 } } },
+  filingDocumentEvidence: { status: 'AVAILABLE', issuer: { symbol }, boundaries: { untrustedExternalContent: true } },
+  valuation: { status: 'AVAILABLE', symbol, intrinsicValueRange: { base: 200 } },
+  priceEvidence: { symbol, price: 140, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', asOf: '2026-11-29T12:00:00Z' } },
+  quote: { symbol, price: 140, volume: 1_000_000, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: '2026-11-29T12:00:00Z' } },
+  thesis: { symbol, reviewFingerprint }, thesisReview: { status: 'REVIEWED', reviewFingerprint, reviewedAt: '2026-11-29T12:00:00Z' },
+  accountContext: { decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira', holdings: [] },
+  intelligence: { symbol, recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW' } }
+}
+
+function options(overrides = {}) {
+  const decisionComposer = vi.fn(async ({ symbol }) => composed(symbol, symbol === 'AAPL' ? 'BUY' : 'WAIT'))
+  const accountContextRepository = { getLatest: vi.fn(async () => ({ id: 'account-v1', payload: { snapshot: composed('AAPL').accountContext } })) }
+  return { decisionComposer, accountContextRepository, clock: () => '2026-11-29T12:00:00Z', authProvider: authentication,
+    authorizationService: { assert: () => ({ allowed: true }) }, organizationMembershipRepository: membership,
+    repositoryFactory: () => ({ end: vi.fn() }), logger: { info: vi.fn(), error: vi.fn() }, env: { NODE_ENV: 'test' }, ...overrides }
+}
+
+describe('long-term opportunity discovery API', () => {
+  it('requires authentication and rejects browser-supplied decision parameters before composition', async () => {
+    const configured = options()
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    expect((await handler({ ...event(), headers: {} })).statusCode).toBe(401)
+    expect((await handler(event({ score: '100' }))).statusCode).toBe(400)
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
+
+  it('enforces tenant membership and a GET-only read boundary before repository access', async () => {
+    const configured = options()
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const wrongTenant = await handler(event({ organizationId: 'org-b' }))
+    const mutation = await handler({ ...event(), httpMethod: 'POST', body: '{}' })
+    expect(wrongTenant.statusCode).toBe(403)
+    expect(mutation.statusCode).toBe(405)
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
+
+  it('composes a verified bounded universe sequentially and returns read-only rankings', async () => {
+    const configured = options()
+    const response = await createLongTermOpportunityDiscoveryHandler(configured)(event({ symbols: 'AAPL,MSFT' }))
+    expect(response.statusCode).toBe(200)
+    const data = JSON.parse(response.body).data
+    expect(data).toMatchObject({ requestedSymbols: ['AAPL', 'MSFT'], readOnly: true, serverOwnedEvidence: true,
+      sequentialComposition: true, candidateLimit: 3, recommendationAuthority: false, governedTradingAuthority: false,
+      liveBrokerExecution: 'NEVER', longTermOpportunityDiscovery: { evaluatedCount: 2 } })
+    expect(data.longTermOpportunityDiscovery.qualified.map((item) => item.symbol)).toEqual(['AAPL'])
+    expect(data.longTermOpportunityDiscovery.watch.map((item) => item.symbol)).toEqual(['MSFT'])
+    expect(configured.decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['AAPL', 'MSFT'])
+    expect(configured.decisionComposer.mock.calls.every(([input]) => input.accountRecord?.id === 'account-v1')).toBe(true)
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledTimes(1)
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ organizationId: 'org-a',
+      userId: 'user-a', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }) })
+    expect(configured.decisionComposer.mock.calls.every(([input]) => input.scope.organizationId === 'org-a'
+      && input.scope.userId === 'user-a' && input.scope.accountId === 'fidelity-roth-ira')).toBe(true)
+  })
+
+  it('rejects oversized, duplicate and unsupported issuer universes without acquisition', async () => {
+    const configured = options()
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    expect((await handler(event({ symbols: 'AAPL,MSFT,NVDA,SOUN' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbols: 'AAPL,AAPL' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbols: 'SPCX' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbols: 'NU' }))).statusCode).toBe(400)
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
+
+  it('blocks ranking when observed liquidity or portfolio compatibility is incomplete', async () => {
+    const configured = options({ decisionComposer: vi.fn(async ({ symbol }) => ({ ...composed(symbol),
+      quote: { ...composed(symbol).quote, volume: 0 }, accountContext: { ...composed(symbol).accountContext, holdings: [{ symbol: 'MSFT', quantity: 1 }] } })) })
+    const response = await createLongTermOpportunityDiscoveryHandler(configured)(event())
+    const discovery = JSON.parse(response.body).data.longTermOpportunityDiscovery
+    expect(discovery.qualified).toEqual([])
+    expect(discovery.blocked[0]).toMatchObject({ symbol: 'AAPL', rankingScore: null })
+    expect(discovery.blocked[0].blockers.map((item) => item.stage)).toEqual(['riskLiquidity', 'portfolioCompatibility'])
+  })
+})
