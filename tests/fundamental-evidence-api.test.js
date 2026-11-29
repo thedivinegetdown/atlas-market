@@ -12,15 +12,20 @@ const options = (read = vi.fn(async () => ({ version: 'fundamental-evidence-pack
 const event = (query = {}, method = 'GET') => ({ httpMethod: method, headers: { authorization: 'Bearer private-session' }, queryStringParameters: { organizationId: 'org-atlas-local', ...query } })
 
 describe('Fundamental Evidence API boundary', () => {
-  it('is authenticated, organization-scoped, GET-only and accepts only the bound issuer', async () => {
+  it('is authenticated, organization-scoped, GET-only and accepts only supported bound issuers', async () => {
     const read = vi.fn(async () => ({ status: 'AVAILABLE' }))
     const handler = createFundamentalEvidenceHandler(options(read))
     expect((await handler({ ...event({ symbol: 'AAPL' }), headers: {} })).statusCode).toBe(401)
     expect((await handler(event({ symbol: 'AAPL', organizationId: 'org-other' }))).statusCode).toBe(403)
-    expect((await handler(event({ symbol: 'MSFT' }))).statusCode).toBe(400)
+    const microsoft = await handler(event({ symbol: 'MSFT' }))
+    expect(microsoft.statusCode).toBe(200)
+    expect(read).toHaveBeenCalledExactlyOnceWith('MSFT')
+    expect((await handler(event({ symbol: 'NU' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbol: 'SPCX' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbol: 'OTCM' }))).statusCode).toBe(400)
     expect((await handler(event({ symbol: 'AAPL', url: 'https://example.test' }))).statusCode).toBe(400)
     expect((await handler(event({ symbol: 'AAPL' }, 'POST'))).statusCode).toBe(405)
-    expect(read).not.toHaveBeenCalled()
+    read.mockClear()
     const response = await handler(event({ symbol: 'AAPL' }))
     expect(response.statusCode).toBe(200)
     expect(JSON.parse(response.body).data).toMatchObject({ fundamentalEvidence: { status: 'AVAILABLE' }, readOnly: true, governedTradingAuthority: false })
