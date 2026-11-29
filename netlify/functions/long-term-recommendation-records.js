@@ -3,6 +3,7 @@ import { createInvestmentAccountContextRepository } from '../../lib/investment/i
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
+import { buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
@@ -11,6 +12,7 @@ import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 const ACCOUNT_ID = 'fidelity-roth-ira'
 const DECISION_DOMAIN = 'LONG_TERM_INVESTMENT'
+const reviewedRecordId = /^long-term-recommendation-[a-f0-9]{32}$/
 
 export function createLongTermRecommendationRecordsHandler({ fundamentalService: providedFundamentalService, marketDataService: providedMarketDataService,
   thesisRepository, accountContextRepository, recommendationRepository, decisionComposer, clock = () => new Date().toISOString(), env = process.env, ...options } = {}) {
@@ -19,8 +21,10 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
   return createOrganizationAuthenticatedApiHandler(async ({ event, query, body, tenantContext, user, membership, repository }) => {
     const input = event.httpMethod === 'GET' ? query : body
-    const allowed = event.httpMethod === 'GET' ? ['organizationId', 'symbol', 'limit']
-      : ['organizationId', 'symbol', 'reviewConfirmed', 'expectedReviewFingerprint']
+    const observe = event.httpMethod === 'POST' && body.operation === 'observe'
+    const allowed = event.httpMethod === 'GET' ? ['organizationId', 'symbol', 'limit', 'recordId']
+      : observe ? ['organizationId', 'symbol', 'operation', 'recordId', 'observationConfirmed']
+        : ['organizationId', 'symbol', 'reviewConfirmed', 'expectedReviewFingerprint']
     if (Object.keys(input).some((key) => !allowed.includes(key))) {
       return { ok: false, statusCode: 400, error: { code: 'unsupported_recommendation_record_parameters', message: 'custom recommendation evidence is not accepted' } }
     }
@@ -32,6 +36,32 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
       userId: tenantContext.userId ?? user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
     const records = recommendationRepository ?? createLongTermRecommendationRepository({ database: repository })
+    if (input.recordId !== undefined || observe) {
+      if (typeof input.recordId !== 'string' || !reviewedRecordId.test(input.recordId)) return { ok: false, statusCode: 400,
+        error: { code: 'invalid_recommendation_record_id', message: 'a saved recommendation identifier is required' } }
+      if (observe && !['owner', 'admin'].includes(membership.role)) throw new AppError('long_term_observation_forbidden',
+        'Forward observation capture requires Owner authority.', { statusCode: 403, publicMessage: 'forbidden' })
+      if (observe && body.observationConfirmed !== true) return { ok: false, statusCode: 400,
+        error: { code: 'observation_confirmation_required', message: 'explicit manual observation is required' } }
+      const record = await records.findReviewed({ recordId: input.recordId, symbol: validation.symbol, scope })
+      if (!record) return { ok: false, statusCode: 404, error: { code: 'long_term_recommendation_not_found', message: 'reviewed recommendation unavailable' } }
+      if (!observe) return { observations: await records.listObservations({ recordId: record.id, symbol: validation.symbol, scope }), readOnly: true }
+
+      const quote = await marketDataService.getQuote(validation.symbol)
+      const targetMark = { symbol: quote?.symbol, value: quote?.price, source: quote?.provenance?.provider,
+        dataStatus: quote?.provenance?.dataStatus, asOf: quote?.provenance?.observedAt }
+      const evidence = record.payload?.evidence
+      const beforeBenchmark = buildLongTermForwardObservation({ evidence, targetMark, observedAt: clock() })
+      if (beforeBenchmark.status === 'INSUFFICIENT_EVIDENCE') return { observation: beforeBenchmark, savedObservation: null }
+      const benchmarkMark = evidence.benchmark?.status === 'CAPTURED_AT_SAVE_REVIEW'
+        ? await captureLongTermBenchmark({ marketDataService, targetPrice: targetMark, clock }) : null
+      const observation = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: clock() })
+      if (observation.status === 'INSUFFICIENT_EVIDENCE') return { observation, savedObservation: null }
+      const saved = await records.saveObservation({ recommendationRecord: record, observation, scope })
+      if (!saved) return { ok: false, statusCode: 503,
+        error: { code: 'long_term_observation_persistence_unavailable', message: 'forward observation was not saved' } }
+      return { observation: saved.record.payload.observation, savedObservation: saved.record, idempotent: saved.idempotent }
+    }
     if (event.httpMethod === 'GET') return { symbol: validation.symbol, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN,
       records: await records.listHistory({ symbol: validation.symbol, scope, limit: query.limit }), readOnly: true,
       simulatedPerformanceOnly: true, actualOwnerInvestment: false }
@@ -47,7 +77,15 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       error: { code: 'long_term_recommendation_ineligible', message: 'current long-term decision is not eligible for Save Review' } }
     if (String(body.expectedReviewFingerprint ?? '') !== evidence.reviewFingerprint) return { ok: false, statusCode: 409,
       error: { code: 'long_term_recommendation_review_stale', message: 'recommendation evidence changed; review the current decision before saving' } }
-    const saved = await records.saveReviewed({ evidence, scope, reviewedByUserId: user.id, reviewedAt: clock(), reviewConfirmed: true,
+    const benchmarkMark = await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
+    const reviewedAt = clock()
+    if (evidence.sources.price.expiresAt && Date.parse(evidence.sources.price.expiresAt) < Date.parse(reviewedAt)) {
+      return { ok: false, statusCode: 409, error: { code: 'long_term_recommendation_review_stale', message: 'the source quote expired during review; evaluate current evidence again' } }
+    }
+    const reviewedEvidence = benchmarkMark ? Object.freeze({ ...evidence, benchmark: Object.freeze({ ...LONG_TERM_INVESTMENT_BENCHMARK,
+      status: 'CAPTURED_AT_SAVE_REVIEW', classification: 'PRICE_ONLY_QUOTE_COMPARISON', mark: benchmarkMark,
+    }) }) : evidence
+    const saved = await records.saveReviewed({ evidence: reviewedEvidence, scope, reviewedByUserId: user.id, reviewedAt, reviewConfirmed: true,
       expectedReviewFingerprint: body.expectedReviewFingerprint })
     if (!saved.ok) return { ok: false, statusCode: saved.code === 'long_term_recommendation_persistence_unavailable' ? 503 : 409,
       error: { code: saved.code, message: 'long-term recommendation evidence was not saved' } }

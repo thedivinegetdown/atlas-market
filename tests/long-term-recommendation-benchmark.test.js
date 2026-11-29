@@ -1,0 +1,64 @@
+import { describe, expect, it, vi } from 'vitest'
+import { buildLongTermForwardObservation, readBoundBenchmarkMark } from '../lib/intelligence/longTermRecommendationBenchmark.js'
+import { createLongTermRecommendationRepository } from '../lib/intelligence/longTermRecommendationRepository.js'
+
+const now = '2026-11-30T15:01:00Z'
+const initialPrice = { value: 100, source: 'twelvedata', dataStatus: 'LIVE', asOf: '2026-11-27T15:00:00Z' }
+const targetMark = { symbol: 'AAPL', ...initialPrice, value: 110, asOf: '2026-11-30T15:00:30Z' }
+const benchmarkMark = { symbol: 'VTI', mic: 'ARCX', currency: 'USD', value: 210, source: 'twelvedata', dataStatus: 'LIVE', asOf: '2026-11-30T15:00:35Z' }
+const evidence = { symbol: 'AAPL', decisionDomain: 'LONG_TERM_INVESTMENT', eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
+  decision: { recommendation: 'WAIT' }, sources: { price: initialPrice },
+  benchmark: { status: 'CAPTURED_AT_SAVE_REVIEW', mark: { ...benchmarkMark, value: 200, asOf: '2026-11-27T15:00:05Z' } } }
+
+describe('long-term forward price evidence', () => {
+  it('calculates target and aligned benchmark moves for an immutable reviewed record', () => {
+    const before = JSON.stringify(evidence)
+    const result = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: now })
+    expect(result).toMatchObject({ status: 'COMPARISON_AVAILABLE', classification: 'PRICE_ONLY_QUOTE_COMPARISON', decisionAction: 'WAIT',
+      boundaries: { actualOwnerInvestment: false, simulatedFill: false, dividendsIncluded: false, corporateActionsIncluded: false, liveBrokerExecution: 'NEVER' } })
+    expect(result.targetReturnPercent).toBeCloseTo(10)
+    expect(result.benchmarkReturnPercent).toBeCloseTo(5)
+    expect(result.relativeReturnPoints).toBeCloseTo(5)
+    expect(JSON.stringify(evidence)).toBe(before)
+  })
+
+  it('keeps missing original benchmark evidence explicit and rejects non-forward or substituted target quotes', () => {
+    expect(buildLongTermForwardObservation({ evidence: { ...evidence, benchmark: { status: 'NOT_CAPTURED' } },
+      targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'TARGET_ONLY', benchmarkReturnPercent: null, relativeReturnPoints: null })
+    for (const invalid of [{ ...targetMark, asOf: initialPrice.asOf }, { ...targetMark, asOf: '2026-11-30T15:01:01Z' },
+      { ...targetMark, source: 'alternate' }, { ...targetMark, symbol: 'MSFT' }, { ...targetMark, dataStatus: 'STALE' }]) {
+      expect(buildLongTermForwardObservation({ evidence, targetMark: invalid, benchmarkMark, observedAt: now })).toMatchObject({
+        status: 'INSUFFICIENT_EVIDENCE', targetReturnPercent: null,
+      })
+    }
+  })
+
+  it('requires a source-observed NYSE Arca USD quote with fresh, aligned provenance', () => {
+    const quote = { symbol: 'VTI', price: 210, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+      provenance: { provider: 'twelvedata', dataStatus: 'LIVE', observedAt: benchmarkMark.asOf, fallbackUsed: false } }
+    expect(readBoundBenchmarkMark(quote, { now, targetPrice: targetMark })).toEqual(benchmarkMark)
+    expect(readBoundBenchmarkMark({ ...quote, instrumentIdentity: { mic: 'XNYS', currency: 'USD' } }, { now, targetPrice: targetMark })).toBeNull()
+    expect(readBoundBenchmarkMark({ ...quote, provenance: { ...quote.provenance, fallbackUsed: true } }, { now, targetPrice: targetMark })).toBeNull()
+    expect(readBoundBenchmarkMark({ ...quote, provenance: { ...quote.provenance, observedAt: '2026-11-30T14:59:00Z' } }, { now, targetPrice: targetMark })).toBeNull()
+  })
+
+  it('appends at most one scoped observation per source day without editing the recommendation', async () => {
+    const recordId = 'long-term-recommendation-0123456789abcdef0123456789abcdef'
+    const scope = { organizationId: 'org-a', teamWorkspaceId: 'team-a', userId: 'owner-a', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
+    const recommendationRecord = { id: recordId, payload: { kind: 'long-term-recommendation-record-v1', evidence,
+      accountId: scope.accountId, decisionDomain: scope.decisionDomain, symbol: evidence.symbol } }
+    const observation = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: now })
+    const stored = { id: 'observation-1', payload: { observation } }
+    const query = vi.fn().mockResolvedValueOnce({ rows: [recommendationRecord] }).mockResolvedValueOnce({ rows: [stored] })
+      .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [stored] })
+    const repository = createLongTermRecommendationRepository({ database: { connected: true, query } })
+    expect(await repository.findReviewed({ recordId, symbol: 'AAPL', scope })).toEqual(recommendationRecord)
+    expect(await repository.saveObservation({ recommendationRecord, observation, scope })).toMatchObject({ idempotent: false })
+    expect(await repository.saveObservation({ recommendationRecord, observation, scope })).toMatchObject({ idempotent: true, record: stored })
+    expect(query.mock.calls[0][1]).toEqual([recordId, 'org-a', 'team-a', 'owner-a', 'long-term-recommendation-record-v1', 'fidelity-roth-ira', 'LONG_TERM_INVESTMENT', 'AAPL'])
+    expect(query.mock.calls[1][0]).toContain('ON CONFLICT (id) DO NOTHING')
+    expect(query.mock.calls[1][1][0]).toBe(query.mock.calls[2][1][0])
+    expect(query.mock.calls[1][1][1]).toMatchObject({ kind: 'long-term-recommendation-observation-v1', recordId, observationDate: '2026-11-30' })
+    expect(query.mock.calls.map(([sql]) => sql).join('\n')).not.toMatch(/UPDATE atlas_operator_actions|DO UPDATE/i)
+  })
+})

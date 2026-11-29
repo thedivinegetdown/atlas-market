@@ -103,4 +103,22 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('$22.50 estimated gross proceeds')
     expect(container.querySelector('details a').href).toBe(sourceUrl)
   })
+
+  it('captures price-only forward evidence for a saved recommendation on explicit request', async () => {
+    vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, missingEvidence: [], sizing: { status: 'WITHHELD' } })
+    workspaceApiClient.getLongTermRecommendationRecords.mockResolvedValueOnce([{ id: 'saved-aapl', payload: { evidence: {
+      decision: { recommendation: 'WAIT' }, benchmark: { mark: { value: 200, asOf: '2026-11-27T15:00:00Z' } }, sources: { price: { value: 100 } },
+    } } }])
+    const capture = vi.spyOn(workspaceApiClient, 'captureLongTermForwardObservation').mockResolvedValue({ savedObservation: { id: 'capture-1',
+      payload: { observation: { marks: { target: { asOf: '2026-11-30T15:00:00Z' } }, targetReturnPercent: 10, benchmarkReturnPercent: 5, relativeReturnPoints: 5 } } } })
+    render()
+    await act(async () => container.querySelector('button').click())
+    expect(capture).not.toHaveBeenCalled()
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Capture price observation').click())
+    expect(capture).toHaveBeenCalledExactlyOnceWith({ symbol: 'AAPL', recordId: 'saved-aapl' })
+    expect(container.textContent).toContain('VTI baseline: $200.00')
+    expect(container.textContent).toContain('AAPL 10.00% · VTI 5.00% · difference 5.00 percentage points')
+    expect(container.textContent).toContain('Price comparisons exclude distributions, corporate actions and execution costs')
+  })
 })

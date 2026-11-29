@@ -3,6 +3,7 @@ import { buildLongTermRecommendationEvidence } from '../lib/intelligence/longTer
 import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
 
 const NOW = '2026-11-29T20:00:00Z'
+const RECORD_ID = 'long-term-recommendation-0123456789abcdef0123456789abcdef'
 const scopeSnapshot = { decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira', evidenceClassification: 'OWNER_REPORTED_UNVERIFIED',
   asOfDate: '2026-11-29', holdings: [], boundaries: { brokerageConnected: false, liveBrokerExecution: 'NEVER' } }
 const accountRecord = { id: 'account-v1', payload: { contentFingerprint: 'account-fingerprint', snapshot: scopeSnapshot } }
@@ -27,6 +28,7 @@ function event({ method = 'GET', query = {}, body } = {}) {
 }
 function options(overrides = {}) {
   return { decisionComposer: vi.fn(async () => composed()), accountContextRepository: { getLatest: vi.fn(async () => accountRecord) },
+    marketDataService: { getQuote: vi.fn(async () => null) },
     recommendationRepository: { listHistory: vi.fn(async () => []), saveReviewed: vi.fn(async () => ({ ok: true, idempotent: false, record: { id: 'record-v1' } })) },
     clock: () => NOW, authorizationService: { assert: () => ({ allowed: true }) }, organizationMembershipRepository: membership(),
     repositoryFactory: () => ({ end: vi.fn() }), logger: { info: vi.fn(), error: vi.fn() }, env: { NODE_ENV: 'test' }, ...overrides }
@@ -48,6 +50,8 @@ describe('long-term recommendation records API', () => {
 
   it('regenerates eligible evidence server-side and appends only after exact Save Review', async () => {
     const configured = options()
+    configured.marketDataService.getQuote.mockResolvedValue({ symbol: 'VTI', price: 200, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+      provenance: { provider: 'twelvedata', dataStatus: 'LIVE', observedAt: NOW, fallbackUsed: false } })
     const expected = buildLongTermRecommendationEvidence({ composed: composed(), accountRecord }).reviewFingerprint
     const response = await createLongTermRecommendationRecordsHandler(configured)(event({ method: 'POST', body: {
       organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true, expectedReviewFingerprint: expected } }))
@@ -57,7 +61,8 @@ describe('long-term recommendation records API', () => {
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ organizationId: 'org-a', userId: 'local-development:local-operator' }) })
     expect(configured.decisionComposer).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', accountRecord }))
     expect(configured.recommendationRepository.saveReviewed).toHaveBeenCalledWith(expect.objectContaining({ reviewConfirmed: true,
-      expectedReviewFingerprint: expected, scope: expect.objectContaining({ accountId: 'fidelity-roth-ira' }) }))
+      expectedReviewFingerprint: expected, scope: expect.objectContaining({ accountId: 'fidelity-roth-ira' }),
+      evidence: expect.objectContaining({ benchmark: expect.objectContaining({ status: 'CAPTURED_AT_SAVE_REVIEW', mark: expect.objectContaining({ value: 200 }) }) }) }))
   })
 
   it('rejects missing confirmation, custom evidence and stale fingerprints before persistence', async () => {
@@ -87,5 +92,38 @@ describe('long-term recommendation records API', () => {
 
   it('rejects unsupported methods', async () => {
     expect((await createLongTermRecommendationRecordsHandler(options())(event({ method: 'DELETE' }))).statusCode).toBe(405)
+  })
+
+  it('captures a later quote only after scoped lookup and explicit Owner authorization', async () => {
+    const observedAt = '2026-11-30T20:00:10Z'
+    const record = { id: RECORD_ID, payload: { evidence: buildLongTermRecommendationEvidence({ composed: composed(), accountRecord }) } }
+    const configured = options({ clock: () => observedAt, recommendationRepository: {
+      findReviewed: vi.fn(async () => record), listObservations: vi.fn(async () => []),
+      saveObservation: vi.fn(async ({ observation }) => ({ record: { id: 'observation-1', payload: { observation } } })),
+    } })
+    configured.marketDataService.getQuote.mockResolvedValue({ symbol: 'AAPL', price: 147,
+      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt, fallbackUsed: false } })
+    const handler = createLongTermRecommendationRecordsHandler(configured)
+    const body = { organizationId: 'org-a', operation: 'observe', symbol: 'AAPL', recordId: RECORD_ID, observationConfirmed: true }
+    const read = await handler(event({ query: { recordId: RECORD_ID } }))
+    expect(JSON.parse(read.body).data).toMatchObject({ readOnly: true, observations: [] })
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    const response = await handler(event({ method: 'POST', body }))
+    expect(response.statusCode).toBe(200)
+    const { observation } = JSON.parse(response.body).data
+    expect(observation.status).toBe('TARGET_ONLY')
+    expect(observation.targetReturnPercent).toBeCloseTo(5)
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(configured.recommendationRepository.findReviewed).toHaveBeenLastCalledWith({ recordId: RECORD_ID, symbol: 'AAPL',
+      scope: expect.objectContaining({ organizationId: 'org-a', userId: 'local-development:local-operator', accountId: 'fidelity-roth-ira' }) })
+    expect(configured.recommendationRepository.saveObservation).toHaveBeenCalledOnce()
+
+    configured.recommendationRepository.findReviewed.mockResolvedValueOnce(null)
+    expect((await handler(event({ method: 'POST', body }))).statusCode).toBe(404)
+    expect((await handler(event({ method: 'POST', body: { ...body, price: 999 } }))).statusCode).toBe(400)
+    const viewer = createLongTermRecommendationRecordsHandler({ ...configured, organizationMembershipRepository: membership('viewer') })
+    expect((await viewer(event({ method: 'POST', body }))).statusCode).toBe(403)
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledTimes(1)
+    expect(configured.recommendationRepository.saveObservation).toHaveBeenCalledTimes(1)
   })
 })

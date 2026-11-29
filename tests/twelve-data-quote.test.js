@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDefaultMarketDataProvider } from '../lib/market/defaultMarketDataProvider.js'
+import { createDefaultMarketDataProvider, toMarketServiceQuote } from '../lib/market/defaultMarketDataProvider.js'
 import { createTwelveDataClient } from '../lib/market/twelveDataClient.js'
 
 function response(payload, { status = 200, ok = status >= 200 && status < 300, headers = {} } = {}) {
@@ -40,6 +40,20 @@ describe('Twelve Data production quote compatibility', () => {
     }).getQuote('SPY')
     expect(result).toMatchObject({ ok: true, provider: 'twelvedata', fallbackUsed: false, data: { price: 633.25 } })
     expect(result.mock).not.toBe(true)
+  })
+
+  it('preserves explicit exchange, MIC and currency evidence for an identity-bound benchmark quote', async () => {
+    const timestamp = Math.floor(Date.now() / 1000)
+    const fetchImpl = vi.fn().mockResolvedValue(response({ symbol: 'VTI', close: '200', last_quote_at: timestamp,
+      currency: 'USD', exchange: 'NYSE ARCA', mic_code: 'ARCX' }))
+    const providerIdentity = { exchange: 'NYSE', compatibleMics: ['ARCX'], responseExchanges: ['NYSE ARCA'] }
+    const provider = createDefaultMarketDataProvider({ twelveDataApiKey: 'fixture-key', fetchImpl, logger: { info: vi.fn(), warn: vi.fn() } })
+    const quote = toMarketServiceQuote(await provider.getQuote('VTI', { providerIdentity, assetType: 'etf' }), 'VTI')
+    expect(quote).toMatchObject({ symbol: 'VTI', price: 200, instrumentIdentity: { exchange: 'NYSE ARCA', mic: 'ARCX', currency: 'USD' },
+      provenance: { dataStatus: 'LIVE', provider: 'twelvedata', fallbackUsed: false } })
+    expect(new URL(fetchImpl.mock.calls[0][0]).searchParams.get('mic_code')).toBe('ARCX')
+    fetchImpl.mockResolvedValueOnce(response({ close: '200', currency: 'USD', exchange: 'NYSE', mic_code: 'ARCX' }))
+    expect((await createTwelveDataClient({ apiKey: 'fixture-key', fetchImpl }).getQuote('VTI', { providerIdentity })).error).toBe('provider_identity_mismatch')
   })
 
   it('treats configured Twelve Data as the primary source when Finnhub is not configured', async () => {

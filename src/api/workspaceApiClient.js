@@ -209,6 +209,16 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', symbol, reviewConfirmed: true, expectedReviewFingerprint } })
     },
 
+    async getLongTermForwardObservations({ symbol, recordId }) {
+      const response = await request('long-term-recommendation-records', { symbol, recordId, organizationId: 'org-atlas-local' }, 'Unable to load forward observations')
+      return response.observations ?? []
+    },
+
+    captureLongTermForwardObservation({ symbol, recordId }) {
+      return request('long-term-recommendation-records', {}, 'Unable to capture a forward observation', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', symbol, recordId, operation: 'observe', observationConfirmed: true } })
+    },
+
     async getLongTermOpportunityDiscovery(symbols = ['AAPL', 'MSFT', 'NVDA']) {
       const response = await request('long-term-opportunity-discovery', { symbols: symbols.join(','), organizationId: 'org-atlas-local' }, 'Unable to load long-term opportunity research')
       return response.longTermOpportunityDiscovery

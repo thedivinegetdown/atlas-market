@@ -162,6 +162,17 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Missing SEC numbers remain absent across normalization and derivation. The 93 focused tests cover source-shaped loss evidence, forged policy rejection, missing cash flow, stale accounts, conflicting filings, API review, security, and responsive Research.
 - A source-shaped regression reproduced current-year FCF being valued with prior-year EPS when the SEC response omitted the latest EPS. The valuation now binds both inputs to the fiscal period and accession of the latest annual filing and requires a share count as of that period or later.
 - The final diff passed 97 focused tests and all `ci:verify` stages. Lint reported 23 warnings against the 26-warning baseline. The recommendation workflow is qualified offline. Authenticated application acceptance and production behavior remain pending.
+- Reviewed SELL and valuation alignment checkpoint `d8c4757b2893d9759127c1b3b5e0b0ded59a87df`.
+
+## Phase 10 — Manual forward price observation
+
+- Save Review can attach one VTI baseline from the bounded existing provider adapter after the server has verified the reviewed fingerprint. It requires a source-observed LIVE USD quote with the ARCX MIC and a source time within 90 seconds of the issuer quote. Benchmark acquisition failures leave `NOT_CAPTURED`. Historical records retain their original baseline status.
+- The existing recommendation records API supports explicit Owner/admin forward capture. It verifies the scoped saved record before any provider call. The captured issuer quote must come from the original provider and at least 24 hours after its original source time. A stored benchmark baseline permits one additional paired quote.
+- Atlas appends at most one observation per recommendation and UTC source date using the existing scoped operator store. The original recommendation remains immutable. The authenticated Research history offers on-demand reads and capture, with independent issuer movement, VTI movement and percentage-point difference where available.
+- The comparison is quote-based price movement. Fill simulation, execution costs, distributions, splits, drawdown and actual Owner outcomes require additional evidence. No automatic scheduling or live provider validation has been performed.
+- Focused validation passed 72 tests, including documented provider-shaped identity assertions, scoped API access, rejection of input prices, append-only deduplication, price math and Owner-triggered Research presentation.
+- Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. Qualification used offline fixtures. No actual investment outcome is inferred.
+- Vanguard and its SEC shareholder report identify VTI as Vanguard Morningstar Total Stock Market ETF. The registrant is Vanguard Index Funds (`0000036405`) and the NYSE listing uses `ARCX`. [Fund profile](https://investor.vanguard.com/investment-products/etfs/profile/vti) · [SEC shareholder report](https://www.sec.gov/Archives/edgar/data/36405/000110465926102230/R2.htm) · [NYSE listing](https://www.nyse.com/quote/ARCX:VTI)
 
 ## Non-negotiable boundaries
 
@@ -171,9 +182,9 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add deterministic forward observation of saved recommendations against captured benchmark and price evidence, preserving immutable original records.
-   - Vanguard and its SEC shareholder report identify VTI as Vanguard Morningstar Total Stock Market ETF. The registrant is Vanguard Index Funds (`0000036405`) and the NYSE listing uses `ARCX`. Source references: `https://investor.vanguard.com/investment-products/etfs/profile/vti`, `https://www.sec.gov/Archives/edgar/data/36405/000110465926102230/R2.htm` and `https://www.nyse.com/quote/ARCX:VTI`.
-   - Carry verified instrument provenance through Atlas's normalized quote boundary before benchmark capture. Keep historical records with uncaptured benchmarks as-is and distinguish price-only comparisons from total return.
+1. Extend existing monitoring and alert deduplication to detect aligned, material filing changes and reviewed-thesis invalidation for scoped holdings.
+   - Before routing any new alert through the notification repository, bind stored tenant scope to the authenticated context and preserve read or archived status on duplicate delivery. The existing conflict write updates by ID alone, and the client notification object can currently carry a tenant-scope field.
+   - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build separate VTI and QQQ fund evidence.

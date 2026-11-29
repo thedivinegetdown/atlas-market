@@ -311,6 +311,50 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
   </WorkspacePanel>
 }
 
+function ForwardPriceObservations({ symbol, record }) {
+  const [observations, setObservations] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const inFlight = useRef(false)
+  const benchmark = record.payload?.evidence?.benchmark
+
+  async function requestObservation(capture) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setPending(true)
+    setNotice(null)
+    try {
+      const identity = { symbol, recordId: record.id }
+      if (capture) {
+        const result = await workspaceApiClient.captureLongTermForwardObservation(identity)
+        if (result.savedObservation) {
+          setObservations((previous) => [result.savedObservation, ...(previous ?? []).filter((item) => item.id !== result.savedObservation.id)])
+          setNotice(result.idempotent ? 'An observation for this date is already saved.' : 'Forward price observation saved.')
+        } else setNotice('A later, fresh source quote is required. Capture becomes eligible at least 24 hours after the original quote.')
+      } else setObservations(await workspaceApiClient.getLongTermForwardObservations(identity))
+    } catch (error) {
+      setNotice(error?.message ?? 'Forward price observations are unavailable.')
+    } finally {
+      inFlight.current = false
+      setPending(false)
+    }
+  }
+
+  return <details><summary>Forward price observations</summary>
+    <p>{benchmark?.mark ? `VTI baseline: ${currency(benchmark.mark.value)} at ${timestamp(benchmark.mark.asOf)}.` : 'VTI baseline unavailable for this review.'}
+      {' '}Price comparisons exclude distributions, corporate actions and execution costs.</p>
+    <button type="button" disabled={pending} onClick={() => requestObservation(false)}>Load observations</button>{' '}
+    <button type="button" disabled={pending} onClick={() => requestObservation(true)}>Capture price observation</button>
+    {notice ? <p role="status">{notice}</p> : null}
+    {observations?.length === 0 ? <p>No forward observations are saved.</p> : null}
+    {observations?.length ? <ul>{observations.map((item) => {
+      const observation = item.payload.observation
+      return <li key={item.id}>{timestamp(observation.marks.target.asOf)} · {symbol} {percent(observation.targetReturnPercent)}
+        {observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable' : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}</li>
+    })}</ul> : null}
+  </details>
+}
+
 export function LongTermDecisionPanel({ symbol }) {
   const [decision, setDecision] = useState(null)
   const [history, setHistory] = useState([])
@@ -414,7 +458,8 @@ export function LongTermDecisionPanel({ symbol }) {
     {history.length ? <details><summary>Saved recommendations for {symbol}</summary>
       <ul>{history.map((record) => <li key={record.id}><strong>{record.payload?.evidence?.decision?.recommendation ?? 'Unavailable'}</strong>
         {' · '}{timestamp(record.payload?.reviewedAt ?? record.created_at)} · Identified price {currency(record.payload?.evidence?.sources?.price?.value)}
-        {record.payload?.evidence?.decision?.sizing?.proposedAmountUsd != null ? ` · ${currency(record.payload.evidence.decision.sizing.proposedAmountUsd)} proposed` : ''}</li>)}</ul>
+        {record.payload?.evidence?.decision?.sizing?.proposedAmountUsd != null ? ` · ${currency(record.payload.evidence.decision.sizing.proposedAmountUsd)} proposed` : ''}
+        <ForwardPriceObservations symbol={symbol} record={record} /></li>)}</ul>
     </details> : null}
   </WorkspacePanel>
 }
