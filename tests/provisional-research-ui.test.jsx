@@ -34,11 +34,13 @@ describe('Research estimate rendering', () => {
   })
   it('loads the actual direct-link route once through the Research-only endpoint', async () => {
     vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue(researchOverview())
+    vi.spyOn(workspaceApiClient, 'getFundamentalEvidence').mockResolvedValue(null)
     vi.spyOn(workspaceApiClient, 'getMarketOverview')
     vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({ observationCoverage: { checks: [] } })
     render(<MemoryRouter initialEntries={['/research/AAPL']}><Routes><Route path="/research/:symbol" element={<ResearchWorkspace />} /></Routes></MemoryRouter>)
     await vi.waitFor(() => expect(container.querySelector('.research-chart')).not.toBeNull())
     expect(workspaceApiClient.getResearchHistory).toHaveBeenCalledExactlyOnceWith('AAPL', { skipQuote: false })
+    expect(workspaceApiClient.getFundamentalEvidence).toHaveBeenCalledExactlyOnceWith('AAPL')
     expect(workspaceApiClient.getMarketOverview).not.toHaveBeenCalled()
   })
 })

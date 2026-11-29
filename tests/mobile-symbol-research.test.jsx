@@ -187,6 +187,6 @@ describe('mobile symbol research workspace', () => {
     expect(css).toMatch(/\.research-chart \{[^}]*width:100%[^}]*min-width:0/s)
     expect(css).toMatch(/@media \(max-width:420px\)/)
     expect(container.querySelector('.research-chart svg').getAttribute('preserveAspectRatio')).toBe('none')
-    expect(container.querySelectorAll('.symbol-research-panel')).toHaveLength(5)
+    expect(container.querySelectorAll('.symbol-research-panel')).toHaveLength(6)
   })
 })

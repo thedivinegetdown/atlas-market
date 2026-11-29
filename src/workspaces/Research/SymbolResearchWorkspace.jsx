@@ -116,15 +116,72 @@ function ScannerContext({ scanner, error, symbol }) {
   </div>
 }
 
+function financialValue(observation) {
+  if (!observation || !Number.isFinite(Number(observation.value))) return 'Unavailable'
+  if (observation.unit === 'USD/shares') return currency(observation.value)
+  if (observation.unit === 'USD') return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(Number(observation.value))
+  return `${Number(observation.value).toLocaleString()} ${observation.unit ?? ''}`.trim()
+}
+
+function periodDescription(observation) {
+  if (!observation) return 'No compatible SEC fact'
+  const period = observation.start ? `${observation.start}–${observation.end}` : `At ${observation.end}`
+  return `${period} · ${observation.form} filed ${observation.filed}`
+}
+
+function FundamentalObservation({ observation }) {
+  if (!observation) return <span className="fundamental-missing">Unavailable</span>
+  return <div className="fundamental-observation">
+    <strong>{financialValue(observation)}</strong>
+    <span>{periodDescription(observation)}</span>
+    <span>{observation.taxonomy}:{observation.concept} · {observation.unit}</span>
+    {observation.derivation ? <span>Derived: {observation.derivation.formula}</span> : null}
+    {observation.restated || observation.amended ? <span>{observation.amended ? 'Amended filing' : 'Restated evidence'} · {observation.supersededObservationCount ?? 0} superseded</span> : null}
+    {observation.sourceUrl ? <a href={observation.sourceUrl} target="_blank" rel="noreferrer">SEC filing source</a> : null}
+  </div>
+}
+
+function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
+  if (error) return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only"><p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p></WorkspacePanel>
+  if (!evidence) return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only"><p className="research-insufficient" role="status">{loading ? 'Loading SEC fundamental evidence…' : `UNAVAILABLE — no fundamental evidence loaded for ${symbol}.`}</p></WorkspacePanel>
+  const durationMetrics = ['revenue', 'operatingIncome', 'netIncome', 'dilutedEps', 'operatingCashFlow', 'capitalExpenditure', 'freeCashFlow']
+    .map((key) => evidence.metrics?.[key]).filter(Boolean)
+  const instantMetrics = ['cashAndCashEquivalents', 'debt'].map((key) => evidence.metrics?.[key]).filter(Boolean)
+  return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel fundamental-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only">
+    <section className={`fundamental-status fundamental-status--${String(evidence.status).toLowerCase()}`} aria-label={`Fundamental evidence ${evidence.status}`}>
+      <div><strong>{evidence.issuer?.name ?? symbol}</strong><span>{evidence.issuer?.symbol ?? symbol} · SEC CIK {evidence.issuer?.cik ?? 'Unavailable'}</span></div>
+      <div><strong>{evidence.status}</strong><span>{evidence.freshness?.status ?? 'UNKNOWN'} · completeness {Math.round(Number(evidence.completeness?.ratio ?? 0) * 100)}%</span></div>
+    </section>
+    <p className="research-evidence-note">Retrieved {timestamp(evidence.retrievedAt)}. Missing facts remain unavailable and are never replaced with zero. Fundamental research is separate from provisional technical and governed trading evidence.</p>
+    <div className="fundamental-filings">
+      {[['Latest supported 10-K', evidence.filings?.latest10K], ['Latest supported 10-Q', evidence.filings?.latest10Q]].map(([label, filing]) => <article key={label}>
+        <span>{label}</span><strong>{filing ? `${filing.form} · ${filing.reportDate ?? 'period unavailable'}` : 'Unavailable'}</strong>
+        <small>{filing ? `Filed ${filing.filed} · ${filing.accessionNumber}` : 'No supported filing metadata'}</small>
+        {filing?.sourceUrl ? <a href={filing.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a> : null}
+      </article>)}
+    </div>
+    {durationMetrics.length ? <div className="fundamental-table-wrap"><table className="fundamental-table">
+      <caption>Latest compatible duration facts by reporting-period type</caption>
+      <thead><tr><th>Metric</th><th>Annual</th><th>Quarterly</th><th>Year to date</th></tr></thead>
+      <tbody>{durationMetrics.map((metric) => <tr key={metric.key}><th>{metric.label}</th><td><FundamentalObservation observation={metric.periods?.annual} /></td><td><FundamentalObservation observation={metric.periods?.quarterly} /></td><td><FundamentalObservation observation={metric.periods?.yearToDate} /></td></tr>)}</tbody>
+    </table></div> : <p className="research-insufficient" role="status">No compatible duration facts are available.</p>}
+    {instantMetrics.length ? <div className="fundamental-instant-grid">{instantMetrics.map((metric) => <article key={metric.key}><span>{metric.label}</span><FundamentalObservation observation={metric.periods?.instant} />{metric.definition ? <small>{metric.definition}</small> : null}</article>)}</div> : null}
+    {evidence.issues?.length ? <details><summary>Evidence cautions ({evidence.issues.length})</summary><ul>{evidence.issues.map((issue) => <li key={issue}>{issue.replaceAll('_', ' ')}</li>)}</ul></details> : null}
+    <p className="research-boundary"><strong>Authority boundary:</strong> read-only Owner research; governed trading authority disabled; paper-decision authority disabled; live broker execution NEVER.</p>
+  </WorkspacePanel>
+}
+
 export default function SymbolResearchWorkspace({
   symbol,
   initialQuote = null,
   initialOverview = null,
   initialScanner = null,
+  initialFundamentalEvidence = null,
   autoLoad = true,
 }) {
   const [timeframe, setTimeframe] = useState('3M')
-  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, autoLoad })
+  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, autoLoad })
+  const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
   const quote = overview?.quote ?? null
   const estimate = overview?.provisionalResearch
@@ -173,6 +230,8 @@ export default function SymbolResearchWorkspace({
       {quote ? <MarketDataStatus provenance={quote.provenance} /> : <div className="market-data-status status-insufficient" role="status"><strong>{quoteStatus}</strong><span>Provider: unavailable</span><span>As of: unavailable</span></div>}
       {research.overviewError ? <p className="research-insufficient" role="alert">Quote evidence unavailable — {research.overviewError}</p> : null}
     </WorkspacePanel>
+
+    <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}

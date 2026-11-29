@@ -128,6 +128,7 @@ Use `.env.example` as the names-only contract. Do not commit secrets or real val
 - `TWELVEDATA_API_KEY` (preferred server-side provider credential)
 - `TWELVEDATA_DAILY_REQUEST_BUDGET` (optional process-local ceiling, capped at 800)
 - `TWELVEDATA_MINUTE_REQUEST_BUDGET` (optional process-local ceiling, capped at 8)
+- `SEC_USER_AGENT` (server-side SEC identifying User-Agent in `ApplicationName contact@example.com` form; required only for Fundamental Evidence acquisition)
 - `NETLIFY_SITE_ID`
 - `NETLIFY_AUTH_TOKEN`
 

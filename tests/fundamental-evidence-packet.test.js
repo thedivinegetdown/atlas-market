@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { buildFundamentalEvidencePacket, FUNDAMENTAL_EVIDENCE_CLASS } from '../lib/research/fundamentalEvidencePacket.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+
+const build = (acquisition = appleAcquisitionFixture()) => buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition, generatedAt: RETRIEVED_AT })
+
+describe('Fundamental Evidence Packet normalization', () => {
+  it('binds Apple identity, filing metadata, provenance and authority boundaries', () => {
+    const packet = build()
+    expect(packet).toMatchObject({ version: 'fundamental-evidence-packet-v1', evidenceClass: FUNDAMENTAL_EVIDENCE_CLASS, status: 'AVAILABLE', issuer: { symbol: 'AAPL', name: 'Apple Inc.', cik: '0000320193' }, identity: { valid: true }, boundaries: { readOnly: true, governedTradingAuthority: false, paperDecisionAuthority: false, liveBrokerExecution: 'NEVER' } })
+    expect(packet.filings.latest10K).toMatchObject({ form: '10-K', reportDate: '2024-09-28', accessionNumber: '0000320193-24-000123' })
+    expect(packet.filings.latest10Q.sourceUrl).toMatch(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/320193\//)
+    expect(Object.isFrozen(packet.metrics.revenue.periods.annual)).toBe(true)
+  })
+
+  it('keeps annual, discrete quarterly and cumulative year-to-date durations distinct', () => {
+    const revenue = build().metrics.revenue.periods
+    expect(revenue.annual).toMatchObject({ value: 391000, start: '2023-10-01', end: '2024-09-28', form: '10-K' })
+    expect(revenue.quarterly).toMatchObject({ value: 95000, start: '2024-12-29', end: '2025-03-29', form: '10-Q' })
+    expect(revenue.yearToDate).toMatchObject({ value: 190000, start: '2024-09-29', end: '2025-03-29', form: '10-Q' })
+    expect(build().metrics.operatingCashFlow.periods.quarterly.value).toBe(30000)
+    expect(build().metrics.operatingCashFlow.periods.yearToDate.value).toBe(59000)
+  })
+
+  it('aggregates only aligned explicit debt components without assuming missing values are zero', () => {
+    const debt = build().metrics.debt
+    expect(debt.periods.instant.value).toBe(103000)
+    expect(debt.periods.instant.derivation.inputs).toMatchObject({ currentLongTermDebt: { value: 10000 }, noncurrentLongTermDebt: { value: 85000 }, shortTermBorrowings: { value: 8000 } })
+    const missing = appleAcquisitionFixture(); delete missing.companyFacts.data.facts['us-gaap'].CommercialPaper
+    expect(build(missing).metrics.debt.periods.instant).toBeNull()
+    expect(build(missing).issues).toContain('debt_components_incomplete_or_misaligned')
+  })
+
+  it('derives free cash flow only from aligned operating cash flow and capital expenditure', () => {
+    const fcf = build().metrics.freeCashFlow.periods
+    expect(fcf.annual).toMatchObject({ value: 108000, concept: 'AtlasFreeCashFlow' })
+    expect(fcf.quarterly.value).toBe(27500)
+    expect(fcf.yearToDate.value).toBe(54000)
+    expect(fcf.annual.derivation.formula).toBe('operatingCashFlow - capitalExpenditure')
+  })
+
+  it('fails closed on issuer identity mismatch', () => {
+    const mismatch = appleAcquisitionFixture(); mismatch.companyFacts.data.entityName = 'Not Apple Inc.'
+    expect(build(mismatch)).toMatchObject({ status: 'UNAVAILABLE', identity: { valid: false }, metrics: {}, issues: ['sec_issuer_identity_mismatch'] })
+  })
+
+  it('preserves verified filing metadata while Company Facts is degraded', () => {
+    const degraded = appleAcquisitionFixture({ companyFacts: { ok: false, code: 'sec_timeout' } })
+    const packet = build(degraded)
+    expect(packet).toMatchObject({ status: 'DEGRADED', identity: { valid: false, submissionsValid: true }, metrics: {}, issues: ['sec_timeout'] })
+    expect(packet.filings.latest10K.form).toBe('10-K')
+    expect(packet.filings.latest10Q.form).toBe('10-Q')
+  })
+
+  it('rejects incompatible units instead of silently converting currencies', () => {
+    const mismatch = appleAcquisitionFixture()
+    const revenue = mismatch.companyFacts.data.facts['us-gaap'].RevenueFromContractWithCustomerExcludingAssessedTax
+    revenue.units = { EUR: revenue.units.USD }
+    const packet = build(mismatch)
+    expect(packet.metrics.revenue.periods).toEqual({ annual: null, quarterly: null, yearToDate: null })
+    expect(packet.issues).toContain('unit_mismatch:RevenueFromContractWithCustomerExcludingAssessedTax')
+  })
+
+  it('selects the latest amended/restated observation deterministically', () => {
+    const restated = appleAcquisitionFixture()
+    restated.submissions.data.filings.recent.accessionNumber.unshift('0000320193-25-000099')
+    restated.submissions.data.filings.recent.form.unshift('10-Q/A')
+    restated.submissions.data.filings.recent.filingDate.unshift('2025-05-09')
+    restated.submissions.data.filings.recent.reportDate.unshift('2025-03-29')
+    restated.submissions.data.filings.recent.primaryDocument.unshift('aapl-20250329a.htm')
+    restated.companyFacts.data.facts['us-gaap'].NetIncomeLoss.units.USD.push({ start: '2024-12-29', end: '2025-03-29', val: 24500, accn: '0000320193-25-000099', fy: 2025, fp: 'Q2', form: '10-Q/A', filed: '2025-05-09' })
+    expect(build(restated).metrics.netIncome.periods.quarterly).toMatchObject({ value: 24500, amended: true, restated: true, supersededObservationCount: 1 })
+  })
+
+  it('withholds same-filing conflicts and preserves missing concepts as null', () => {
+    const conflict = appleAcquisitionFixture()
+    const values = conflict.companyFacts.data.facts['us-gaap'].OperatingIncomeLoss.units.USD
+    values.push({ ...values[1], val: values[1].val + 1 })
+    delete conflict.companyFacts.data.facts['us-gaap'].EarningsPerShareDiluted
+    const packet = build(conflict)
+    expect(packet.metrics.operatingIncome.periods.quarterly).toBeNull()
+    expect(packet.metrics.dilutedEps.periods.annual).toBeNull()
+    expect(packet.issues).toContain('conflicting_values:operatingIncome:quarterly:2025-03-29')
+    expect(packet.completeness.missing).toContain('dilutedEps.annual')
+  })
+})

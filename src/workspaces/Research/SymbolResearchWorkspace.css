@@ -38,11 +38,24 @@
 .research-boundary-card { grid-column:1 / -1; min-width:0; padding:14px; border:1px solid rgba(56,189,248,.35); border-radius:8px; background:rgba(56,189,248,.06); }
 .research-boundary-card strong { color:var(--text-strong); }
 .research-boundary-card p { margin:5px 0 0; color:var(--text-muted); font-size:.82rem; line-height:1.5; overflow-wrap:anywhere; }
+.fundamental-status,.fundamental-filings,.fundamental-instant-grid { display:grid; gap:.75rem; }
+.fundamental-status { grid-template-columns:repeat(2,minmax(0,1fr)); padding:.85rem; border:1px solid var(--border); border-radius:12px; background:rgba(56,189,248,.06); }
+.fundamental-status > div,.fundamental-filings article,.fundamental-instant-grid article,.fundamental-observation { display:grid; gap:.25rem; }
+.fundamental-status span { color:var(--text-muted); font-size:.78rem; }
+.fundamental-filings,.fundamental-instant-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.fundamental-filings article,.fundamental-instant-grid article { min-width:0; padding:.8rem; border:1px solid var(--border); border-radius:10px; background:#0b1220; }
+.fundamental-table-wrap { width:100%; overflow-x:auto; }
+.fundamental-table { width:100%; min-width:760px; border-collapse:collapse; }
+.fundamental-table th,.fundamental-table td { padding:.65rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+.fundamental-table tbody th { min-width:9rem; }
+.fundamental-observation span,.fundamental-observation a,.fundamental-filings small,.fundamental-instant-grid small,.fundamental-missing { color:var(--text-muted); font-size:.75rem; overflow-wrap:anywhere; }
+.fundamental-observation a,.fundamental-filings a { color:var(--accent); }
 
 @media (max-width:760px) {
   .research-metric-grid,.research-level-columns { grid-template-columns:1fr 1fr; }
   .scanner-context-card { grid-template-columns:1fr; gap:8px; }
   .research-chart svg { min-height:190px; }
+  .fundamental-status,.fundamental-filings,.fundamental-instant-grid { grid-template-columns:1fr; }
 }
 
 @media (max-width:420px) {

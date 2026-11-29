@@ -1,0 +1,62 @@
+export const APPLE_IDENTITY = Object.freeze({ regulator: 'SEC', cik: '0000320193', issuer: 'Apple Inc.', tickers: ['AAPL'] })
+export const RETRIEVED_AT = '2025-05-10T12:00:00.000Z'
+
+const annual = { start: '2023-10-01', end: '2024-09-28', accn: '0000320193-24-000123', fy: 2024, fp: 'FY', form: '10-K', filed: '2024-11-01', frame: 'CY2024' }
+const quarter = { start: '2024-12-29', end: '2025-03-29', accn: '0000320193-25-000045', fy: 2025, fp: 'Q2', form: '10-Q', filed: '2025-05-02', frame: 'CY2025Q1' }
+const yearToDate = { start: '2024-09-29', end: '2025-03-29', accn: '0000320193-25-000045', fy: 2025, fp: 'Q2', form: '10-Q', filed: '2025-05-02' }
+const instant = { end: '2025-03-29', accn: '0000320193-25-000045', fy: 2025, fp: 'Q2', form: '10-Q', filed: '2025-05-02', frame: 'CY2025Q1I' }
+
+const fact = (label, unit, observations) => ({ label, description: label, units: { [unit]: observations } })
+const durationFact = (label, annualValue, quarterValue, yearToDateValue, unit = 'USD') => fact(label, unit, [
+  { ...annual, val: annualValue },
+  { ...quarter, val: quarterValue },
+  { ...yearToDate, val: yearToDateValue },
+])
+
+export function appleSubmissionsFixture() {
+  return {
+    cik: '0000320193',
+    name: 'Apple Inc.',
+    tickers: ['AAPL'],
+    filings: { recent: {
+      accessionNumber: ['0000320193-25-000045', '0000320193-24-000123'],
+      form: ['10-Q', '10-K'],
+      filingDate: ['2025-05-02', '2024-11-01'],
+      reportDate: ['2025-03-29', '2024-09-28'],
+      primaryDocument: ['aapl-20250329.htm', 'aapl-20240928.htm'],
+    } },
+  }
+}
+
+export function appleCompanyFactsFixture() {
+  return {
+    cik: 320193,
+    entityName: 'Apple Inc.',
+    facts: { 'us-gaap': {
+      RevenueFromContractWithCustomerExcludingAssessedTax: durationFact('Revenue', 391000, 95000, 190000),
+      OperatingIncomeLoss: durationFact('Operating income', 123000, 30000, 60000),
+      NetIncomeLoss: durationFact('Net income', 93000, 24000, 47000),
+      EarningsPerShareDiluted: durationFact('Diluted EPS', 6.08, 1.6, 3.1, 'USD/shares'),
+      NetCashProvidedByUsedInOperatingActivities: durationFact('Operating cash flow', 118000, 30000, 59000),
+      PaymentsToAcquirePropertyPlantAndEquipment: durationFact('Capital expenditure', 10000, 2500, 5000),
+      CashAndCashEquivalentsAtCarryingValue: fact('Cash and cash equivalents', 'USD', [{ ...instant, val: 30000 }]),
+      LongTermDebtCurrent: fact('Current long-term debt', 'USD', [{ ...instant, val: 10000 }]),
+      LongTermDebtNoncurrent: fact('Noncurrent long-term debt', 'USD', [{ ...instant, val: 85000 }]),
+      CommercialPaper: fact('Commercial paper', 'USD', [{ ...instant, val: 8000 }]),
+    } },
+  }
+}
+
+export function appleAcquisitionFixture(overrides = {}) {
+  return {
+    submissions: { ok: true, data: appleSubmissionsFixture(), sourceUrl: 'https://data.sec.gov/submissions/CIK0000320193.json', retrievedAt: RETRIEVED_AT, cache: 'MISS' },
+    companyFacts: { ok: true, data: appleCompanyFactsFixture(), sourceUrl: 'https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json', retrievedAt: RETRIEVED_AT, cache: 'MISS' },
+    ...overrides,
+  }
+}
+
+export function jsonResponse(data, { status = 200, headers = {} } = {}) {
+  const text = JSON.stringify(data)
+  const normalized = new Map(Object.entries({ 'content-length': String(Buffer.byteLength(text)), ...headers }).map(([key, value]) => [key.toLowerCase(), String(value)]))
+  return { ok: status >= 200 && status < 300, status, headers: { get: (name) => normalized.get(String(name).toLowerCase()) ?? null }, text: async () => text }
+}

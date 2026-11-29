@@ -169,6 +169,11 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return request('research-history', { symbol, organizationId: 'org-atlas-local', ...(skipQuote ? { skipQuote: 'true' } : {}) }, 'Unable to load provisional Research')
     },
 
+    async getFundamentalEvidence(symbol) {
+      const response = await request('fundamental-evidence', { symbol, organizationId: 'org-atlas-local' }, 'Unable to load fundamental evidence')
+      return response.fundamentalEvidence
+    },
+
     getStrategySuitability(symbol, timeframe = '1D') {
       return request('strategy-suitability', { symbol, timeframe }, 'Unable to load strategy suitability')
     },

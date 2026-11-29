@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import SymbolResearchWorkspace from '../src/workspaces/Research/SymbolResearchWorkspace.jsx'
+import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { assertNotProvisionalEvidence } from '../lib/research/rejectProvisionalEvidence.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { researchOverview } from './helpers/provisionalResearchFixtures.js'
+
+let root
+let container
+const evidence = () => buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
+
+function render(element) {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+  act(() => root.render(element))
+}
+
+afterEach(() => {
+  act(() => root?.unmount())
+  container?.remove()
+})
+
+describe('Owner Fundamental Evidence presentation', () => {
+  it('renders issuer, filing, period, provenance, derivation and safety evidence responsively', () => {
+    render(<SymbolResearchWorkspace symbol="AAPL" initialOverview={researchOverview()} initialFundamentalEvidence={evidence()} autoLoad={false} />)
+    const panel = container.querySelector('#fundamental-evidence')
+    expect(panel.textContent).toContain('Apple Inc.')
+    expect(panel.textContent).toContain('SEC CIK 0000320193')
+    expect(panel.textContent).toContain('Latest supported 10-K')
+    expect(panel.textContent).toContain('Latest supported 10-Q')
+    expect(panel.textContent).toContain('Revenue')
+    expect(panel.textContent).toContain('Year to date')
+    expect(panel.textContent).toContain('Derived: operatingCashFlow - capitalExpenditure')
+    expect(panel.textContent).toContain('governed trading authority disabled')
+    expect(panel.querySelectorAll('a[href^="https://www.sec.gov/Archives/edgar/data/320193/"]').length).toBeGreaterThan(2)
+    expect(panel.querySelector('form')).toBeNull()
+    const css = readFileSync('src/workspaces/Research/SymbolResearchWorkspace.css', 'utf8')
+    expect(css).toMatch(/fundamental-table-wrap[^}]*overflow-x:auto/)
+    expect(css).toMatch(/@media \(max-width:760px\)[\s\S]*fundamental-status/)
+  })
+
+  it('keeps Fundamental Evidence outside governed opportunity authority', () => {
+    const packet = evidence()
+    expect(packet.boundaries.governedTradingAuthority).toBe(false)
+    expect(() => assertNotProvisionalEvidence({ fundamentalEvidence: packet })).toThrow(/Fundamental Research/)
+  })
+})
