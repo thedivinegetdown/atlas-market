@@ -127,6 +127,15 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The existing Dashboard now leads with an Owner-triggered Long-term Opportunity Research panel. It never acquires on mount, uses the authenticated GET-only client boundary, and presents qualified, watch and blocked evidence with links into existing symbol Research.
 - The panel explicitly states that the bounded issuer set is not continuous market scanning and exposes no order or execution control. It reuses the existing three-column layout, which collapses to one column under the established 760px mobile breakpoint.
 - Owner-panel focused validation: 30 tests passed across UI/client transport, endpoint security, existing Dashboard behavior and mobile Research.
+- Owner long-term discovery panel checkpoint: `e4d5c6ed5fc63fd2659aa3b2140c6697689e7b19`.
+
+## Phase 10 — Continuous performance evaluation
+
+- In progress. A pure recommendation-time evidence builder captures the deterministic long-term decision, verified issuer, SEC evidence references, price provenance, valuation range/assumption policy, matching reviewed-thesis fingerprint and Owner-account record reference.
+- Generated timestamps do not change the Save Review fingerprint; decision price/as-of, source evidence, assumptions, account-record fingerprint and recommendation content do. The artifact labels VTI only as a planning benchmark with `NOT_CAPTURED` status until benchmark evidence is acquired.
+- Only `BUY`, `ADD`, `HOLD` and `WAIT` decisions already eligible for human review can be saved. Incomplete decisions are explicitly ineligible.
+- The append-only repository reuses tenant/team/user-scoped operator storage, requires exact Human Save Review, is content-idempotent and never updates original evidence. It stores no brokerage credentials or actual Owner execution claim and labels outcomes simulated-only.
+- Recommendation-evidence focused validation: 15 tests passed across evidence fingerprinting, eligibility, append-only persistence, physical tenant/account scope and existing decision/thesis controls. No database connection or mutation occurred.
 
 ## Non-negotiable boundaries
 
@@ -136,7 +145,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add deterministic recommendation-time evidence capture and forward paper evaluation for eligible long-term decisions, preserving simulated-versus-actual separation and immutable original evidence.
+1. Add an authenticated Human Save Review API that regenerates the long-term decision server-side, rejects stale fingerprints and lists immutable recommendation history.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
