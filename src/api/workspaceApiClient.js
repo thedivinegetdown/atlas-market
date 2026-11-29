@@ -174,6 +174,18 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.fundamentalEvidence
     },
 
+    getInvestmentThesisVersions(symbol, accountId = 'fidelity-roth-ira') {
+      return request('investment-theses', { symbol, organizationId: 'org-atlas-local', accountId }, 'Unable to load investment thesis history')
+    },
+
+    saveReviewedInvestmentThesis({ symbol, accountId = 'fidelity-roth-ira', reviewFingerprint, assumptionProfileVersion }) {
+      return request('investment-theses', {}, 'Unable to save investment thesis', {
+        method: 'POST',
+        body: { organizationId: 'org-atlas-local', symbol, accountId, reviewConfirmed: true,
+          expectedReviewFingerprint: reviewFingerprint, expectedAssumptionProfileVersion: assumptionProfileVersion },
+      })
+    },
+
     getStrategySuitability(symbol, timeframe = '1D') {
       return request('strategy-suitability', { symbol, timeframe }, 'Unable to load strategy suitability')
     },

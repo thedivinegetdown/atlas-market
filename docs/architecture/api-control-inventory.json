@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "generatedFrom": "netlify/functions/*.js",
   "summary": {
-    "total": 283,
+    "total": 284,
     "byWrapper": {
       "team-authenticated": 8,
-      "organization-authenticated": 252,
+      "organization-authenticated": 253,
       "authenticated": 21,
       "plain-api": 2,
       "unknown": 0
@@ -13,13 +13,13 @@
     "byAccess": {
       "read": 82,
       "mutation": 60,
-      "read-and-mutation": 141
+      "read-and-mutation": 142
     },
     "byPriority": {
       "P0": 0,
       "P1": 0,
       "P2": 0,
-      "P3": 283
+      "P3": 284
     }
   },
   "functions": [
@@ -2583,6 +2583,25 @@
       "permission": "workspace.admin",
       "csrfRequired": false,
       "endpointClassification": "AUTHENTICATED_READ",
+      "classificationReason": "Protected by the existing authenticated control and authorization boundary.",
+      "risk": "controlled",
+      "priority": "P3",
+      "remediation": "Retain wrapper coverage and verify production identity/provider configuration."
+    },
+    {
+      "function": "investment-theses",
+      "path": "netlify/functions/investment-theses.js",
+      "wrapper": "organization-authenticated",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "read-and-mutation",
+      "authenticated": true,
+      "boundary": "organization",
+      "permission": "dashboard.read",
+      "csrfRequired": true,
+      "endpointClassification": "AUTHENTICATED_MUTATION",
       "classificationReason": "Protected by the existing authenticated control and authorization boundary.",
       "risk": "controlled",
       "priority": "P3",

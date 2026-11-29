@@ -21,6 +21,8 @@ describe('structured investment thesis', () => {
     expect(thesis.risks).toContainEqual(expect.objectContaining({ key: 'qualitativeCoverage', classification: 'RESEARCH_GAP' }))
     expect(thesis.invalidationCriteria.map((item) => item.key)).toContain('fcfNonPositive')
     expect(thesis.missingResearch).toContain('Owner-entered holdings, cash and allocation context')
+    expect(thesis.reviewFingerprint).toContain('0000320193-24-000123')
+    expect(thesis.reviewFingerprint).toContain('aapl-valuation-assumptions-v1')
   })
 
   it('fails closed without matching available evidence and records no false version history', () => {

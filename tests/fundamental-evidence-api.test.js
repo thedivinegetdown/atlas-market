@@ -38,4 +38,19 @@ describe('Fundamental Evidence API boundary', () => {
     await expect(client.getFundamentalEvidence('AAPL')).resolves.toEqual({ symbol: 'AAPL' })
     expect(transport).toHaveBeenCalledExactlyOnceWith('/.netlify/functions/fundamental-evidence?symbol=AAPL&organizationId=org-atlas-local', expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ authorization: 'Bearer session' }) }))
   })
+
+  it('keeps thesis history and explicit Save Review on separate authenticated methods', async () => {
+    const transport = vi.fn(async (url) => ({ ok: true, status: 200, json: async () => url.endsWith('/csrf-token')
+      ? ({ ok: true, data: { token: 'csrf-test', expiresAt: '2099-01-01T00:00:00Z' } })
+      : ({ ok: true, data: { versions: [] } }) }))
+    const client = createWorkspaceApiClient({ fetchImpl: transport, accessTokenProvider: () => 'session' })
+    await client.getInvestmentThesisVersions('AAPL')
+    expect(transport.mock.calls[0][0]).toBe('/.netlify/functions/investment-theses?symbol=AAPL&organizationId=org-atlas-local&accountId=fidelity-roth-ira')
+    expect(transport.mock.calls[0][1]).toMatchObject({ method: 'GET' })
+    await client.saveReviewedInvestmentThesis({ symbol: 'AAPL', reviewFingerprint: 'review-v1', assumptionProfileVersion: 'assumptions-v1' })
+    expect(transport.mock.calls[1][0]).toBe('/.netlify/functions/csrf-token')
+    expect(transport.mock.calls[2][0]).toBe('/.netlify/functions/investment-theses')
+    expect(transport.mock.calls[2][1]).toMatchObject({ method: 'POST', headers: expect.objectContaining({ 'x-csrf-token': 'csrf-test' }), body: JSON.stringify({ organizationId: 'org-atlas-local', symbol: 'AAPL', accountId: 'fidelity-roth-ira', reviewConfirmed: true,
+      expectedReviewFingerprint: 'review-v1', expectedAssumptionProfileVersion: 'assumptions-v1' }) })
+  })
 })

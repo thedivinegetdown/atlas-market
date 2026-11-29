@@ -54,7 +54,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The draft records risks and machine-checkable invalidation criteria, but does not invent business-model, moat, management, regulatory or catalyst claims before filing-text evidence exists.
 - Integrated thesis presentation checkpoint: `04811faeba466e04b97edc64900e14ba9f994921`.
 - An immutable repository boundary is in progress using the existing tenant-scoped `atlas_operator_actions` infrastructure: physical organization/team/user scope, payload account/domain/symbol scope, content-addressed idempotency and insert-only conflict behavior.
-- Saving requires explicit human Save Review and a connected durable repository. No save API or UI is exposed yet, and no database mutation has been performed during development.
+- Immutable repository checkpoint: `ec5643e6ebd1eaac262a6df79b6bde0a2643855a`.
+- An authenticated GET/POST API now lists scoped history and saves only a server-regenerated draft after Owner confirmation, CSRF validation and an exact evidence-review fingerprint match.
+- Client-supplied thesis content is ignored. The review fingerprint is stable across unchanged SEC retrieval timestamps but changes with filing, financial-input, engine or assumption revisions.
+- No save UI is exposed yet and no database mutation has been performed during development.
 
 ## Non-negotiable boundaries
 
