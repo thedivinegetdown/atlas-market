@@ -107,6 +107,15 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Research displays the policy version, action reasons, margin-of-safety math and `OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN` classification. It contains no order, broker or execution control; recommendation authority remains false and Owner manual execution is required.
 - Integrated policy focused validation: 25 tests passed across action policy, evaluator, authenticated endpoint, Owner UI and mobile Research. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Results are local/offline qualified only.
 
+## Phase 8 — Bounded opportunity discovery
+
+- In progress. A pure staged-screening foundation evaluates at most 25 caller-supplied long-term candidates without provider acquisition or unrestricted scanning.
+- Eight explicit stages cover supported issuer identity, fresh fundamental/live price evidence, aligned financial-quality metrics, suitable valuation, supplied liquidity evidence, portfolio compatibility, current filing/reviewed-thesis evidence and deterministic recommendation eligibility.
+- Only fully evidenced `BUY`/`ADD` decisions can enter `QUALIFIED`; complete `HOLD`/`WAIT` decisions enter `WATCH`. Any missing stage enters `BLOCKED` with no ranking score, so absent evidence is never favorable.
+- The transparent score uses only available financial-quality components, price-relative valuation and the already policy-gated decision. Non-positive prices or intrinsic values fail closed.
+- Discovery has no recommendation authority, performs no acquisition, exposes no execution path and preserves `LIVE_BROKER_EXECUTION=NEVER`.
+- Focused validation: 12 tests passed across discovery, verified issuer identity and long-term Decision Intelligence. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Evidence is local/offline only; no provider, authenticated browser or production verification occurred.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -115,7 +124,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add a bounded staged opportunity-discovery foundation over the verified issuer registry, ranking only supplied fresh evidence and treating missing fundamentals/valuation as blockers rather than favorable scores.
+1. Add an authenticated read-only discovery composition boundary that assembles only bounded verified-registry candidates from existing evidence services; do not accept client-supplied scores or recommendations.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
