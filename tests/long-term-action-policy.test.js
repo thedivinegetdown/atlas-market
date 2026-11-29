@@ -11,7 +11,7 @@ describe('deterministic long-term action policy', () => {
     expect(result).toMatchObject({ recommendation: 'BUY', eligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', marginOfSafetyPercent: 30,
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.333333, limitPriceUsd: 150,
         allocationImpactPercent: 25, fractionalSharesAssumed: true, classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' },
-      boundaries: { humanReviewRequired: true, recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER', fullExitEnabled: false } })
+      boundaries: { humanReviewRequired: true, recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' } })
   })
 
   it('returns WAIT below the disclosed margin threshold and never invents cash', () => {
@@ -28,8 +28,9 @@ describe('deterministic long-term action policy', () => {
 
   it('adds within the disclosed concentration and cash ceilings at the maximum entry price', () => {
     const result = evaluateLongTermActionPolicy(input({ accountContext: { cashUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.1 }] } }))
-    expect(result).toMatchObject({ recommendation: 'ADD', sizing: { side: 'BUY', limitPriceUsd: 150, proposedAmountUsd: 39.5 } })
-    expect(result.sizing.proposedShareQuantity * result.sizing.limitPriceUsd).toBeLessThanOrEqual(39.5)
+    expect(result).toMatchObject({ recommendation: 'ADD', sizing: { side: 'BUY', limitPriceUsd: 150, proposedAmountUsd: 38.75 } })
+    const allocationAtLimit = (0.1 + result.sizing.proposedShareQuantity) * result.sizing.limitPriceUsd / 215
+    expect(allocationAtLimit).toBeLessThanOrEqual(0.25)
   })
 
   it('sizes a partial reduction only when overvaluation and concentration both qualify', () => {

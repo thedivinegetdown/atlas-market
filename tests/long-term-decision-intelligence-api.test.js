@@ -47,7 +47,7 @@ describe('long-term Decision Intelligence API', () => {
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String), observedAt: RETRIEVED_AT },
       longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
-        actionPolicy: { version: 'long-term-action-policy-v2' } } })
+        actionPolicy: { version: 'long-term-action-policy-v3' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
@@ -67,9 +67,12 @@ describe('long-term Decision Intelligence API', () => {
     const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
     const decision = JSON.parse(response.body).data.longTermDecisionIntelligence
     expect(decision).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', marginOfSafetyPercent: 30,
+      price: { expiresAt: '2025-05-10T12:01:30.000Z' }, researchContext: { facts: expect.arrayContaining([
+        expect.objectContaining({ label: 'Latest annual free cash flow', evidence: expect.objectContaining({ form: '10-K', sourceUrl: expect.stringContaining('sec.gov') }) }),
+      ]), risks: expect.any(Array), invalidationCriteria: expect.any(Array), gaps: expect.arrayContaining(['Competitive position and counterarguments']) },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, allocationImpactPercent: 25,
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' }, nextAction: 'HUMAN_REVIEW_REQUIRED',
-      actionPolicy: { version: 'long-term-action-policy-v2' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+      actionPolicy: { version: 'long-term-action-policy-v3' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
   })
 
   it('confirms an eligible plan across both endpoints with fresh SEC retrieval times and a session-bound CSRF token', async () => {

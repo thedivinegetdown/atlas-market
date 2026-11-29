@@ -40,4 +40,17 @@ describe('deterministic equity valuation', () => {
     const invalid = structuredClone(getValuationAssumptions('AAPL')); invalid.scenarios.base.discountRate = invalid.scenarios.base.terminalGrowthRate
     expect(buildValuationAnalysis({ packet: packet(), assumptions: invalid }).issues).toContain('valuation_assumptions_invalid')
   })
+
+  it('fails closed when absent current-year EPS falls back to otherwise valid older EPS', () => {
+    const acquisition = appleAcquisitionFixture()
+    const eps = acquisition.companyFacts.data.facts['us-gaap'].EarningsPerShareDiluted.units
+    eps['USD/shares'] = eps['USD/shares'].filter(({ fy, fp }) => fy !== 2024 || fp !== 'FY')
+    const mixed = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition, generatedAt: RETRIEVED_AT })
+    expect(mixed.status).toBe('AVAILABLE')
+    expect(mixed.metrics.freeCashFlow.periods.annual.end).toBe('2024-09-28')
+    expect(mixed.metrics.dilutedEps.periods.annual.end).toBe('2023-09-30')
+    expect(buildValuationAnalysis({ packet: mixed, assumptions: getValuationAssumptions('AAPL') })).toMatchObject({
+      status: 'INSUFFICIENT_EVIDENCE', issues: ['aligned_latest_annual_fcf_eps_and_current_shares_required'],
+    })
+  })
 })

@@ -7,6 +7,7 @@ import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js
 import { buildLongTermDecisionIntelligence } from '../lib/intelligence/longTermDecisionIntelligence.js'
 import { LONG_TERM_ACTION_POLICY } from '../lib/intelligence/longTermActionPolicy.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
+import { INVESTMENT_THESIS_EXIT_RULE } from '../lib/research/investmentThesisExitRule.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 function evidence() {
@@ -72,5 +73,45 @@ describe('long-term Decision Intelligence foundation', () => {
     expect(result).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50 }, nextAction: 'HUMAN_REVIEW_REQUIRED',
       boundaries: { recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' } })
+  })
+
+  it('plans a manual SELL from reviewed thesis criteria and real normalized loss observations', () => {
+    const inputs = evidence()
+    const acquisition = appleAcquisitionFixture()
+    const facts = acquisition.companyFacts.data.facts['us-gaap']
+    for (const concept of ['OperatingIncomeLoss', 'NetCashProvidedByUsedInOperatingActivities']) {
+      for (const observation of facts[concept].units.USD) {
+        if (observation.fp === 'FY' && [2024, 2023].includes(observation.fy)) observation.val = -10_000
+      }
+    }
+    inputs.fundamentalEvidence = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition, generatedAt: RETRIEVED_AT })
+    inputs.valuation = buildValuationAnalysis({ packet: inputs.fundamentalEvidence, assumptions: getValuationAssumptions('AAPL'), priceEvidence: inputs.priceEvidence })
+    inputs.accountContext = { ...inputs.accountContext, holdings: [{ symbol: 'AAPL', quantity: 0.125 }] }
+    const priorReviewedThesis = { id: 'review-older', payload: { reviewedAt: '2022-11-01T12:00:00Z',
+      thesis: { status: 'DRAFT_EVIDENCE_ONLY', symbol: 'AAPL', issuer: inputs.fundamentalEvidence.issuer, reviewFingerprint: 'reviewed-positive-baseline',
+        exitRule: INVESTMENT_THESIS_EXIT_RULE, facts: [{ key: 'freeCashFlow', value: 111300, unit: 'USD', evidence: { filed: '2022-10-28' } }] } } }
+    const request = { ...inputs, priorReviewedThesis, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT }
+    expect(inputs.valuation.status).toBe('INSUFFICIENT_EVIDENCE')
+    expect(buildLongTermDecisionIntelligence(request)).toMatchObject({
+      recommendation: 'SELL', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', missingEvidence: [],
+      thesisExit: { reviewedVersionId: 'review-older', evidence: expect.arrayContaining([
+        expect.objectContaining({ measure: 'Operating income', unit: 'USD', value: -10_000, end: '2024-09-28' }),
+        expect.objectContaining({ measure: 'Free cash flow', unit: 'USD', value: -21_000, end: '2023-09-30' }),
+      ]) },
+      sizing: { side: 'SELL', proposedAmountUsd: 22.5, proposedShareQuantity: 0.125 },
+      boundaries: { automaticExecution: false, liveBrokerExecution: 'NEVER' },
+    })
+    expect(buildLongTermDecisionIntelligence({ ...request, priorReviewedThesis: null }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
+    expect(buildLongTermDecisionIntelligence({ ...request, actionPolicy: { ...LONG_TERM_ACTION_POLICY, maximumInitialTrancheUsd: 500 } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
+    expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, asOfDate: '2025-05-01' } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
+    expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, holdings: [] } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
+    expect(buildLongTermDecisionIntelligence({ ...request, filingDocumentEvidence: { ...inputs.filingDocumentEvidence,
+      filing: { ...inputs.filingDocumentEvidence.filing, accessionNumber: 'conflict' } } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
+
+    const latestCashFlow = facts.NetCashProvidedByUsedInOperatingActivities.units.USD.find((item) => item.fp === 'FY' && item.fy === 2024)
+    latestCashFlow.val = null
+    const missingCashFlow = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition, generatedAt: RETRIEVED_AT })
+    expect(missingCashFlow.metrics.freeCashFlow.history.annual.some(({ end }) => end === '2024-09-28')).toBe(false)
+    expect(buildLongTermDecisionIntelligence({ ...request, fundamentalEvidence: missingCashFlow }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
   })
 })

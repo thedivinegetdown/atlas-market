@@ -212,7 +212,7 @@ function FilingDocumentEvidencePanel({ evidence, loading, symbol }) {
 function ValuationPanel({ valuation, symbol }) {
   if (!valuation || valuation.status !== 'AVAILABLE') {
     return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
-      <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — a positive, identity-bound FCF, EPS and share count are required for {symbol}.</p>
+      <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — {symbol} requires aligned positive annual cash flow and diluted EPS from the latest annual filing, plus a current reported share count.</p>
     </WorkspacePanel>
   }
   return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
@@ -366,17 +366,32 @@ export function LongTermDecisionPanel({ symbol }) {
         <div><strong>{decision.recommendation.replaceAll('_', ' ')}</strong><span>{decision.recommendationEligibility.replaceAll('_', ' ')}</span></div>
         <div><strong>{decision.evidenceQuality.completeness} evidence gates</strong><span>{decision.evidenceQuality.consistency} · {decision.evidenceQuality.freshness}</span></div>
       </section>
-      {decision.price ? <p>Identified price: <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.</p> : null}
+      {decision.price ? <p>Identified price: <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.
+        {decision.price.expiresAt ? ` Price evidence expires ${timestamp(decision.price.expiresAt)}.` : ''}</p> : null}
       {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
       {decision.marginOfSafetyPercent != null ? <p>Base-value margin of safety: <strong>{percent(decision.marginOfSafetyPercent)}</strong> · policy {decision.actionPolicy?.version ?? 'unavailable'}.</p> : null}
       {decision.actionReasons?.length ? <div className="decision-blockers"><strong>Deterministic action reasons</strong><ul>{decision.actionReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div> : null}
+      {decision.thesisExit ? <details open><summary>Reviewed thesis exit evidence</summary>
+        <p>Thesis reviewed {timestamp(decision.thesisExit.reviewedAt)}.</p>
+        <ul>{decision.thesisExit.evidence.map((item) => <li key={`${item.measure}-${item.end}`}>
+          {item.measure} · fiscal year ended {item.end} · {currency(item.value)} · <a href={item.sourceUrl} target="_blank" rel="noreferrer">SEC evidence</a>
+        </li>)}</ul>
+      </details> : null}
+      {decision.researchContext ? <details><summary>Supporting evidence and risks</summary>
+        {decision.researchContext.facts?.length ? <ul>{decision.researchContext.facts.map((fact) => <li key={fact.label}>
+          {fact.label} · {financialValue(fact)} · <a href={fact.evidence.sourceUrl} target="_blank" rel="noreferrer">{fact.evidence.form} evidence</a>
+        </li>)}</ul> : null}
+        {decision.researchContext.risks?.length ? <ul>{decision.researchContext.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul> : null}
+        {decision.researchContext.invalidationCriteria?.length ? <ul>{decision.researchContext.invalidationCriteria.map((item) => <li key={item.key}>{item.condition} {item.action}</li>)}</ul> : null}
+        {decision.researchContext.gaps?.length ? <p>Open research: {decision.researchContext.gaps.join(' · ')}.</p> : null}
+      </details> : null}
       {decision.missingEvidence.length ? <div className="decision-blockers"><strong>Blocking evidence</strong><ul>{decision.missingEvidence.map((item) => <li key={item.key}>{item.key.replaceAll('_', ' ')} — {item.reason}</li>)}</ul></div> : null}
-      <p>Position sizing: <strong>{decision.sizing.status}</strong> · {decision.sizing.proposedAmountUsd == null ? 'amount unavailable' : `${currency(decision.sizing.proposedAmountUsd)} proposed`}
+      <p>Position sizing: <strong>{decision.sizing.status}</strong> · {decision.sizing.proposedAmountUsd == null ? 'amount unavailable' : `${currency(decision.sizing.proposedAmountUsd)} ${decision.sizing.side === 'SELL' ? 'estimated gross proceeds' : 'proposed'}`}
         {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} fractional shares`}
         {decision.sizing.allocationImpactPercent == null ? '' : ` · ${percent(decision.sizing.allocationImpactPercent)} of Owner-reported cash`}
         {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p>
       {decision.price && decision.sizing.proposedAmountUsd != null ? <p>
-        {decision.sizing.side === 'SELL' ? 'Proposed manual reduction' : 'Proposed manual entry'} at the identified price of <strong>{currency(decision.price.value)}</strong>.
+        {decision.recommendation === 'SELL' ? 'Proposed manual exit' : decision.sizing.side === 'SELL' ? 'Proposed manual reduction' : 'Proposed manual entry'} at the identified price of <strong>{currency(decision.price.value)}</strong>.
         {decision.sizing.limitPriceUsd != null ? ` ${decision.sizing.side === 'SELL' ? 'Minimum reduction price' : 'Maximum entry price'} ${currency(decision.sizing.limitPriceUsd)}.` : ''}
         {decision.sizing.beforeIssuerAllocationPercent != null ? ` Estimated issuer allocation at the identified price: ${percent(decision.sizing.beforeIssuerAllocationPercent)} → ${percent(decision.sizing.afterIssuerAllocationPercent)}.` : ''}
         {' Review and execute manually through Fidelity.'}</p> : null}

@@ -155,6 +155,13 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Save Review fingerprint v2 binds SEC financial content, filing SHA-256, source quote, valuation, reviewed thesis and account context. Repeated retrieval of unchanged SEC evidence leaves the fingerprint stable. The stored packet retains retrieval timestamps. Older records remain readable in history.
 - The 78 focused tests include cross-endpoint evaluation and confirmation with an isolated identity fixture and real session-bound CSRF verification. Deployment authentication and tenant enforcement are outside the diff.
 - Full `ci:verify` passed configuration, API controls, the full suite, lint, production build, performance and safety checks. Lint reported 23 warnings against the 26-warning baseline. This checkpoint is qualified with offline evidence.
+- ADD, REDUCE and Save Review integrity checkpoint `9e0f70c1bcaca3170d2ee1a0a02e78427f51a371`.
+- Policy v3 adds a full SELL for a held position under the previously Human Save Reviewed two-year operating-distress rule. The current identity-matched 10-K and aligned annual facts must show both operating losses and negative cash flow for the two consecutive years after review. Prior evidence must show positive FCF. The record preserves the prior review reference and source observations. Only growth suppression caused by nonpositive inputs is tolerated as a packet limitation for this exit path.
+- The exit rule is included in the thesis review fingerprint and displayed among invalidation criteria. Existing filing-backed reviews are retained in history. Review the revised thesis once to apply its current criteria. A missing or unsuitable valuation alone provides no exit evidence.
+- BUY and ADD reserve room under the allocation cap at the maximum entry price. All evaluations require an Owner-reported Roth snapshot dated within seven calendar days. The recommendation displays quote expiry, cited research, risks, invalidation criteria and open research gaps. SELL amounts are estimated gross proceeds for the reported quantity.
+- Missing SEC numbers remain absent across normalization and derivation. The 93 focused tests cover source-shaped loss evidence, forged policy rejection, missing cash flow, stale accounts, conflicting filings, API review, security, and responsive Research.
+- A source-shaped regression reproduced current-year FCF being valued with prior-year EPS when the SEC response omitted the latest EPS. The valuation now binds both inputs to the fiscal period and accession of the latest annual filing and requires a share count as of that period or later.
+- The final diff passed 97 focused tests and all `ci:verify` stages. Lint reported 23 warnings against the 26-warning baseline. The recommendation workflow is qualified offline. Authenticated application acceptance and production behavior remain pending.
 
 ## Non-negotiable boundaries
 
@@ -164,8 +171,9 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add an explicit, reviewed thesis-invalidation rule for SELL with independent fresh filing and held-position evidence. Keep valuation failure and other missing evidence as abstentions.
-2. Add deterministic forward observation of saved recommendations against captured benchmark and price evidence, preserving immutable original records.
-3. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
-4. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
-5. Build separate VTI and QQQ fund evidence.
+1. Add deterministic forward observation of saved recommendations against captured benchmark and price evidence, preserving immutable original records.
+   - Vanguard and its SEC shareholder report identify VTI as Vanguard Morningstar Total Stock Market ETF. The registrant is Vanguard Index Funds (`0000036405`) and the NYSE listing uses `ARCX`. Source references: `https://investor.vanguard.com/investment-products/etfs/profile/vti`, `https://www.sec.gov/Archives/edgar/data/36405/000110465926102230/R2.htm` and `https://www.nyse.com/quote/ARCX:VTI`.
+   - Carry verified instrument provenance through Atlas's normalized quote boundary before benchmark capture. Keep historical records with uncaptured benchmarks as-is and distinguish price-only comparisons from total return.
+2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
+3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
+4. Build separate VTI and QQQ fund evidence.

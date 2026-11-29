@@ -89,4 +89,18 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.querySelector('details').textContent).toContain('Identified price $140.00 · $50.00 proposed')
     expect(container.textContent).not.toMatch(/place order|execute trade|connect fidelity/i)
   })
+
+  it('shows cited evidence and gross proceeds for a reviewed thesis exit', async () => {
+    const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm'
+    vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'SELL', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      evidenceQuality: { completeness: '4/4', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 180, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
+      valuation: null, missingEvidence: [], thesisExit: { reviewedAt: '2023-01-01T00:00:00Z',
+        evidence: [{ measure: 'Free cash flow', end: '2024-09-28', value: -20_000, sourceUrl }] },
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', side: 'SELL', proposedAmountUsd: 22.5, proposedShareQuantity: 0.125 } })
+    render()
+    await act(async () => container.querySelector('button').click())
+    expect(container.textContent).toContain('Proposed manual exit')
+    expect(container.textContent).toContain('$22.50 estimated gross proceeds')
+    expect(container.querySelector('details a').href).toBe(sourceUrl)
+  })
 })
