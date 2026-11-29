@@ -35,12 +35,14 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Phase 3 — Valuation intelligence
 
-- In progress for AAPL only; no recommendation authority is introduced.
+- AAPL valuation checkpoint: `e8ebacb8cb4d2e32f122358cc38938dd87e9847a`; no recommendation authority is introduced.
 - Deterministic bear/base/bull equity valuation uses disclosed equity-FCF DCF, diluted-EPS multiple and FCF-per-share multiple methods.
 - The DCF treats operating cash flow minus capital expenditure as an equity-FCF approximation and therefore does not subtract debt again.
 - All growth, dilution, discount-rate, terminal-growth and multiple inputs are versioned analyst assumptions, never presented as market facts.
 - Missing/degraded identity-bound evidence, non-positive FCF/EPS, invalid share counts or invalid terminal assumptions produce `INSUFFICIENT_EVIDENCE`.
 - Price-relative upside and margin of safety require identified `LIVE` price provenance; intrinsic values remain research estimates.
+- A 3×3 base-scenario DCF sensitivity grid varies explicit growth and discount rate and is explicitly not a probability distribution.
+- Suitability metadata classifies the method as an equity-FCF approximation and records that cash/debt adjustments are not applied, preventing enterprise/equity-value confusion.
 
 ## Non-negotiable boundaries
 

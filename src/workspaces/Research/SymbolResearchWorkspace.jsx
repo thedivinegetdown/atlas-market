@@ -213,6 +213,13 @@ function ValuationPanel({ valuation, symbol }) {
         </tr>
       })}</tbody>
     </table></div>
+    <details><summary>Base-scenario DCF sensitivity</summary><div className="fundamental-table-wrap"><table className="fundamental-table">
+      <thead><tr><th>Discount \ Growth</th>{valuation.sensitivity.growthRates.map((growthRate) => <th key={growthRate}>{(growthRate * 100).toFixed(1)}%</th>)}</tr></thead>
+      <tbody>{valuation.sensitivity.discountRates.map((discountRate) => <tr key={discountRate}><th>{(discountRate * 100).toFixed(1)}%</th>{valuation.sensitivity.growthRates.map((growthRate) => {
+        const cell = valuation.sensitivity.cells.find((item) => item.discountRate === discountRate && item.explicitGrowthRate === growthRate)
+        return <td key={growthRate}>{currency(cell?.valuePerShare)}</td>
+      })}</tr>)}</tbody>
+    </table></div><p className="research-evidence-note">{valuation.sensitivity.boundary}</p></details>
     <details><summary>Model formulas and assumptions</summary><p className="research-evidence-note">Equity FCF DCF uses operating cash flow minus capital expenditure on a per-share basis. It does not subtract debt again. Each scenario exposes growth, dilution, discount rate, terminal growth and valuation multiples.</p></details>
     <p className="research-boundary"><strong>Authority boundary:</strong> recommendation authority disabled; governed trading authority disabled; live broker execution NEVER; Owner review required.</p>
   </WorkspacePanel>

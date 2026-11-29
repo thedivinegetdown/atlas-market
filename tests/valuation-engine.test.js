@@ -17,6 +17,10 @@ describe('deterministic equity valuation', () => {
     expect(result.scenarios.base.methods.earningsMultiple.inputs).toEqual({ dilutedEps: 6.08, multiple: 24 })
     expect(result.scenarios.base.methods.freeCashFlowMultiple.inputs.freeCashFlowPerShare).toBeCloseTo(108000 / 15100, 6)
     expect(result.scenarios.base.priceAssessment).toMatchObject({ available: false, reason: 'verified_current_price_required' })
+    expect(result.suitability).toMatchObject({ enterpriseValueModel: false, cashAdjustmentApplied: false, debtAdjustmentApplied: false })
+    expect(result.sensitivity.cells).toHaveLength(9)
+    expect(result.sensitivity.cells.find((cell) => cell.discountRate === 0.09 && cell.explicitGrowthRate === 0.06).valuePerShare)
+      .toBe(result.scenarios.base.methods.equityFreeCashFlowDcf.valuePerShare)
   })
 
   it('calculates price-relative outputs only from identified LIVE price evidence', () => {

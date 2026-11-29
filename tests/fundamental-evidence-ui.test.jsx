@@ -47,6 +47,7 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(valuation.textContent).toContain('Intrinsic-value range')
     expect(valuation.textContent).toContain('Bear, base and bull equity-value scenarios')
     expect(valuation.textContent).toContain('analyst assumptions are not market facts')
+    expect(valuation.textContent).toContain('Base-scenario DCF sensitivity')
     expect(valuation.textContent).toContain('recommendation authority disabled')
     expect(valuation.querySelector('form')).toBeNull()
     const css = readFileSync('src/workspaces/Research/SymbolResearchWorkspace.css', 'utf8')
