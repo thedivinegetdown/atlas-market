@@ -39,6 +39,32 @@ describe('Fundamental Evidence Packet normalization', () => {
     expect(fcf.annual.derivation.formula).toBe('operatingCashFlow - capitalExpenditure')
   })
 
+  it('normalizes capital structure, balance sheet and aligned quality ratios without changing units', () => {
+    const packet = build()
+    expect(packet.metrics.weightedAverageDilutedShares.periods.annual).toMatchObject({ value: 15300, unit: 'shares', taxonomy: 'us-gaap' })
+    expect(packet.metrics.sharesOutstanding.periods.instant).toMatchObject({ value: 15100, unit: 'shares', taxonomy: 'dei' })
+    expect(packet.metrics.assets.periods.instant.value).toBe(365000)
+    expect(packet.metrics.liabilities.periods.instant.value).toBe(290000)
+    expect(packet.metrics.shareholdersEquity.periods.instant.value).toBe(75000)
+    expect(packet.metrics.shareRepurchases.periods.annual.value).toBe(95000)
+    expect(packet.ratios.operatingMargin).toMatchObject({ unit: 'percent', value: (123000 / 391000) * 100 })
+    expect(packet.ratios.netMargin.value).toBe((93000 / 391000) * 100)
+    expect(packet.ratios.freeCashFlowMargin.value).toBe((108000 / 391000) * 100)
+    expect(packet.ratios.debtToEquity).toMatchObject({ unit: 'ratio', value: 103000 / 75000 })
+    expect(packet.ratios.debtToEquity.derivation.formula).toBe('debt / shareholdersEquity')
+  })
+
+  it('withholds ratios when periods conflict or a denominator is zero', () => {
+    const mismatch = appleAcquisitionFixture()
+    mismatch.companyFacts.data.facts['us-gaap'].OperatingIncomeLoss.units.USD[0].accn = '0000320193-24-000999'
+    mismatch.companyFacts.data.facts['us-gaap'].StockholdersEquity.units.USD[0].val = 0
+    const packet = build(mismatch)
+    expect(packet.ratios.operatingMargin).toBeNull()
+    expect(packet.ratios.debtToEquity).toBeNull()
+    expect(packet.issues).toContain('ratio_inputs_misaligned:operatingMargin')
+    expect(packet.issues).toContain('ratio_denominator_zero:debtToEquity')
+  })
+
   it('fails closed on issuer identity mismatch', () => {
     const mismatch = appleAcquisitionFixture(); mismatch.companyFacts.data.entityName = 'Not Apple Inc.'
     expect(build(mismatch)).toMatchObject({ status: 'UNAVAILABLE', identity: { valid: false }, metrics: {}, issues: ['sec_issuer_identity_mismatch'] })

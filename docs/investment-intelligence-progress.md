@@ -21,12 +21,14 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Phase 2 — Fundamental coverage
 
-- In progress after `701274b401b1a3bdd1360c19befb36805385e649`.
+- In progress. Verified issuer-registry checkpoint: `9cff7409f08beb1002b1f16c04e3349aa68e4c21`.
 - SEC `company_tickers_exchange.json` was acquired once on 2026-11-29 and used to bind requested public-company identities.
 - Domestic 10-K/10-Q issuers are enabled only after deterministic registry validation.
 - Foreign private issuers are identity-verified but remain unavailable until 20-F/6-K and taxonomy behavior is implemented and tested.
 - SPCX remains research-only despite an SEC identity match; Atlas provider request/response binding remains unqualified.
 - OTCM, VTI and QQQ were not present in that SEC exchange response and are not inferred into company-fundamental coverage. ETFs require a separate fund-evidence model.
+- Balance-sheet and capital evidence now includes assets, liabilities, shareholders' equity, common shares outstanding, weighted-average diluted shares and share repurchases.
+- Deterministic annual operating margin, net margin, free-cash-flow margin and debt-to-equity calculations require aligned accession numbers and periods; zero or misaligned denominators fail closed.
 
 ## Non-negotiable boundaries
 

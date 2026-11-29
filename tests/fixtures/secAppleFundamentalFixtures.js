@@ -37,12 +37,19 @@ export function appleCompanyFactsFixture() {
       OperatingIncomeLoss: durationFact('Operating income', 123000, 30000, 60000),
       NetIncomeLoss: durationFact('Net income', 93000, 24000, 47000),
       EarningsPerShareDiluted: durationFact('Diluted EPS', 6.08, 1.6, 3.1, 'USD/shares'),
+      WeightedAverageNumberOfDilutedSharesOutstanding: durationFact('Weighted-average diluted shares', 15300, 15200, 15250, 'shares'),
       NetCashProvidedByUsedInOperatingActivities: durationFact('Operating cash flow', 118000, 30000, 59000),
       PaymentsToAcquirePropertyPlantAndEquipment: durationFact('Capital expenditure', 10000, 2500, 5000),
+      PaymentsForRepurchaseOfCommonStock: durationFact('Common-stock repurchases', 95000, 23000, 45000),
       CashAndCashEquivalentsAtCarryingValue: fact('Cash and cash equivalents', 'USD', [{ ...instant, val: 30000 }]),
+      Assets: fact('Total assets', 'USD', [{ ...instant, val: 365000 }]),
+      Liabilities: fact('Total liabilities', 'USD', [{ ...instant, val: 290000 }]),
+      StockholdersEquity: fact('Shareholders equity', 'USD', [{ ...instant, val: 75000 }]),
       LongTermDebtCurrent: fact('Current long-term debt', 'USD', [{ ...instant, val: 10000 }]),
       LongTermDebtNoncurrent: fact('Noncurrent long-term debt', 'USD', [{ ...instant, val: 85000 }]),
       CommercialPaper: fact('Commercial paper', 'USD', [{ ...instant, val: 8000 }]),
+    }, dei: {
+      EntityCommonStockSharesOutstanding: fact('Common shares outstanding', 'shares', [{ ...instant, val: 15100 }]),
     } },
   }
 }

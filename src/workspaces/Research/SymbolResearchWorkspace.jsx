@@ -120,6 +120,9 @@ function financialValue(observation) {
   if (!observation || !Number.isFinite(Number(observation.value))) return 'Unavailable'
   if (observation.unit === 'USD/shares') return currency(observation.value)
   if (observation.unit === 'USD') return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(Number(observation.value))
+  if (observation.unit === 'shares') return `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(Number(observation.value))} shares`
+  if (observation.unit === 'percent') return `${Number(observation.value).toFixed(2)}%`
+  if (observation.unit === 'ratio') return `${Number(observation.value).toFixed(2)}×`
   return `${Number(observation.value).toLocaleString()} ${observation.unit ?? ''}`.trim()
 }
 
@@ -144,9 +147,11 @@ function FundamentalObservation({ observation }) {
 function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
   if (error) return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only"><p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p></WorkspacePanel>
   if (!evidence) return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only"><p className="research-insufficient" role="status">{loading ? 'Loading SEC fundamental evidence…' : `UNAVAILABLE — no fundamental evidence loaded for ${symbol}.`}</p></WorkspacePanel>
-  const durationMetrics = ['revenue', 'operatingIncome', 'netIncome', 'dilutedEps', 'operatingCashFlow', 'capitalExpenditure', 'freeCashFlow']
+  const durationMetrics = ['revenue', 'operatingIncome', 'netIncome', 'dilutedEps', 'weightedAverageDilutedShares', 'operatingCashFlow', 'capitalExpenditure', 'freeCashFlow', 'shareRepurchases']
     .map((key) => evidence.metrics?.[key]).filter(Boolean)
-  const instantMetrics = ['cashAndCashEquivalents', 'debt'].map((key) => evidence.metrics?.[key]).filter(Boolean)
+  const instantMetrics = ['cashAndCashEquivalents', 'debt', 'assets', 'liabilities', 'shareholdersEquity', 'sharesOutstanding']
+    .map((key) => evidence.metrics?.[key]).filter(Boolean)
+  const ratios = Object.values(evidence.ratios ?? {}).filter(Boolean)
   return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel fundamental-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only">
     <section className={`fundamental-status fundamental-status--${String(evidence.status).toLowerCase()}`} aria-label={`Fundamental evidence ${evidence.status}`}>
       <div><strong>{evidence.issuer?.name ?? symbol}</strong><span>{evidence.issuer?.symbol ?? symbol} · SEC CIK {evidence.issuer?.cik ?? 'Unavailable'}</span></div>
@@ -166,6 +171,7 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
       <tbody>{durationMetrics.map((metric) => <tr key={metric.key}><th>{metric.label}</th><td><FundamentalObservation observation={metric.periods?.annual} /></td><td><FundamentalObservation observation={metric.periods?.quarterly} /></td><td><FundamentalObservation observation={metric.periods?.yearToDate} /></td></tr>)}</tbody>
     </table></div> : <p className="research-insufficient" role="status">No compatible duration facts are available.</p>}
     {instantMetrics.length ? <div className="fundamental-instant-grid">{instantMetrics.map((metric) => <article key={metric.key}><span>{metric.label}</span><FundamentalObservation observation={metric.periods?.instant} />{metric.definition ? <small>{metric.definition}</small> : null}</article>)}</div> : null}
+    {ratios.length ? <div className="fundamental-instant-grid" aria-label="Derived financial ratios">{ratios.map((ratio) => <article key={ratio.key}><span>{ratio.label}</span><FundamentalObservation observation={ratio} /></article>)}</div> : null}
     {evidence.issues?.length ? <details><summary>Evidence cautions ({evidence.issues.length})</summary><ul>{evidence.issues.map((issue) => <li key={issue}>{issue.replaceAll('_', ' ')}</li>)}</ul></details> : null}
     <p className="research-boundary"><strong>Authority boundary:</strong> read-only Owner research; governed trading authority disabled; paper-decision authority disabled; live broker execution NEVER.</p>
   </WorkspacePanel>
