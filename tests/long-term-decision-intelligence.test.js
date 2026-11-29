@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
+import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesisEngine.js'
+import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
+import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
+import { buildLongTermDecisionIntelligence } from '../lib/intelligence/longTermDecisionIntelligence.js'
+import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
+
+function evidence() {
+  const fundamentalEvidence = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
+  const filingDocumentEvidence = buildFilingDocumentEvidence({ identity: { ...APPLE_IDENTITY, symbol: 'AAPL' },
+    filing: { accessionNumber: '0000320193-24-000123', form: '10-K', filed: '2024-11-01', reportDate: '2024-09-28', primaryDocument: 'aapl-20240928.htm' },
+    documentResult: { ok: true, text: appleAnnualFilingHtmlFixture(), sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm', retrievedAt: RETRIEVED_AT } })
+  const priceEvidence = { symbol: 'AAPL', price: 180, provenance: { dataStatus: 'LIVE', provider: 'identified-test-provider', asOf: RETRIEVED_AT } }
+  const valuation = buildValuationAnalysis({ packet: fundamentalEvidence, assumptions: getValuationAssumptions('AAPL'), priceEvidence })
+  const thesis = buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence })
+  const accountContext = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2025-05-10', cashUsd: 200,
+    totalContributionsUsd: 200, holdings: [] }, { now: RETRIEVED_AT }).data
+  return { fundamentalEvidence, filingDocumentEvidence, valuation, thesis, thesisReview: { reviewFingerprint: thesis.reviewFingerprint, reviewedAt: RETRIEVED_AT }, priceEvidence, accountContext }
+}
+
+describe('long-term Decision Intelligence foundation', () => {
+  it('abstains with explicit missing evidence instead of manufacturing a recommendation', () => {
+    const result = buildLongTermDecisionIntelligence({ generatedAt: RETRIEVED_AT })
+    expect(result).toMatchObject({ version: 'long-term-decision-intelligence-v1', decisionDomain: 'LONG_TERM_INVESTMENT',
+      recommendation: 'INSUFFICIENT_EVIDENCE', recommendationEligibility: 'BLOCKED', sizing: { status: 'WITHHELD', proposedAmountUsd: null, proposedShareQuantity: null },
+      boundaries: { aiOverrideAllowed: false, recommendationAuthority: false, liveBrokerExecution: 'NEVER', fundamentalEvidenceIsGovernedTradingEvidence: false } })
+    expect(result.missingEvidence.map((item) => item.key)).toEqual(['fundamentalEvidence', 'filingDocumentEvidence', 'valuation', 'reviewedThesis', 'currentPrice', 'ownerAccountContext'])
+  })
+
+  it('returns policy-gated WAIT even with complete consistent evidence', () => {
+    const inputs = evidence()
+    const before = JSON.stringify(inputs)
+    const result = buildLongTermDecisionIntelligence({ ...inputs, generatedAt: RETRIEVED_AT })
+    expect(result).toMatchObject({ symbol: 'AAPL', recommendation: 'WAIT', recommendationEligibility: 'POLICY_NOT_AUTHORIZED',
+      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT' }, price: { value: 180, source: 'identified-test-provider', dataStatus: 'LIVE' },
+      sizing: { status: 'WITHHELD', reason: 'long-term action policy is not yet authorized' }, nextAction: 'AUTHORIZE_DETERMINISTIC_LONG_TERM_ACTION_POLICY' })
+    expect(result.valuation.modelFact).toBe(false)
+    expect(Object.isFrozen(result)).toBe(true)
+    expect(JSON.stringify(inputs)).toBe(before)
+  })
+
+  it('rejects stale/unidentified prices, mismatched thesis reviews and paper account context', () => {
+    const inputs = evidence()
+    inputs.priceEvidence.provenance.dataStatus = 'STALE'
+    inputs.thesisReview.reviewFingerprint = 'different-review'
+    inputs.accountContext = { ...inputs.accountContext, accountId: 'paper-portfolio' }
+    const result = buildLongTermDecisionIntelligence({ ...inputs, generatedAt: RETRIEVED_AT })
+    expect(result.recommendation).toBe('INSUFFICIENT_EVIDENCE')
+    expect(result.missingEvidence.map((item) => item.key)).toEqual(['reviewedThesis', 'currentPrice', 'ownerAccountContext'])
+    expect(result.price).toBeNull()
+  })
+})

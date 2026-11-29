@@ -16,7 +16,9 @@ describe('decision intelligence orchestration', () => {
   it('composes bounded immutable tenant-scoped deterministic evidence', async () => {
     const source = input(); const before = JSON.stringify(source)
     const result = await buildDecisionIntelligence(source)
-    expect(result).toMatchObject({ version: 'atlas-decision-intelligence-v1', identity: { organizationId: 'org-a', accountId: 'paper-a' }, opportunities: { qualifiedCount: 1 }, boundaries: { liveExecutionDisabled: true, empiricalConfidence: 'UNAVAILABLE', executableActionsExposed: false } })
+    expect(result).toMatchObject({ version: 'atlas-decision-intelligence-v1', identity: { organizationId: 'org-a', accountId: 'paper-a' }, opportunities: { qualifiedCount: 1 },
+      decisionDomains: { SWING_TRADE: { accountId: 'paper-a', paperOnly: true }, LONG_TERM_INVESTMENT: { status: 'NOT_REQUESTED', recommendation: 'INSUFFICIENT_EVIDENCE' } },
+      boundaries: { liveExecutionDisabled: true, empiricalConfidence: 'UNAVAILABLE', executableActionsExposed: false } })
     expect(result.opportunities.topQualifiedPlans).toHaveLength(1); expect(result.decisionQuality.rNormalized.status).toBe('UNAVAILABLE'); expect(JSON.stringify(source)).toBe(before)
   })
   it('does not manufacture plans and treats unknown selected plans as unavailable', async () => {

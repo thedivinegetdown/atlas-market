@@ -85,6 +85,15 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Both separated Portfolio contexts now load only their own latest snapshot and expose an Owner-managed cash, cumulative-contribution and fractional-holdings form. The form validates locally but cannot write until the Owner opens a review dialog and confirms Save Review.
 - Switching workflows clears/filter-protects the prior context; changes never auto-save. Latest values remain Owner-reported/unverified, current market values are excluded, and the UI reiterates that Fidelity is not connected.
 - Owner-form focused validation: 16 tests passed across the form, workflows, API/client, repository and existing paper exit. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Only fixtures/mocked persistence were used.
+- Owner portfolio Save Review checkpoint: `c45bfd599aeeb08bae176095811be1f2c2e52b34`.
+
+## Phase 6 — AI Investment Decision Intelligence
+
+- In progress. Existing Decision Intelligence now exposes explicit `SWING_TRADE` and `LONG_TERM_INVESTMENT` domain projections without changing governed swing-plan composition, ranking, risk or paper-only behavior.
+- The deterministic long-term foundation requires fresh identity-bound fundamentals, current cited annual filing evidence, suitable valuation, an exact matching immutable thesis review, identified `LIVE` price provenance, and a separated Owner-reported Roth IRA snapshot.
+- Missing any input produces `INSUFFICIENT_EVIDENCE` with exact blockers. Complete fixture evidence produces policy-gated `WAIT`; BUY/ADD/HOLD/REDUCE/SELL and exact amount/share sizing remain withheld until a bounded action policy is separately implemented and qualified.
+- AI cannot override eligibility, intrinsic value is labeled as a model estimate, and fundamental research cannot become governed trading evidence. Broker connectivity and live execution remain disabled.
+- Long-term Decision Intelligence focused validation: 23 tests passed across the new evaluator and existing orchestrator/API/UI. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline.
 
 ## Non-negotiable boundaries
 
@@ -94,7 +103,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend existing Decision Intelligence with a deterministic `LONG_TERM_INVESTMENT` eligibility/result foundation that abstains without current identified price, suitable valuation, filing/fundamental evidence and separated Owner portfolio context.
+1. Add an authenticated read-only long-term Decision Intelligence composition endpoint/presentation that assembles only server-owned current evidence and exposes blockers; do not enable actionable states or sizing yet.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
