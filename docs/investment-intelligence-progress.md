@@ -52,7 +52,9 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Verified financial facts carry SEC accession, filing, period, taxonomy, concept, unit and source references.
 - Deterministic valuation interpretations, Owner planning assumptions and research gaps are separately classified.
 - The draft records risks and machine-checkable invalidation criteria, but does not invent business-model, moat, management, regulatory or catalyst claims before filing-text evidence exists.
-- Persistence and version history are explicitly `NOT_PERSISTED`; no database mutation or schema is implied by the draft.
+- Integrated thesis presentation checkpoint: `04811faeba466e04b97edc64900e14ba9f994921`.
+- An immutable repository boundary is in progress using the existing tenant-scoped `atlas_operator_actions` infrastructure: physical organization/team/user scope, payload account/domain/symbol scope, content-addressed idempotency and insert-only conflict behavior.
+- Saving requires explicit human Save Review and a connected durable repository. No save API or UI is exposed yet, and no database mutation has been performed during development.
 
 ## Non-negotiable boundaries
 
