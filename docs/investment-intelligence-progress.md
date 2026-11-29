@@ -81,6 +81,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - An authenticated `investment-account-contexts` GET/POST boundary now derives the account exclusively from the decision domain, validates bounded cash/contribution/holding snapshots, and saves immutable content-addressed snapshots in existing tenant/team/user-scoped operator storage.
 - Writes require Owner/admin authority, CSRF and explicit Human Save Review. Values remain `OWNER_REPORTED_UNVERIFIED`; current market values, paper-ledger records and recommendation authority are excluded. No schema migration is required.
 - Account-context focused validation: 36 tests passed across normalization, repository, API, client, CSRF and API-inventory controls. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. No database connection or mutation occurred during validation.
+- Account-context API/repository checkpoint: `5459a428313627ef8a0069ebabd9620420a5cfaf`.
+- Both separated Portfolio contexts now load only their own latest snapshot and expose an Owner-managed cash, cumulative-contribution and fractional-holdings form. The form validates locally but cannot write until the Owner opens a review dialog and confirms Save Review.
+- Switching workflows clears/filter-protects the prior context; changes never auto-save. Latest values remain Owner-reported/unverified, current market values are excluded, and the UI reiterates that Fidelity is not connected.
+- Owner-form focused validation: 16 tests passed across the form, workflows, API/client, repository and existing paper exit. Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. Only fixtures/mocked persistence were used.
 
 ## Non-negotiable boundaries
 
@@ -90,7 +94,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add the two-step Owner portfolio input form and latest-snapshot presentation to the separated Portfolio contexts; never auto-save or present Owner-reported values as broker-verified.
+1. Extend existing Decision Intelligence with a deterministic `LONG_TERM_INVESTMENT` eligibility/result foundation that abstains without current identified price, suitable valuation, filing/fundamental evidence and separated Owner portfolio context.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

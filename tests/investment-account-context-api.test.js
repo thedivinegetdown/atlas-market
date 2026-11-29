@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createInvestmentAccountContextsHandler } from '../netlify/functions/investment-account-contexts.js'
+import { createWorkspaceApiClient } from '../src/api/workspaceApiClient.js'
 
 const membership = (role = 'owner') => ({ getMembership: vi.fn(async (_organizationId, userId) => ({ organizationId: 'org-atlas-local', userId, role, status: 'active' })) })
 const event = ({ method = 'GET', query = {}, body } = {}) => ({ httpMethod: method,
@@ -42,5 +43,21 @@ describe('investment account context API boundary', () => {
     const valid = { ...body, asOfDate: '2026-11-29' }
     expect((await createInvestmentAccountContextsHandler(denied)(event({ method: 'POST', body: valid }))).statusCode).toBe(403)
     expect(denied.accountContextRepository.saveSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('uses separate authenticated GET and CSRF-protected Save Review client contracts', async () => {
+    const transport = vi.fn(async (url) => ({ ok: true, status: 200, json: async () => url.endsWith('/csrf-token')
+      ? ({ ok: true, data: { token: 'csrf-context', expiresAt: '2099-01-01T00:00:00Z' } })
+      : ({ ok: true, data: { decisionDomain: 'LONG_TERM_INVESTMENT', latest: null } }) }))
+    const client = createWorkspaceApiClient({ fetchImpl: transport, accessTokenProvider: () => 'session' })
+    await client.getInvestmentAccountContext('LONG_TERM_INVESTMENT')
+    expect(transport.mock.calls[0]).toEqual(['/.netlify/functions/investment-account-contexts?organizationId=org-atlas-local&decisionDomain=LONG_TERM_INVESTMENT',
+      expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ authorization: 'Bearer session' }) })])
+    await client.saveInvestmentAccountContext({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-11-29', cashUsd: 200,
+      totalContributionsUsd: 200, holdings: [] })
+    expect(transport.mock.calls[1][0]).toBe('/.netlify/functions/csrf-token')
+    expect(transport.mock.calls[2][1]).toMatchObject({ method: 'POST', headers: expect.objectContaining({ 'x-csrf-token': 'csrf-context' }),
+      body: JSON.stringify({ organizationId: 'org-atlas-local', decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-11-29', cashUsd: 200,
+        totalContributionsUsd: 200, holdings: [], reviewConfirmed: true }) })
   })
 })
