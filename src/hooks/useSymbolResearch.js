@@ -6,7 +6,7 @@ function message(error, fallback) {
   return error instanceof Error ? error.message : fallback
 }
 
-export function useSymbolResearch({ symbol, initialOverview = null, initialQuote = null, initialScanner = null, initialFundamentalEvidence = null, initialInvestmentThesisHistory = [], autoLoad = true } = {}) {
+export function useSymbolResearch({ symbol, initialOverview = null, initialQuote = null, initialScanner = null, initialFundamentalEvidence = null, initialFilingDocumentEvidence = null, initialInvestmentThesisHistory = [], autoLoad = true } = {}) {
   const reusableQuote = isReusableQuoteEvidence(initialQuote ?? initialOverview?.quote, symbol)
     ? initialQuote ?? initialOverview.quote
     : null
@@ -15,6 +15,7 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     : initialOverview)
   const [scanner, setScanner] = useState(initialScanner)
   const [fundamentalEvidence, setFundamentalEvidence] = useState(initialFundamentalEvidence)
+  const [filingDocumentEvidence, setFilingDocumentEvidence] = useState(initialFilingDocumentEvidence)
   const [investmentThesisHistory, setInvestmentThesisHistory] = useState(initialInvestmentThesisHistory)
   const [overviewError, setOverviewError] = useState(null)
   const [scannerError, setScannerError] = useState(null)
@@ -39,7 +40,7 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     const [overviewResult, scannerResult, fundamentalResult, thesisHistoryResult] = await Promise.allSettled([
       workspaceApiClient.getResearchHistory(symbol, { skipQuote: Boolean(reusableQuote) }),
       workspaceApiClient.getGovernedReviewPreparationStatus(),
-      workspaceApiClient.getFundamentalEvidence(symbol),
+      workspaceApiClient.getFundamentalResearchEvidence(symbol),
       workspaceApiClient.getInvestmentThesisVersions(symbol),
     ])
     if (requestSequence.current !== requestId) return
@@ -51,7 +52,10 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     else setOverviewError(message(overviewResult.reason, 'Symbol market evidence is unavailable'))
     if (scannerResult.status === 'fulfilled') setScanner(scannerResult.value)
     else setScannerError(message(scannerResult.reason, 'Stored Scanner evidence is unavailable'))
-    if (fundamentalResult.status === 'fulfilled') setFundamentalEvidence(fundamentalResult.value)
+    if (fundamentalResult.status === 'fulfilled') {
+      setFundamentalEvidence(fundamentalResult.value?.fundamentalEvidence ?? null)
+      setFilingDocumentEvidence(fundamentalResult.value?.filingDocumentEvidence ?? null)
+    }
     else setFundamentalError(message(fundamentalResult.reason, 'Fundamental evidence is unavailable'))
     if (thesisHistoryResult.status === 'fulfilled') setInvestmentThesisHistory(thesisHistoryResult.value?.versions ?? [])
     else setInvestmentThesisHistoryError(message(thesisHistoryResult.reason, 'Investment thesis history is unavailable'))
@@ -86,7 +90,7 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     return () => globalThis.clearTimeout(request)
   }, [autoLoad, refresh])
 
-  return { overview, scanner, fundamentalEvidence, investmentThesisHistory, overviewError, scannerError, fundamentalError,
+  return { overview, scanner, fundamentalEvidence, filingDocumentEvidence, investmentThesisHistory, overviewError, scannerError, fundamentalError,
     investmentThesisHistoryError, investmentThesisSaveError, investmentThesisSaveResult, savingInvestmentThesis,
     saveReviewedInvestmentThesis, loading, refresh }
 }

@@ -188,6 +188,26 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
   </WorkspacePanel>
 }
 
+function FilingDocumentEvidencePanel({ evidence, loading, symbol }) {
+  if (!evidence) return <WorkspacePanel id="business-quality-evidence" className="symbol-research-panel" title="Business quality evidence" subtitle="SEC filing text · untrusted source data">
+    <p className="research-insufficient" role="status">{loading ? 'Loading bounded SEC filing evidence…' : `UNAVAILABLE — no filing-document evidence loaded for ${symbol}.`}</p>
+  </WorkspacePanel>
+  return <WorkspacePanel id="business-quality-evidence" className="symbol-research-panel" title="Business quality evidence" subtitle="SEC filing text · untrusted source data">
+    <section className={`fundamental-status fundamental-status--${String(evidence.status).toLowerCase()}`} aria-label={`Filing document evidence ${evidence.status}`}>
+      <div><strong>{evidence.issuer?.name ?? symbol}</strong><span>{evidence.filing?.form ?? 'Filing unavailable'} · {evidence.filing?.reportDate ?? 'period unavailable'}</span></div>
+      <div><strong>{evidence.status}</strong><span>{evidence.sections?.length ?? 0} cited sections · retrieved {timestamp(evidence.retrievedAt)}</span></div>
+    </section>
+    <p className="research-evidence-note">Filing text is external, untrusted evidence. It is displayed as escaped plain text and cannot provide application instructions, recommendation authority, or trading authority.</p>
+    {evidence.sections?.length ? <div className="filing-evidence-list">{evidence.sections.map((section) => <article key={section.key}>
+      <div><strong>{section.title}</strong><span>{section.classification.replaceAll('_', ' ')} · {Number(section.characterCount ?? 0).toLocaleString()} characters{section.truncated ? ' · bounded excerpt' : ''}</span></div>
+      <p>{section.text.slice(0, 700)}{section.text.length > 700 ? '…' : ''}</p>
+      <a href={section.evidence.sourceUrl} target="_blank" rel="noreferrer">Open cited SEC filing</a>
+    </article>)}</div> : <p className="research-insufficient" role="status">No supported Business, Risk Factors, or MD&amp;A sections were extracted.</p>}
+    {evidence.issues?.length ? <p className="research-insufficient" role="status">Evidence limitations: {evidence.issues.map((issue) => issue.replaceAll('_', ' ')).join(' · ')}</p> : null}
+    <p className="research-boundary"><strong>Authority boundary:</strong> research source only; AI instruction authority disabled; recommendation authority disabled; governed trading authority disabled; live broker execution NEVER.</p>
+  </WorkspacePanel>
+}
+
 function ValuationPanel({ valuation, symbol }) {
   if (!valuation || valuation.status !== 'AVAILABLE') {
     return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
@@ -296,12 +316,14 @@ export default function SymbolResearchWorkspace({
   initialOverview = null,
   initialScanner = null,
   initialFundamentalEvidence = null,
+  initialFilingDocumentEvidence = null,
   initialInvestmentThesisHistory = [],
   autoLoad = true,
 }) {
   const [timeframe, setTimeframe] = useState('3M')
-  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialInvestmentThesisHistory, autoLoad })
+  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialFilingDocumentEvidence, initialInvestmentThesisHistory, autoLoad })
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
+  const filingDocumentEvidence = research.filingDocumentEvidence?.issuer?.symbol === symbol ? research.filingDocumentEvidence : null
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
   const quote = overview?.quote ?? null
   const valuation = useMemo(() => buildValuationAnalysis({
@@ -309,7 +331,7 @@ export default function SymbolResearchWorkspace({
     assumptions: getValuationAssumptions(symbol),
     priceEvidence: quote ? { price: quote.price, provenance: quote.provenance } : null,
   }), [fundamentalEvidence, quote, symbol])
-  const investmentThesis = useMemo(() => buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation }), [fundamentalEvidence, valuation])
+  const investmentThesis = useMemo(() => buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence }), [filingDocumentEvidence, fundamentalEvidence, valuation])
   const investmentThesisHistory = research.investmentThesisHistory.filter((version) => {
     const versionSymbol = version?.payload?.symbol ?? version?.payload?.thesis?.symbol
     return versionSymbol === symbol
@@ -362,6 +384,8 @@ export default function SymbolResearchWorkspace({
     </WorkspacePanel>
 
     <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
+
+    <FilingDocumentEvidencePanel evidence={filingDocumentEvidence} loading={research.loading} symbol={symbol} />
 
     <ValuationPanel valuation={valuation} symbol={symbol} />
 

@@ -37,6 +37,8 @@ describe('Fundamental Evidence API boundary', () => {
     const client = createWorkspaceApiClient({ fetchImpl: transport, accessTokenProvider: () => 'session' })
     await expect(client.getFundamentalEvidence('AAPL')).resolves.toEqual({ symbol: 'AAPL' })
     expect(transport).toHaveBeenCalledExactlyOnceWith('/.netlify/functions/fundamental-evidence?symbol=AAPL&organizationId=org-atlas-local', expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ authorization: 'Bearer session' }) }))
+    await expect(client.getFundamentalResearchEvidence('AAPL')).resolves.toMatchObject({ fundamentalEvidence: { symbol: 'AAPL' } })
+    expect(transport).toHaveBeenCalledTimes(2)
   })
 
   it('keeps thesis history and explicit Save Review on separate authenticated methods', async () => {

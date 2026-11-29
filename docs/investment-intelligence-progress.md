@@ -65,6 +65,10 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - A filing-document evidence foundation now derives a fixed SEC Archives URL only from a cross-checked CIK, 10-K accession and safe primary-document filename. Callers cannot supply an external URL; rate limiting is not retried; existing timeout, response-size, pacing and process-local cache controls apply.
 - The offline normalizer strips active HTML content, extracts bounded Business, Risk Factors and MD&A sections, records a document SHA-256 plus filing/retrieval provenance, and labels every section `UNTRUSTED_SEC_FILING_TEXT`. Missing sections and provenance mismatches degrade explicitly.
 - Filing-evidence focused validation: 28 tests passed across the SEC client, document evidence, financial packet, API and thesis engine. Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. No live SEC request was made for this checkpoint.
+- Filing-evidence foundation checkpoint: `04106b2fb0ffacc70b9bbde12f5f598a1f400f0a`.
+- The authenticated Fundamental Evidence endpoint now uses one combined service operation: submissions and Company Facts are acquired once, followed by the selected annual filing only when SEC has not rate-limited either JSON request. The warm function service retains the existing bounded cache.
+- Existing Symbol Research includes a Business Quality Evidence panel with escaped bounded excerpts, SEC filing links, retrieval/provenance state and explicit untrusted-content boundaries. The structured thesis accepts only exact current-issuer/current-accession Business, Risk Factors and MD&A evidence; the document hash participates in Human Save Review staleness detection.
+- Owner-facing filing integration focused validation: 38 tests passed; the wider Research/mobile integration set passed 58 tests. Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. Evidence is offline-fixture/local-build qualified only: no live filing-document acquisition, authenticated browser acceptance or production verification occurred.
 
 ## Non-negotiable boundaries
 
@@ -74,7 +78,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Consume filing-document evidence in the structured thesis using deterministic cited excerpts and explicit interpretation labels; do not convert filing text into AI instructions or recommendation authority.
+1. Implement explicit `LONG_TERM_INVESTMENT` and `SWING_TRADE` workspace/account planning contexts without treating planning assumptions as verified Fidelity balances.
 2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.

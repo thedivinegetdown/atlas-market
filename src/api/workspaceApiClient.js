@@ -174,6 +174,10 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.fundamentalEvidence
     },
 
+    getFundamentalResearchEvidence(symbol) {
+      return request('fundamental-evidence', { symbol, organizationId: 'org-atlas-local' }, 'Unable to load fundamental research evidence')
+    },
+
     getInvestmentThesisVersions(symbol, accountId = 'fidelity-roth-ira') {
       return request('investment-theses', { symbol, organizationId: 'org-atlas-local', accountId }, 'Unable to load investment thesis history')
     },

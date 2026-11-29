@@ -15,7 +15,11 @@ export function createFundamentalEvidenceHandler({ serviceFactory = () => (servi
     if (!getFundamentalIdentity(validation.symbol)) {
       return { ok: false, statusCode: 400, error: { code: 'fundamental_issuer_unsupported', message: 'fundamental evidence is not available for this issuer' } }
     }
-    return { fundamentalEvidence: await serviceFactory().read(validation.symbol), readOnly: true, governedTradingAuthority: false }
+    const evidenceService = serviceFactory()
+    const evidence = typeof evidenceService.readResearchEvidence === 'function'
+      ? await evidenceService.readResearchEvidence(validation.symbol)
+      : { fundamentalEvidence: await evidenceService.read(validation.symbol), filingDocumentEvidence: null }
+    return { ...evidence, readOnly: true, recommendationAuthority: false, governedTradingAuthority: false }
   }, { ...options, allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'fundamental-evidence' })
 }
 

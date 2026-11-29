@@ -24,9 +24,13 @@ export function createInvestmentThesesHandler({ fundamentalServiceFactory = crea
     }
     if (!['owner', 'admin'].includes(membership.role)) throw new AppError('investment_thesis_save_forbidden', 'Investment thesis Save Review requires Owner authority.', { statusCode: 403, publicMessage: 'forbidden' })
     if (body.reviewConfirmed !== true) return { ok: false, statusCode: 400, error: { code: 'human_save_review_required', message: 'explicit human Save Review is required' } }
-    const packet = await fundamentalServiceFactory().read(symbol)
+    const fundamentalService = fundamentalServiceFactory()
+    const researchEvidence = typeof fundamentalService.readResearchEvidence === 'function'
+      ? await fundamentalService.readResearchEvidence(symbol)
+      : { fundamentalEvidence: await fundamentalService.read(symbol), filingDocumentEvidence: null }
+    const packet = researchEvidence.fundamentalEvidence
     const valuation = buildValuationAnalysis({ packet, assumptions: getValuationAssumptions(symbol) })
-    const thesis = buildStructuredInvestmentThesis({ packet, valuation })
+    const thesis = buildStructuredInvestmentThesis({ packet, valuation, filingEvidence: researchEvidence.filingDocumentEvidence })
     if (thesis.status !== 'DRAFT_EVIDENCE_ONLY') return { ok: false, statusCode: 422, error: { code: 'investment_thesis_evidence_insufficient', message: 'investment thesis evidence is insufficient' } }
     if (String(body.expectedReviewFingerprint ?? '') !== thesis.reviewFingerprint
       || String(body.expectedAssumptionProfileVersion ?? '') !== valuation.assumptionProfileVersion) {

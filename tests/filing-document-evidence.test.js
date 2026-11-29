@@ -37,9 +37,19 @@ describe('SEC filing-document evidence', () => {
   it('orchestrates the existing identity-bound issuer acquisition before the annual document request', async () => {
     const secClient = { readIssuer: vi.fn(async () => appleAcquisitionFixture()),
       readFilingDocument: vi.fn(async () => ({ ok: true, text: appleAnnualFilingHtmlFixture(), sourceUrl, retrievedAt: RETRIEVED_AT })) }
-    const result = await createFundamentalEvidenceService({ secClient, clock: () => RETRIEVED_AT }).readAnnualFilingEvidence('AAPL')
-    expect(result.status).toBe('AVAILABLE')
+    const result = await createFundamentalEvidenceService({ secClient, clock: () => RETRIEVED_AT }).readResearchEvidence('AAPL')
+    expect(result.fundamentalEvidence.status).toBe('AVAILABLE')
+    expect(result.filingDocumentEvidence.status).toBe('AVAILABLE')
     expect(secClient.readIssuer).toHaveBeenCalledWith(expect.objectContaining({ cik: '0000320193', tickers: ['AAPL'] }))
+    expect(secClient.readIssuer).toHaveBeenCalledTimes(1)
     expect(secClient.readFilingDocument).toHaveBeenCalledWith(expect.objectContaining({ cik: '0000320193' }), expect.objectContaining({ accessionNumber: filing.accessionNumber, primaryDocument: filing.primaryDocument }))
+  })
+
+  it('does not request a filing document after any SEC rate-limit response', async () => {
+    const secClient = { readIssuer: vi.fn(async () => ({ ...appleAcquisitionFixture(), companyFacts: { ok: false, code: 'sec_rate_limited', retryAfterSeconds: 30 } })),
+      readFilingDocument: vi.fn() }
+    const result = await createFundamentalEvidenceService({ secClient, clock: () => RETRIEVED_AT }).readResearchEvidence('AAPL')
+    expect(result.filingDocumentEvidence).toMatchObject({ status: 'DEGRADED', issues: ['sec_rate_limited_without_retry'] })
+    expect(secClient.readFilingDocument).not.toHaveBeenCalled()
   })
 })

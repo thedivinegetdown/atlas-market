@@ -78,7 +78,7 @@ describe('Investment thesis Human Save Review', () => {
   it('loads current-symbol version history while keeping other-symbol rows out of the presentation', async () => {
     vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue(researchOverview())
     vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({ observationCoverage: { checks: [] } })
-    vi.spyOn(workspaceApiClient, 'getFundamentalEvidence').mockResolvedValue(evidence())
+    vi.spyOn(workspaceApiClient, 'getFundamentalResearchEvidence').mockResolvedValue({ fundamentalEvidence: evidence(), filingDocumentEvidence: null })
     const history = vi.spyOn(workspaceApiClient, 'getInvestmentThesisVersions').mockResolvedValue({ versions: [
       { id: 'aapl-version', payload: { symbol: 'AAPL', reviewedAt: '2026-11-29T20:00:00.000Z' } },
       { id: 'unexpected-msft-version', payload: { symbol: 'MSFT', reviewedAt: '2026-11-29T19:00:00.000Z' } },

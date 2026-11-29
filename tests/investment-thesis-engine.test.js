@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
 import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
-import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 const inputs = () => {
   const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
   return { packet, valuation: buildValuationAnalysis({ packet, assumptions: getValuationAssumptions('AAPL') }) }
 }
+
+const filingEvidence = () => buildFilingDocumentEvidence({ identity: { ...APPLE_IDENTITY, symbol: 'AAPL' },
+  filing: { accessionNumber: '0000320193-24-000123', form: '10-K', filed: '2024-11-01', reportDate: '2024-09-28', primaryDocument: 'aapl-20240928.htm' },
+  documentResult: { ok: true, text: appleAnnualFilingHtmlFixture(), sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm', retrievedAt: RETRIEVED_AT } })
 
 describe('structured investment thesis', () => {
   it('separates verified facts, deterministic interpretations, risks and research gaps', () => {
@@ -33,5 +38,19 @@ describe('structured investment thesis', () => {
     expect(thesis.status).toBe('INSUFFICIENT_EVIDENCE')
     expect(thesis.facts).toEqual([])
     expect(thesis.boundaries.persistenceStatus).toBe('NOT_PERSISTED')
+  })
+
+  it('adds only cited filing excerpts and binds them into the human-review fingerprint', () => {
+    const base = inputs()
+    const thesis = buildStructuredInvestmentThesis({ ...base, filingEvidence: filingEvidence() })
+    expect(thesis.qualitativeEvidence.map((item) => item.key)).toEqual(['business', 'riskFactors', 'managementDiscussion'])
+    expect(thesis.qualitativeEvidence.every((item) => item.classification === 'VERIFIED_FILING_SECTION_EXCERPT'
+      && item.evidence.accessionNumber === '0000320193-24-000123')).toBe(true)
+    expect(thesis.interpretations).toContainEqual(expect.objectContaining({ key: 'filingCoverage', classification: 'EVIDENCE_COVERAGE_INTERPRETATION' }))
+    expect(thesis.reviewFingerprint).toContain(filingEvidence().documentSha256)
+    const mismatched = structuredClone(filingEvidence()); mismatched.issuer.cik = '0000789019'
+    const rejected = buildStructuredInvestmentThesis({ ...base, filingEvidence: mismatched })
+    expect(rejected.qualitativeEvidence).toEqual([])
+    expect(rejected.reviewFingerprint).not.toContain(mismatched.documentSha256)
   })
 })
