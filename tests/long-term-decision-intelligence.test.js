@@ -54,6 +54,14 @@ describe('long-term Decision Intelligence foundation', () => {
     expect(result.price).toBeNull()
   })
 
+  it.each([-91_000, 1000])('blocks a LIVE-labeled quote with an ineligible source timestamp (%s ms)', (offset) => {
+    const inputs = evidence()
+    inputs.priceEvidence.provenance.asOf = new Date(Date.parse(RETRIEVED_AT) + offset).toISOString()
+    const result = buildLongTermDecisionIntelligence({ ...inputs, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })
+    expect(result).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
+    expect(result.missingEvidence.map(({ key }) => key)).toEqual(['currentPrice'])
+  })
+
   it('applies the versioned action policy without granting execution authority', () => {
     const inputs = evidence()
     inputs.priceEvidence.price = inputs.valuation.intrinsicValueRange.base * 0.7

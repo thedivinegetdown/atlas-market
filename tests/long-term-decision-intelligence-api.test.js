@@ -6,6 +6,8 @@ import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { createLongTermDecisionIntelligenceHandler } from '../netlify/functions/long-term-decision-intelligence.js'
+import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
+import { issueCsrfToken } from '../lib/security/csrfProtection.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 const fundamentalEvidence = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
@@ -45,7 +47,7 @@ describe('long-term Decision Intelligence API', () => {
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String), observedAt: RETRIEVED_AT },
       longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
-        actionPolicy: { version: 'long-term-action-policy-v1' } } })
+        actionPolicy: { version: 'long-term-action-policy-v2' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
@@ -67,6 +69,41 @@ describe('long-term Decision Intelligence API', () => {
     expect(decision).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', marginOfSafetyPercent: 30,
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, allocationImpactPercent: 25,
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' }, nextAction: 'HUMAN_REVIEW_REQUIRED',
-      actionPolicy: { version: 'long-term-action-policy-v1' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+      actionPolicy: { version: 'long-term-action-policy-v2' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+  })
+
+  it('confirms an eligible plan across both endpoints with fresh SEC retrieval times and a session-bound CSRF token', async () => {
+    let now = RETRIEVED_AT
+    const configured = options({ clock: () => now, organizationMembershipRepository: { getMembership: async () => ({
+      organizationId: 'org-a', userId: 'user-a', role: 'owner', status: 'active',
+    }) }, fundamentalService: { readResearchEvidence: async () => ({
+      fundamentalEvidence: buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition: appleAcquisitionFixture(), generatedAt: now }),
+      filingDocumentEvidence: { ...filingDocumentEvidence, retrievedAt: now },
+    }) } })
+    const evaluation = await createLongTermDecisionIntelligenceHandler(configured)(event())
+    const { reviewFingerprint } = JSON.parse(evaluation.body).data.recommendationReview
+    const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-review' } })) }
+    const save = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository })
+    const { user, session } = await authentication.authenticate()
+    const csrf = issueCsrfToken({ bearerToken: 'token', user, session }).token
+    const request = { httpMethod: 'POST', headers: { authorization: 'Bearer token', 'content-type': 'application/json', 'x-csrf-token': csrf },
+      body: JSON.stringify({ organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true, expectedReviewFingerprint: reviewFingerprint }) }
+    now = new Date(Date.parse(RETRIEVED_AT) + 10_000).toISOString()
+    expect((await save({ ...request, headers: { ...request.headers, 'x-csrf-token': 'invalid' } })).statusCode).toBe(403)
+    expect(recommendationRepository.saveReviewed).not.toHaveBeenCalled()
+    expect((await save(request)).statusCode).toBe(200)
+    expect(recommendationRepository.saveReviewed).toHaveBeenCalledWith(expect.objectContaining({ expectedReviewFingerprint: reviewFingerprint,
+      scope: expect.objectContaining({ userId: 'user-a', organizationId: 'org-a', accountId: 'fidelity-roth-ira' }) }))
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ symbol: 'AAPL', price: 181,
+      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: now } })
+    expect((await save(request)).statusCode).toBe(409)
+    expect(recommendationRepository.saveReviewed).toHaveBeenCalledTimes(1)
+  })
+
+  it('never substitutes quote receipt time for a missing source observation', async () => {
+    const configured = options({ marketDataService: { getQuote: async () => ({ symbol: 'AAPL', price: 150, updatedAt: RETRIEVED_AT,
+      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: null } }) } })
+    const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
+    expect(JSON.parse(response.body).data.longTermDecisionIntelligence).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
   })
 })

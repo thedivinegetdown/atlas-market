@@ -145,6 +145,16 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Existing Symbol Research now integrates the complete Owner recommendation workflow: explicit evidence evaluation loads tenant-scoped history; eligible plans show identified entry price, proposed dollars, fractional shares and Owner-reported allocation context; Save Review opens a second confirmation dialog.
 - Confirming Save Review sends only the symbol and server-derived fingerprint through the CSRF-protected API. The server regenerates the decision, while the UI refreshes immutable history and never exposes an order or broker control.
 - Integrated recommendation workflow focused validation: 22 tests passed across UI, mobile Research, decision API and recommendation-record security.
+- Integrated recommendation workflow checkpoint: `09a9de27ad4470e42c40f2b37e5dd3798e323fcc`.
+
+## Phase 6 / 10 — Recommendation policy and review integrity
+
+- Version 2 adds ADD for a position whose current value and reported cash are sufficient to calculate allocation. BUY and ADD use a 25% base-value margin of safety and size shares at the maximum entry price. The budget is capped at $50, 25% of reported cash and the remaining room under a 25% single-issuer allocation.
+- REDUCE proposes trimming at most 25% of an existing position when its portfolio share exceeds 25% and the verified price is at least 20% above the high valuation estimate. The panel shows the minimum reduction price and estimated allocation before and after. These are initial model policy assumptions. Portfolios with other unpriced holdings require more evidence for sizing. Full SELL is pending explicit reviewed thesis invalidation evidence.
+- Quote eligibility uses the provider's source timestamp, the existing 90-second freshness rule and a future-time check. Research shows saved recommendations with review time and identified price. History failures are independent of current evaluation, and duplicate confirmation clicks are suppressed.
+- Save Review fingerprint v2 binds SEC financial content, filing SHA-256, source quote, valuation, reviewed thesis and account context. Repeated retrieval of unchanged SEC evidence leaves the fingerprint stable. The stored packet retains retrieval timestamps. Older records remain readable in history.
+- The 78 focused tests include cross-endpoint evaluation and confirmation with an isolated identity fixture and real session-bound CSRF verification. Deployment authentication and tenant enforcement are outside the diff.
+- Full `ci:verify` passed configuration, API controls, the full suite, lint, production build, performance and safety checks. Lint reported 23 warnings against the 26-warning baseline. This checkpoint is qualified with offline evidence.
 
 ## Non-negotiable boundaries
 
@@ -154,7 +164,8 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add deterministic forward observation of saved recommendations against captured benchmark/price evidence, keeping outcomes simulated and original records immutable.
-2. Keep authenticated candidate UI and production acceptance explicitly blocked until a supported authenticated browser environment is available; do not infer acceptance from jsdom or build results.
-3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
-4. Build VTI/QQQ fund evidence separately; never run company DCF logic against ETFs.
+1. Add an explicit, reviewed thesis-invalidation rule for SELL with independent fresh filing and held-position evidence. Keep valuation failure and other missing evidence as abstentions.
+2. Add deterministic forward observation of saved recommendations against captured benchmark and price evidence, preserving immutable original records.
+3. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
+4. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
+5. Build separate VTI and QQQ fund evidence.

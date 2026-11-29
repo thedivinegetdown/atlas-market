@@ -9,7 +9,7 @@ function composed(overrides = {}) {
   return { generatedAt: '2026-11-29T20:00:00Z', fundamentalEvidence: { symbol: 'AAPL', issuer: { name: 'Apple Inc.', cik: '0000320193', exchange: 'Nasdaq', mic: 'XNAS' },
     retrievedAt: '2026-11-29T19:00:00Z', freshness: { status: 'FRESH' }, completeness: { ratio: 1 },
     filings: { latest10K: { accessionNumber: 'annual' }, latest10Q: { accessionNumber: 'quarterly' } }, sourceUrls: { companyFacts: 'https://www.sec.gov/facts' } },
-  filingDocumentEvidence: { retrievedAt: '2026-11-29T19:01:00Z', filing: { accessionNumber: 'annual' }, documentHash: 'document-hash', sourceUrl: 'https://www.sec.gov/filing' },
+  filingDocumentEvidence: { retrievedAt: '2026-11-29T19:01:00Z', filing: { accessionNumber: 'annual' }, documentSha256: 'document-hash', sourceUrl: 'https://www.sec.gov/filing' },
   thesisReview: { reviewFingerprint: 'thesis-review', reviewedAt: '2026-11-29T18:00:00Z' },
   intelligence: { symbol: 'AAPL', recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
     evidenceQuality: { completeness: '6/6', freshness: 'FRESH', consistency: 'CONSISTENT' }, price: { value: 140, source: 'provider', asOf: '2026-11-29T19:59:00Z', dataStatus: 'LIVE' },
@@ -22,7 +22,7 @@ describe('long-term recommendation-time evidence', () => {
   it('builds a deterministic immutable review artifact without claiming actual investment performance', () => {
     const first = buildLongTermRecommendationEvidence({ composed: composed(), accountRecord })
     const second = buildLongTermRecommendationEvidence({ composed: composed({ generatedAt: '2026-11-29T20:01:00Z' }), accountRecord })
-    expect(first).toMatchObject({ version: 'long-term-recommendation-evidence-v1', symbol: 'AAPL', eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
+    expect(first).toMatchObject({ version: 'long-term-recommendation-evidence-v2', symbol: 'AAPL', eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
       decision: { recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW' },
       sources: { ownerAccount: { recordId: 'account-v1', contentFingerprint: 'account-fingerprint' }, price: { value: 140 },
         reviewedThesis: { reviewFingerprint: 'thesis-review' } },
@@ -31,6 +31,20 @@ describe('long-term recommendation-time evidence', () => {
     expect(first.reviewFingerprint).toBe(second.reviewFingerprint)
     expect(first.observedAt).not.toBe(second.observedAt)
     expect(Object.isFrozen(first)).toBe(true)
+  })
+
+  it('binds material evidence and preserves retrieval provenance across repeated acquisition', () => {
+    const input = composed()
+    const build = (value) => buildLongTermRecommendationEvidence({ composed: value, accountRecord })
+    const first = build(input)
+    const refreshed = build({ ...input, fundamentalEvidence: { ...input.fundamentalEvidence, retrievedAt: '2026-11-29T19:02:00Z' },
+      filingDocumentEvidence: { ...input.filingDocumentEvidence, retrievedAt: '2026-11-29T19:03:00Z' } })
+    expect(refreshed.reviewFingerprint).toBe(first.reviewFingerprint)
+    expect(refreshed.sources.filing.retrievedAt).toBe('2026-11-29T19:03:00Z')
+    expect(first.sources.filing.documentHash).toBe('document-hash')
+    expect(build({ ...input, filingDocumentEvidence: { ...input.filingDocumentEvidence, documentSha256: 'changed' } }).reviewFingerprint).not.toBe(first.reviewFingerprint)
+    expect(build({ ...input, fundamentalEvidence: { ...input.fundamentalEvidence, metrics: { revenue: 100 } } }).reviewFingerprint).not.toBe(first.reviewFingerprint)
+    expect(build({ ...input, intelligence: { ...input.intelligence, price: { ...input.intelligence.price, value: 141 } } }).reviewFingerprint).not.toBe(first.reviewFingerprint)
   })
 
   it('marks blocked decisions ineligible for persistence', () => {

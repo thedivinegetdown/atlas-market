@@ -9,9 +9,9 @@ describe('deterministic long-term action policy', () => {
   it('qualifies a bounded fractional BUY plan only with margin, cash and an empty valued portfolio', () => {
     const result = evaluateLongTermActionPolicy(input())
     expect(result).toMatchObject({ recommendation: 'BUY', eligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', marginOfSafetyPercent: 30,
-      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143,
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.333333, limitPriceUsd: 150,
         allocationImpactPercent: 25, fractionalSharesAssumed: true, classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' },
-      boundaries: { humanReviewRequired: true, recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER', reduceSellEnabled: false } })
+      boundaries: { humanReviewRequired: true, recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER', fullExitEnabled: false } })
   })
 
   it('returns WAIT below the disclosed margin threshold and never invents cash', () => {
@@ -24,6 +24,26 @@ describe('deterministic long-term action policy', () => {
     expect(existing).toMatchObject({ recommendation: 'HOLD', sizing: { status: 'WITHHELD', proposedAmountUsd: null } })
     const other = evaluateLongTermActionPolicy(input({ accountContext: { cashUsd: 200, holdings: [{ symbol: 'MSFT', quantity: 0.5 }] } }))
     expect(other).toMatchObject({ recommendation: 'WAIT', eligibility: 'PORTFOLIO_VALUATION_REQUIRED', sizing: { status: 'WITHHELD' } })
+  })
+
+  it('adds within the disclosed concentration and cash ceilings at the maximum entry price', () => {
+    const result = evaluateLongTermActionPolicy(input({ accountContext: { cashUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.1 }] } }))
+    expect(result).toMatchObject({ recommendation: 'ADD', sizing: { side: 'BUY', limitPriceUsd: 150, proposedAmountUsd: 39.5 } })
+    expect(result.sizing.proposedShareQuantity * result.sizing.limitPriceUsd).toBeLessThanOrEqual(39.5)
+  })
+
+  it('sizes a partial reduction only when overvaluation and concentration both qualify', () => {
+    const params = { valuation: { intrinsicValueRange: { base: 200, high: 240 } }, priceEvidence: { price: 300 },
+      accountContext: { cashUsd: 100, holdings: [{ symbol: 'AAPL', quantity: 1 }] } }
+    expect(evaluateLongTermActionPolicy(input(params))).toMatchObject({ recommendation: 'REDUCE', sizing: { side: 'SELL', limitPriceUsd: 288,
+      proposedAmountUsd: 75, proposedShareQuantity: 0.25, beforeIssuerAllocationPercent: 75, afterIssuerAllocationPercent: 56.25 } })
+    expect(evaluateLongTermActionPolicy(input({ ...params, priceEvidence: { price: 287.99 } })).recommendation).toBe('HOLD')
+    expect(evaluateLongTermActionPolicy(input({ ...params, accountContext: { ...params.accountContext, cashUsd: 1200 } })).recommendation).toBe('HOLD')
+  })
+
+  it('withholds an action for unusable quantity or a price above the actual entry ceiling', () => {
+    expect(evaluateLongTermActionPolicy(input({ accountContext: { cashUsd: 0.01, holdings: [] } }))).toMatchObject({ recommendation: 'WAIT', sizing: { status: 'WITHHELD' } })
+    expect(evaluateLongTermActionPolicy(input({ priceEvidence: { price: 150.001 } })).recommendation).toBe('WAIT')
   })
 
   it('fails closed for incomplete evidence or altered policy integrity', () => {

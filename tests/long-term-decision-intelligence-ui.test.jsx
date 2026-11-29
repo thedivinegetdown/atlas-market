@@ -42,6 +42,7 @@ describe('long-term Decision Intelligence presentation', () => {
   })
 
   it('presents exact insufficiency blockers as a valid result', async () => {
+    workspaceApiClient.getLongTermRecommendationRecords.mockRejectedValueOnce(new Error('history unavailable'))
     vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'INSUFFICIENT_EVIDENCE', recommendationEligibility: 'BLOCKED',
       evidenceQuality: { completeness: '4/6', consistency: 'INCOMPLETE', freshness: 'FRESH' }, price: null, valuation: null,
       missingEvidence: [{ key: 'reviewedThesis', reason: 'a matching immutable Human Save Review thesis version is required' },
@@ -52,6 +53,7 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('INSUFFICIENT EVIDENCE')
     expect(container.textContent).toContain('reviewedThesis')
     expect(container.textContent).toContain('Owner-reported Roth IRA snapshot')
+    expect(container.textContent).toContain('Recommendation history is unavailable')
   })
 
   it('labels an eligible policy plan as manual and Owner-reported without execution controls', async () => {
@@ -62,7 +64,10 @@ describe('long-term Decision Intelligence presentation', () => {
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143, allocationImpactPercent: 25,
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' } })
-    const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({ idempotent: false })
+    const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({ idempotent: false,
+      savedRecord: { id: 'review-1', payload: { reviewedAt: '2026-11-29T12:00:00Z', evidence: {
+        decision: { recommendation: 'BUY', sizing: { proposedAmountUsd: 50 } }, sources: { price: { value: 140 } },
+      } } } })
     render()
     await act(async () => container.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.textContent).toContain('BUY')
@@ -74,9 +79,14 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(save).not.toHaveBeenCalled()
     await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Save Recommendation Review').click())
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
-    await act(async () => { [...container.querySelectorAll('button')].find((button) => button.textContent === 'Confirm Save Review').click(); await new Promise((resolve) => globalThis.setTimeout(resolve, 0)) })
-    expect(save).toHaveBeenCalledWith({ symbol: 'AAPL', expectedReviewFingerprint: 'review-fingerprint' })
+    await act(async () => {
+      const confirm = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Confirm Save Review')
+      confirm.click()
+      confirm.click()
+    })
+    expect(save).toHaveBeenCalledExactlyOnceWith({ symbol: 'AAPL', expectedReviewFingerprint: 'review-fingerprint' })
     expect(container.textContent).toContain('Immutable recommendation evidence saved')
+    expect(container.querySelector('details').textContent).toContain('Identified price $140.00 · $50.00 proposed')
     expect(container.textContent).not.toMatch(/place order|execute trade|connect fidelity/i)
   })
 })

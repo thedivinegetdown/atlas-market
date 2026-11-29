@@ -27,11 +27,12 @@ function suppliedLiquidityEvidence(quote) {
     source: quote?.provenance?.provider ?? quote?.provider ?? null, asOf: quote?.provenance?.observedAt ?? quote?.updatedAt ?? null })
 }
 
-function portfolioCompatibility(accountContext) {
+function portfolioCompatibility(accountContext, decision) {
   const available = accountContext?.decisionDomain === DECISION_DOMAIN && accountContext?.accountId === ACCOUNT_ID && Array.isArray(accountContext?.holdings)
-  return Object.freeze({ status: available ? 'AVAILABLE' : 'UNAVAILABLE', compatible: available && accountContext.holdings.length === 0,
-    reason: !available ? 'Owner-reported Roth IRA context is required' : accountContext.holdings.length === 0
-      ? 'no holdings require concentration analysis' : 'current holding values are required for concentration analysis' })
+  const compatible = available && (accountContext.holdings.length === 0 || (decision?.recommendation === 'ADD'
+    && decision.sizing?.status === 'OWNER_REPORTED_CONTEXT' && Number.isFinite(decision.sizing.afterIssuerAllocationPercent)))
+  return Object.freeze({ status: available ? 'AVAILABLE' : 'UNAVAILABLE', compatible,
+    reason: compatible ? 'the approved decision policy has sufficient allocation evidence' : 'current holding values and Roth IRA context are required' })
 }
 
 export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: providedFundamentalService, marketDataService: providedMarketDataService,
@@ -57,7 +58,7 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
       candidates.push({ symbol, fundamentalEvidence: composed.fundamentalEvidence, filingDocumentEvidence: composed.filingDocumentEvidence,
         valuation: composed.valuation, priceEvidence: composed.priceEvidence, thesis: composed.thesis, thesisReview: composed.thesisReview,
         decision: composed.intelligence, liquidityEvidence: suppliedLiquidityEvidence(composed.quote),
-        portfolioCompatibility: portfolioCompatibility(composed.accountContext) })
+        portfolioCompatibility: portfolioCompatibility(composed.accountContext, composed.intelligence) })
     }
     return { longTermOpportunityDiscovery: buildLongTermOpportunityDiscovery({ candidates, generatedAt: clock() }), requestedSymbols: symbols,
       readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_CANDIDATES,

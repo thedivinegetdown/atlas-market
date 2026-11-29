@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
@@ -318,19 +318,47 @@ export function LongTermDecisionPanel({ symbol }) {
   const [error, setError] = useState(null)
   const [confirming, setConfirming] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null)
+  const [historyError, setHistoryError] = useState(false)
+  const requestPending = useRef(false)
   const evaluate = async () => {
-    if (loading) return
+    if (requestPending.current) return
+    requestPending.current = true
     setLoading(true)
     setError(null)
-    try {
-      const [nextDecision, records] = await Promise.all([workspaceApiClient.getLongTermDecisionIntelligence(symbol), workspaceApiClient.getLongTermRecommendationRecords(symbol)])
-      setDecision(nextDecision); setHistory(records)
-    }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Long-term Decision Intelligence is unavailable') }
-    finally { setLoading(false) }
+    setDecision(null)
+    setSaveStatus(null)
+    setConfirming(false)
+    const [evaluation, records] = await Promise.allSettled([
+      workspaceApiClient.getLongTermDecisionIntelligence(symbol), workspaceApiClient.getLongTermRecommendationRecords(symbol),
+    ])
+    if (evaluation.status === 'fulfilled') setDecision(evaluation.value)
+    else setError(evaluation.reason?.message ?? 'Long-term Decision Intelligence is unavailable')
+    setHistoryError(records.status === 'rejected')
+    if (records.status === 'fulfilled') setHistory(records.value)
+    requestPending.current = false
+    setLoading(false)
   }
-  return <WorkspacePanel id="long-term-decision-intelligence" className="symbol-research-panel" title="Long-term Decision Intelligence" subtitle="Server-owned evidence · read-only">
-    <p className="research-evidence-note">Evaluation is on demand to bound provider use. Atlas regenerates current evidence on the server and accepts no browser-supplied price, valuation, holdings, or review fingerprint.</p>
+  const saveReview = async () => {
+    if (requestPending.current || !confirming) return
+    requestPending.current = true
+    setLoading(true)
+    setConfirming(false)
+    setError(null)
+    setSaveStatus(null)
+    try {
+      const result = await workspaceApiClient.saveLongTermRecommendationRecord({ symbol, expectedReviewFingerprint: decision.recommendationReview.reviewFingerprint })
+      setSaveStatus(result.idempotent ? 'This recommendation evidence was already saved.' : 'Immutable recommendation evidence saved for simulated evaluation.')
+      if (result.savedRecord) setHistory((records) => [result.savedRecord, ...records.filter((record) => record.id !== result.savedRecord.id)])
+    } catch (cause) {
+      if (['long_term_recommendation_review_stale', 'long_term_recommendation_ineligible'].includes(cause?.code)) setDecision(null)
+      setError(cause?.message ?? 'Recommendation Save Review failed')
+    } finally {
+      requestPending.current = false
+      setLoading(false)
+    }
+  }
+  return <WorkspacePanel id="long-term-decision-intelligence" className="symbol-research-panel" title="Long-term Decision Intelligence" subtitle="Server-owned evidence · Human Save Review">
+    <p className="research-evidence-note">Atlas evaluates current evidence on demand. Save Review confirms the displayed decision fingerprint.</p>
     {!decision ? <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Evaluating current evidence…' : 'Evaluate long-term evidence'}</button> : null}
     {error ? <p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p> : null}
     {decision ? <>
@@ -347,7 +375,11 @@ export function LongTermDecisionPanel({ symbol }) {
         {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} fractional shares`}
         {decision.sizing.allocationImpactPercent == null ? '' : ` · ${percent(decision.sizing.allocationImpactPercent)} of Owner-reported cash`}
         {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p>
-      {decision.price && decision.sizing.proposedAmountUsd != null ? <p>Proposed manual entry: <strong>{currency(decision.price.value)}</strong> current identified price · {currency(decision.sizing.proposedAmountUsd)} · {decision.sizing.proposedShareQuantity} fractional shares. Owner must review and execute separately through Fidelity.</p> : null}
+      {decision.price && decision.sizing.proposedAmountUsd != null ? <p>
+        {decision.sizing.side === 'SELL' ? 'Proposed manual reduction' : 'Proposed manual entry'} at the identified price of <strong>{currency(decision.price.value)}</strong>.
+        {decision.sizing.limitPriceUsd != null ? ` ${decision.sizing.side === 'SELL' ? 'Minimum reduction price' : 'Maximum entry price'} ${currency(decision.sizing.limitPriceUsd)}.` : ''}
+        {decision.sizing.beforeIssuerAllocationPercent != null ? ` Estimated issuer allocation at the identified price: ${percent(decision.sizing.beforeIssuerAllocationPercent)} → ${percent(decision.sizing.afterIssuerAllocationPercent)}.` : ''}
+        {' Review and execute manually through Fidelity.'}</p> : null}
       <section className="thesis-review" aria-label="Recommendation Human Save Review"><div><strong>Recommendation Human Save Review</strong>
         <p>Save the immutable decision-time evidence for later simulated performance evaluation. This does not record an actual Fidelity investment.</p>
         <small>{history.length} saved recommendation record{history.length === 1 ? '' : 's'} for {symbol}.</small></div>
@@ -358,19 +390,17 @@ export function LongTermDecisionPanel({ symbol }) {
         <h3 id="recommendation-review-title">Confirm Recommendation Save Review</h3>
         <p>You reviewed the current price, valuation, evidence quality, proposed amount/shares, risks and missing evidence. Atlas will regenerate and reject changed evidence.</p>
         <p><strong>This does not place an order or record an actual Owner investment.</strong></p>
-        <div><button type="button" onClick={async () => {
-          setLoading(true); setError(null)
-          try {
-            const result = await workspaceApiClient.saveLongTermRecommendationRecord({ symbol, expectedReviewFingerprint: decision.recommendationReview.reviewFingerprint })
-            setSaveStatus(result.idempotent ? 'This recommendation evidence was already saved.' : 'Immutable recommendation evidence saved for simulated evaluation.')
-            setHistory(await workspaceApiClient.getLongTermRecommendationRecords(symbol)); setConfirming(false)
-          } catch (cause) { setError(cause instanceof Error ? cause.message : 'Recommendation Save Review failed'); setConfirming(false) }
-          finally { setLoading(false) }
-        }}>Confirm Save Review</button><button type="button" onClick={() => setConfirming(false)}>Cancel</button></div>
+        <div><button type="button" onClick={saveReview}>Confirm Save Review</button><button type="button" onClick={() => setConfirming(false)}>Cancel</button></div>
       </div> : null}
       <p className="research-boundary"><strong>Authority boundary:</strong> deterministic eligibility only; AI override disabled; human review required; recommendation authority disabled; no broker connected; live broker execution NEVER.</p>
-      <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Refreshing current evidence…' : 'Refresh long-term evidence'}</button>
+      <button type="button" disabled={loading || confirming} onClick={evaluate}>{loading ? 'Saving recommendation review…' : 'Refresh long-term evidence'}</button>
     </> : null}
+    {historyError ? <p role="status">Recommendation history is unavailable. Evaluate again to retry the history read.</p> : null}
+    {history.length ? <details><summary>Saved recommendations for {symbol}</summary>
+      <ul>{history.map((record) => <li key={record.id}><strong>{record.payload?.evidence?.decision?.recommendation ?? 'Unavailable'}</strong>
+        {' · '}{timestamp(record.payload?.reviewedAt ?? record.created_at)} · Identified price {currency(record.payload?.evidence?.sources?.price?.value)}
+        {record.payload?.evidence?.decision?.sizing?.proposedAmountUsd != null ? ` · ${currency(record.payload.evidence.decision.sizing.proposedAmountUsd)} proposed` : ''}</li>)}</ul>
+    </details> : null}
   </WorkspacePanel>
 }
 
@@ -458,7 +488,7 @@ export default function SymbolResearchWorkspace({
       saveResult={research.investmentThesisSaveResult} saving={research.savingInvestmentThesis}
       onSaveReview={research.saveReviewedInvestmentThesis} />
 
-    <LongTermDecisionPanel symbol={symbol} />
+    <LongTermDecisionPanel key={symbol} symbol={symbol} />
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
