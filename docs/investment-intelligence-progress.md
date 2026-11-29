@@ -182,6 +182,15 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Alerts are keyed by account scope, issuer, event class and filing accession and use the existing preference-aware in-app channel. Portfolio exposes on-demand checks and saved alerts. Scheduled monitoring, quarterly earnings events, concentration/valuation alerts and live delivery acceptance remain pending.
 - Focused validation passed 69 tests across financial evidence, tenant isolation, controlled API inventory, portfolio presentation and notifications. The notification-scope tests passed independently before monitoring was wired. Validation used fixtures and mocked persistence.
 - Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. The new route is recorded as an organization-authenticated mutation with CSRF required, and the source inventory contains 289 routes.
+- Fundamental monitoring checkpoint `37ea84d43e519637838c827e1eb5e4544bdf2698`.
+
+## Phases 2 and 3 — Additional company and fund research
+
+- Microsoft identity accepts the two SEC-documented names, `MICROSOFT CORP` and `MICROSOFT CORPORATION`. It still requires exact issuer CIK and ticker. CIKs containing nonnumeric characters fail closed. [SEC filing index](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm) · [SEC cover data](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/R1.htm)
+- The Microsoft research valuation uses the lower of the two identity-bound, aligned annual diluted GAAP EPS observations with explicitly assumed bear, base and bull multiples. It exposes its methodology, finance-lease and earnings-quality limitations and cited fiscal periods. It remains ineligible for actionable decisions pending lease-adjusted cash-flow and earnings-quality qualification. [Microsoft annual filing](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm)
+- VTI and QQQ now have dated fund research profiles on the existing symbol Research routes, with issuer identifiers, index methodology, expense ratios, select holdings, concentration and shared disclosed holdings. Their sources cover different reporting dates and partial holdings, so Atlas withholds full weighted overlap. Fund profiles are outside company valuation, company-thesis and governed-trading evidence. VTI identity is shared with the existing comparison benchmark.
+- Focused validation passed 87 tests across issuer identity, Microsoft scenarios, ETF presentation, missing evidence, valuation/regression checks, benchmark and governed evidence isolation. Fund facts were reviewed from public issuer and SEC documents; automated checks used local fixtures.
+- Full `ci:verify` passed all stages. The full Vitest result recorded 306 test files with no failures. Lint reported 23 warnings against the 26-warning baseline. The checkpoint is the commit introducing this progress entry.
 
 ## Non-negotiable boundaries
 
@@ -191,8 +200,8 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend issuer research and valuation coverage beyond AAPL with source-linked, explicitly versioned assumptions and meaningful unsupported-industry gates.
+1. Extend existing Owner recommendation sizing to a Roth IRA holding VTI alongside a candidate, using at most one additional identity-bound VTI quote and preserving Human Save Review. Then add an annual 20-F financial evidence profile for a verified foreign issuer.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
-4. Build separate VTI and QQQ fund evidence.
+4. Add refreshed authoritative fund holdings, aligned complete holdings overlap, and a qualified ETF decision policy.

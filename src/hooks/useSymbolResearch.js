@@ -6,7 +6,7 @@ function message(error, fallback) {
   return error instanceof Error ? error.message : fallback
 }
 
-export function useSymbolResearch({ symbol, initialOverview = null, initialQuote = null, initialScanner = null, initialFundamentalEvidence = null, initialFilingDocumentEvidence = null, initialInvestmentThesisHistory = [], autoLoad = true } = {}) {
+export function useSymbolResearch({ symbol, initialOverview = null, initialQuote = null, initialScanner = null, initialFundamentalEvidence = null, initialFilingDocumentEvidence = null, initialInvestmentThesisHistory = [], autoLoad = true, includeCompanyResearch = true } = {}) {
   const reusableQuote = isReusableQuoteEvidence(initialQuote ?? initialOverview?.quote, symbol)
     ? initialQuote ?? initialOverview.quote
     : null
@@ -40,8 +40,8 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     const [overviewResult, scannerResult, fundamentalResult, thesisHistoryResult] = await Promise.allSettled([
       workspaceApiClient.getResearchHistory(symbol, { skipQuote: Boolean(reusableQuote) }),
       workspaceApiClient.getGovernedReviewPreparationStatus(),
-      workspaceApiClient.getFundamentalResearchEvidence(symbol),
-      workspaceApiClient.getInvestmentThesisVersions(symbol),
+      includeCompanyResearch ? workspaceApiClient.getFundamentalResearchEvidence(symbol) : null,
+      includeCompanyResearch ? workspaceApiClient.getInvestmentThesisVersions(symbol) : null,
     ])
     if (requestSequence.current !== requestId) return
     if (overviewResult.status === 'fulfilled') {
@@ -60,10 +60,10 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
     if (thesisHistoryResult.status === 'fulfilled') setInvestmentThesisHistory(thesisHistoryResult.value?.versions ?? [])
     else setInvestmentThesisHistoryError(message(thesisHistoryResult.reason, 'Investment thesis history is unavailable'))
     setLoading(false)
-  }, [reusableQuote, symbol])
+  }, [includeCompanyResearch, reusableQuote, symbol])
 
   const saveReviewedInvestmentThesis = useCallback(async ({ reviewFingerprint, assumptionProfileVersion } = {}) => {
-    if (!symbol || investmentThesisSaveInFlight.current) return null
+    if (!symbol || !includeCompanyResearch || investmentThesisSaveInFlight.current) return null
     investmentThesisSaveInFlight.current = true
     setSavingInvestmentThesis(true)
     setInvestmentThesisSaveError(null)
@@ -82,7 +82,7 @@ export function useSymbolResearch({ symbol, initialOverview = null, initialQuote
       investmentThesisSaveInFlight.current = false
       setSavingInvestmentThesis(false)
     }
-  }, [symbol])
+  }, [includeCompanyResearch, symbol])
 
   useEffect(() => {
     if (!autoLoad) return undefined

@@ -5,6 +5,7 @@ import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
 import { buildStructuredInvestmentThesis } from '../../../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
+import { getFundResearchEvidence } from '../../../lib/research/fundEvidenceRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
@@ -215,6 +216,26 @@ function ValuationPanel({ valuation, symbol }) {
       <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — {symbol} requires aligned positive annual cash flow and diluted EPS from the latest annual filing, plus a current reported share count.</p>
     </WorkspacePanel>
   }
+  if (valuation.method === 'HISTORICAL_EARNINGS_MULTIPLE') {
+    return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Historical earnings · research only">
+      <p>Indicative equity-value range <strong>{currency(valuation.intrinsicValueRange.low)}–{currency(valuation.intrinsicValueRange.high)}</strong> per share.
+        The reference is {currency(valuation.basis.referenceEps)} of diluted GAAP EPS.</p>
+      <ul>{[valuation.basis.currentEps, valuation.basis.priorEps].map((observation) => <li key={observation.end}>
+        Fiscal year ended {observation.end} · {currency(observation.value)} · <a href={observation.sourceUrl} target="_blank" rel="noreferrer">{observation.form} evidence</a>
+      </li>)}</ul>
+      <div className="fundamental-table-wrap"><table className="fundamental-table">
+        <caption>Bear, base and bull historical earnings scenarios</caption>
+        <thead><tr><th>Scenario</th><th>Assumed multiple</th><th>Indicative share value</th></tr></thead>
+        <tbody>{Object.entries(valuation.scenarios).map(([name, scenario]) => <tr key={name}>
+          <th>{name.toUpperCase()}</th><td>{scenario.assumptions.earningsMultiple}×</td><td>{currency(scenario.intrinsicValuePerShare)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <p>Formula: lower of the two annual diluted GAAP EPS values multiplied by the scenario multiple.</p>
+      <ul>{valuation.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul>
+      <a href={valuation.contextSourceUrl} target="_blank" rel="noreferrer">Model context in the SEC annual filing</a>
+      <p className="research-boundary"><strong>Research only.</strong> This method requires a separate valuation qualification before it can support a recommendation.</p>
+    </WorkspacePanel>
+  }
   return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
     <p className="research-boundary"><strong>Model boundary:</strong> analyst assumptions are not market facts. Values are research estimates, not BUY/SELL recommendations.</p>
     <div className="fundamental-instant-grid">
@@ -244,6 +265,32 @@ function ValuationPanel({ valuation, symbol }) {
     </table></div><p className="research-evidence-note">{valuation.sensitivity.boundary}</p></details>
     <details><summary>Model formulas and assumptions</summary><p className="research-evidence-note">Equity FCF DCF uses operating cash flow minus capital expenditure on a per-share basis. It does not subtract debt again. Each scenario exposes growth, dilution, discount rate, terminal growth and valuation multiples.</p></details>
     <p className="research-boundary"><strong>Authority boundary:</strong> recommendation authority disabled; governed trading authority disabled; live broker execution NEVER; Owner review required.</p>
+  </WorkspacePanel>
+}
+
+function FundEvidencePanel({ fund }) {
+  return <WorkspacePanel id="fund-evidence" className="symbol-research-panel" title="Fund evidence" subtitle="Issuer and SEC reference snapshots">
+    <div className="fundamental-status">
+      <div><strong>{fund.identity.issuer}</strong><span>{fund.exchange} · {fund.identity.mic} · {fund.identity.currency}</span></div>
+      <div><strong>Annual expense ratio {percent(fund.expensePercent)}</strong><span>{fund.feeFreshness.status.toLowerCase()} · verified {fund.reviewedOn}</span></div>
+    </div>
+    <p>SEC CIK {fund.identity.secCik} · Series {fund.secSeries} · Class {fund.secClass} · CUSIP {fund.identity.cusip}.</p>
+    <p><strong>{fund.indexName}.</strong> {fund.characteristics}</p>
+    <p><a href={fund.identity.filingSource} target="_blank" rel="noreferrer">SEC fund identity</a>{' · '}
+      <a href={fund.feeSourceUrl} target="_blank" rel="noreferrer">Issuer fees</a>{' · '}
+      <a href={fund.indexSourceUrl} target="_blank" rel="noreferrer">Index source</a></p>
+    <div className="fundamental-table-wrap"><table className="fundamental-table">
+      <caption>Disclosed holdings as of {fund.holdings.asOfDate} · {fund.holdingsFreshness.status.toLowerCase()}</caption>
+      <thead><tr><th>Security</th><th>Fund weight</th></tr></thead>
+      <tbody>{fund.holdings.holdings.map((holding) => <tr key={holding.symbol}><th>{holding.symbol} · {holding.name}</th><td>{percent(holding.weightPercent)}</td></tr>)}</tbody>
+    </table></div>
+    <p>Holdings shown represent {percent(fund.shownWeightPercent)} of the fund.
+      {fund.holdings.reportedTopTenPercent != null ? ` The issuer reported ${percent(fund.holdings.reportedTopTenPercent)} in its top ten.` : ''}
+      {' '}<a href={fund.holdings.sourceUrl} target="_blank" rel="noreferrer">Issuer holdings</a></p>
+    <p><strong>Shared disclosed holdings with <a href={`/research/${fund.overlap.otherSymbol}`}>{fund.overlap.otherSymbol}</a>:</strong>{' '}
+      {fund.overlap.sharedDisclosedSymbols.join(', ')}. Full portfolio overlap is unavailable because these partial snapshots are dated
+      {' '}{fund.holdings.asOfDate} and {fund.overlap.otherAsOfDate}.</p>
+    <p className="research-boundary">Fund research evidence only. Portfolio exposure and expenses can change.</p>
   </WorkspacePanel>
 }
 
@@ -475,7 +522,9 @@ export default function SymbolResearchWorkspace({
   autoLoad = true,
 }) {
   const [timeframe, setTimeframe] = useState('3M')
-  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialFilingDocumentEvidence, initialInvestmentThesisHistory, autoLoad })
+  const fund = getFundResearchEvidence(symbol)
+  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialFilingDocumentEvidence, initialInvestmentThesisHistory, autoLoad,
+    includeCompanyResearch: !fund })
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const filingDocumentEvidence = research.filingDocumentEvidence?.issuer?.symbol === symbol ? research.filingDocumentEvidence : null
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
@@ -537,6 +586,7 @@ export default function SymbolResearchWorkspace({
       {research.overviewError ? <p className="research-insufficient" role="alert">Quote evidence unavailable — {research.overviewError}</p> : null}
     </WorkspacePanel>
 
+    {fund ? <FundEvidencePanel fund={fund} /> : <>
     <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
 
     <FilingDocumentEvidencePanel evidence={filingDocumentEvidence} loading={research.loading} symbol={symbol} />
@@ -549,6 +599,7 @@ export default function SymbolResearchWorkspace({
       onSaveReview={research.saveReviewedInvestmentThesis} />
 
     <LongTermDecisionPanel key={symbol} symbol={symbol} />
+    </>}
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
@@ -589,7 +640,7 @@ export default function SymbolResearchWorkspace({
 
     <section className="research-boundary-card" aria-label="Decision support boundary">
       <strong>Human research boundary</strong>
-      <p>No BUY/SELL instruction, trade selection, entry, stop, target, order placement, or live execution is produced here. LIVE_BROKER_EXECUTION=NEVER.</p>
+      <p>Technical sections provide reference levels. Long-term decisions require human review and manual execution. LIVE_BROKER_EXECUTION=NEVER.</p>
     </section>
   </WorkspacePage>
 }

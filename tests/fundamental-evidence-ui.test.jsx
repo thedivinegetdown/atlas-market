@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import SymbolResearchWorkspace from '../src/workspaces/Research/SymbolResearchWorkspace.jsx'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
 import { assertNotProvisionalEvidence } from '../lib/research/rejectProvisionalEvidence.js'
+import { getFundResearchEvidence } from '../lib/research/fundEvidenceRegistry.js'
+import { workspaceApiClient } from '../src/api/workspaceApiClient.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 import { researchOverview } from './helpers/provisionalResearchFixtures.js'
+import { microsoftEarningsPacket } from './fixtures/secMicrosoftEarningsFixture.js'
 
 let root
 let container
@@ -26,6 +29,7 @@ function render(element) {
 afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
+  vi.restoreAllMocks()
 })
 
 describe('Owner Fundamental Evidence presentation', () => {
@@ -79,5 +83,44 @@ describe('Owner Fundamental Evidence presentation', () => {
     const packet = evidence()
     expect(packet.boundaries.governedTradingAuthority).toBe(false)
     expect(() => assertNotProvisionalEvidence({ fundamentalEvidence: packet })).toThrow(/Fundamental Research/)
+  })
+
+  it('renders a disclosed research-only earnings valuation on Microsoft’s existing symbol route', () => {
+    render(<SymbolResearchWorkspace symbol="MSFT" initialFundamentalEvidence={microsoftEarningsPacket()} autoLoad={false} />)
+    const valuation = container.querySelector('#valuation-evidence')
+    expect(valuation.textContent).toContain('Bear, base and bull historical earnings scenarios')
+    expect(valuation.textContent).toContain('Fiscal year ended 2026-06-30')
+    expect(valuation.textContent).toContain('Fiscal year ended 2025-06-30')
+    expect(valuation.textContent).toContain('$13.64 of diluted GAAP EPS')
+    expect(valuation.textContent).toContain('Research only.')
+    expect(valuation.querySelectorAll('a[href^="https://www.sec.gov/Archives/edgar/data/789019/"]')).toHaveLength(3)
+  })
+
+  it('renders ETF-specific evidence while skipping company research and decision surfaces', async () => {
+    vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue({})
+    vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({})
+    const companyResearch = vi.spyOn(workspaceApiClient, 'getFundamentalResearchEvidence').mockResolvedValue({})
+    const thesisHistory = vi.spyOn(workspaceApiClient, 'getInvestmentThesisVersions').mockResolvedValue({})
+    render(<SymbolResearchWorkspace symbol="QQQ" />)
+    await act(async () => { await new Promise((resolve) => globalThis.setTimeout(resolve, 10)) })
+    const panel = container.querySelector('#fund-evidence')
+    expect(panel.textContent).toContain('Invesco QQQ Trust, Series 1')
+    expect(panel.textContent).toContain('Annual expense ratio 0.18%')
+    expect(panel.textContent).toContain('Full portfolio overlap is unavailable')
+    expect(panel.querySelector('a[href="/research/VTI"]')).not.toBeNull()
+    expect(container.querySelector('#valuation-evidence')).toBeNull()
+    expect(container.querySelector('#long-term-decision-intelligence')).toBeNull()
+    expect(workspaceApiClient.getResearchHistory).toHaveBeenCalledOnce()
+    expect(companyResearch).not.toHaveBeenCalled()
+    expect(thesisHistory).not.toHaveBeenCalled()
+  })
+
+  it('retains holdings dates, limits overlap to disclosed symbols and rejects fund research as governed evidence', () => {
+    const fund = getFundResearchEvidence('VTI', '2026-11-29T12:00:00Z')
+    expect(fund).toMatchObject({ identity: { mic: 'ARCX', cusip: '922908769' }, indexName: 'Morningstar US Total Market Index',
+      expensePercent: 0.03, shownWeightPercent: 21.67, holdingsFreshness: { status: 'AGING', ageDays: 90 },
+      overlap: { fullOverlapPercent: null, status: 'PARTIAL_DATED_SNAPSHOTS', otherSymbol: 'QQQ', sharedDisclosedSymbols: ['NVDA', 'AAPL', 'MSFT', 'AMZN'] } })
+    expect(getFundResearchEvidence('VOO')).toBeNull()
+    expect(() => assertNotProvisionalEvidence({ quote: fund })).toThrow(/Fund Research/)
   })
 })
