@@ -216,24 +216,40 @@ function ValuationPanel({ valuation, symbol }) {
       <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — {symbol} requires aligned positive annual cash flow and diluted EPS from the latest annual filing, plus a current reported share count.</p>
     </WorkspacePanel>
   }
-  if (valuation.method === 'HISTORICAL_EARNINGS_MULTIPLE') {
-    return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Historical earnings · research only">
+  const usesLeaseModel = valuation.method === 'EARNINGS_AND_LEASE_ADJUSTED_CASH_FLOW'
+  if (valuation.method === 'HISTORICAL_EARNINGS_MULTIPLE' || usesLeaseModel) {
+    return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle={usesLeaseModel ? 'Earnings and finance leases' : 'Historical earnings · research only'}>
       <p>Indicative equity-value range <strong>{currency(valuation.intrinsicValueRange.low)}–{currency(valuation.intrinsicValueRange.high)}</strong> per share.
         The reference is {currency(valuation.basis.referenceEps)} of diluted GAAP EPS.</p>
       <ul>{[valuation.basis.currentEps, valuation.basis.priorEps].map((observation) => <li key={observation.end}>
         Fiscal year ended {observation.end} · {currency(observation.value)} · <a href={observation.sourceUrl} target="_blank" rel="noreferrer">{observation.form} evidence</a>
       </li>)}</ul>
+      {valuation.basis.leasePeriods.length ? <div className="fundamental-table-wrap"><table className="fundamental-table">
+        <caption>Annual cash spending and finance leases</caption>
+        <thead><tr><th>Fiscal year ended</th><th>After cash capital spending</th><th>After lease principal</th><th>After new leased assets</th><th>Filing</th></tr></thead>
+        <tbody>{valuation.basis.leasePeriods.map((period) => <tr key={period.end}>
+          <th>{period.end}</th><td>{financialValue({ value: period.cashAfterCapexUsd, unit: period.unit })}</td>
+          <td>{financialValue({ value: period.cashAfterPrincipalUsd, unit: period.unit })}</td>
+          <td>{financialValue({ value: period.leaseInvestmentProxyUsd, unit: period.unit })}</td>
+          <td><a href={period.sourceUrl} target="_blank" rel="noreferrer">10-K cash flows and leases</a></td>
+        </tr>)}</tbody>
+      </table></div> : null}
       <div className="fundamental-table-wrap"><table className="fundamental-table">
-        <caption>Bear, base and bull historical earnings scenarios</caption>
-        <thead><tr><th>Scenario</th><th>Assumed multiple</th><th>Indicative share value</th></tr></thead>
+        <caption>{usesLeaseModel ? 'Bear, base and bull earnings and cash-flow scenarios' : 'Bear, base and bull historical earnings scenarios'}</caption>
+        <thead><tr><th>Scenario</th><th>Earnings multiple</th>{usesLeaseModel ? <th>Cash-flow multiple</th> : null}<th>Indicative share value</th></tr></thead>
         <tbody>{Object.entries(valuation.scenarios).map(([name, scenario]) => <tr key={name}>
-          <th>{name.toUpperCase()}</th><td>{scenario.assumptions.earningsMultiple}×</td><td>{currency(scenario.intrinsicValuePerShare)}</td>
+          <th>{name.toUpperCase()}</th><td>{scenario.assumptions.earningsMultiple}×</td>
+          {usesLeaseModel ? <td>{scenario.assumptions.leaseAdjustedCashFlowMultiple}×</td> : null}
+          <td>{currency(scenario.intrinsicValuePerShare)}</td>
         </tr>)}</tbody>
       </table></div>
       <p>Formula: lower of the two annual diluted GAAP EPS values multiplied by the scenario multiple.</p>
+      {usesLeaseModel ? <p>The cash-flow method multiplies the lower annual lease investment proxy per diluted share ({currency(valuation.basis.referenceCashProxy)}) by the assumed cash-flow multiple. The lower of the earnings and cash-flow values sets each scenario.</p> : null}
       <ul>{valuation.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul>
       <a href={valuation.contextSourceUrl} target="_blank" rel="noreferrer">Model context in the SEC annual filing</a>
-      <p className="research-boundary"><strong>Research only.</strong> This method requires a separate valuation qualification before it can support a recommendation.</p>
+      <p className="research-boundary">{valuation.boundaries.decisionEligible
+        ? 'This model can inform a recommendation when the other price, thesis and account evidence gates pass.'
+        : <><strong>Research only.</strong> A recommendation requires complete, aligned financial and valuation evidence.</>}</p>
     </WorkspacePanel>
   }
   return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">

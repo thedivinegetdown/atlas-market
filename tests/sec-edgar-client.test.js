@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildSecFilingDocumentUrl, createSecEdgarClient, isSecIdentifyingUserAgent } from '../lib/research/secEdgarClient.js'
+import { getSupportedFundamentalIdentity } from '../lib/research/fundamentalIssuerRegistry.js'
 import { APPLE_IDENTITY, appleAnnualFilingHtmlFixture, appleCompanyFactsFixture, appleSubmissionsFixture, jsonResponse } from './fixtures/secAppleFundamentalFixtures.js'
 
 const USER_AGENT = 'AtlasMarket/1.0 research@example.test'
@@ -84,5 +85,21 @@ describe('SEC EDGAR bounded acquisition', () => {
     expect((await client.readFilingDocument(APPLE_IDENTITY, { accessionNumber: '0000320193-24-000123', form: '10-K', primaryDocument: '../secret.htm' })).code).toBe('sec_filing_identity_invalid')
     expect((await client.readFilingDocument(APPLE_IDENTITY, { accessionNumber: '0000320193-24-000123', form: '8-K', primaryDocument: 'aapl.htm' })).code).toBe('sec_filing_identity_invalid')
     expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('accepts the verified Microsoft filing tuple while rejecting substitutions before transport', async () => {
+    const identity = getSupportedFundamentalIdentity('MSFT')
+    const filing = { accessionNumber: '0001193125-26-323660', form: '10-K', primaryDocument: 'msft-20260630.htm' }
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => appleAnnualFilingHtmlFixture() }))
+    const client = createSecEdgarClient({ userAgent: USER_AGENT, fetchImpl, pacingMs: 0 })
+    for (const candidate of [{ ...filing, accessionNumber: '0001193125-26-323661' }, { ...filing, form: '10-K/A' },
+      { ...filing, primaryDocument: 'different.htm' }]) {
+      expect((await client.readFilingDocument(identity, candidate)).code).toBe('sec_filing_identity_invalid')
+    }
+    expect((await client.readFilingDocument(APPLE_IDENTITY, filing)).code).toBe('sec_filing_identity_invalid')
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(await client.readFilingDocument(identity, filing)).toMatchObject({ ok: true,
+      sourceUrl: 'https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm' })
+    expect(fetchImpl).toHaveBeenCalledOnce()
   })
 })

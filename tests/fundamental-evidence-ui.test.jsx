@@ -96,6 +96,17 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(valuation.querySelectorAll('a[href^="https://www.sec.gov/Archives/edgar/data/789019/"]')).toHaveLength(3)
   })
 
+  it('renders aligned finance-lease alternatives and the scoped valuation on the same route', () => {
+    render(<SymbolResearchWorkspace symbol="MSFT" initialFundamentalEvidence={microsoftEarningsPacket({ complete: true })} autoLoad={false} />)
+    const valuation = container.querySelector('#valuation-evidence')
+    expect(valuation.textContent).toContain('Annual cash spending and finance leases')
+    expect(valuation.textContent).toContain('After lease principal')
+    expect(valuation.textContent).toContain('After new leased assets')
+    expect(valuation.textContent).toContain('Bear, base and bull earnings and cash-flow scenarios')
+    expect(valuation.textContent).toContain('other price, thesis and account evidence gates pass')
+    expect(valuation.querySelector('a[href^="https://www.sec.gov/Archives/edgar/data/789019/"]')).not.toBeNull()
+  })
+
   it('renders ETF-specific evidence while skipping company research and decision surfaces', async () => {
     vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue({})
     vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({})
