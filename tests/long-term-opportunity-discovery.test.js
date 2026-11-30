@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildLongTermOpportunityDiscovery } from '../lib/discovery/longTermOpportunityDiscovery.js'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 const NOW = '2026-11-29T12:00:00Z'
@@ -13,7 +14,8 @@ function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   return { symbol, fundamentalEvidence: { symbol, status: 'AVAILABLE', freshness: { status: 'FRESH' }, issuer: { symbol, cik, name },
     ratios: { operatingMargin: { value: 30 }, netMargin: { value: 24 }, freeCashFlowMargin: { value: 26 }, debtToEquity: { value: 1.2 } },
     growth: { revenue: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
-    valuation: { status: 'AVAILABLE', intrinsicValueRange: { base: 200 } }, priceEvidence: { price: 140, provenance: { dataStatus: 'LIVE' } },
+    valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version,
+      intrinsicValueRange: { base: 200 } }, priceEvidence: { price: 140, provenance: { dataStatus: 'LIVE' } },
     liquidityEvidence: { status: 'AVAILABLE', eligible: true }, portfolioCompatibility: { status: 'AVAILABLE', compatible: true }, thesis,
     thesisReview: { status: 'REVIEWED', reviewFingerprint: thesis.reviewFingerprint }, decision: { recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       price: { asOf: NOW, expiresAt: '2026-11-29T12:01:30Z' } }, ...overrides }
@@ -30,9 +32,9 @@ describe('bounded long-term opportunity discovery', () => {
   })
 
   it('classifies complete HOLD/WAIT decisions as watch rather than qualified', () => {
-    const result = screen({ candidates: [candidate('AAPL', 'WAIT'), candidate('NVDA', 'HOLD')] })
+    const result = screen({ candidates: [candidate('AAPL', 'WAIT'), candidate('MSFT', 'HOLD')] })
     expect(result.qualified).toEqual([])
-    expect(result.watch.map((item) => item.symbol)).toEqual(['NVDA', 'AAPL'])
+    expect(result.watch.map((item) => item.symbol)).toEqual(['MSFT', 'AAPL'])
     expect(result.watch.every((item) => item.rankingScore !== null)).toBe(true)
   })
 
@@ -59,6 +61,18 @@ describe('bounded long-term opportunity discovery', () => {
     expect(unauthorized.holdingReviews).toEqual([])
   })
 
+  it('withholds actions, scores, and holding-sale proposals from a research-only model', () => {
+    const entry = candidate('NVDA', 'BUY')
+    const held = { ...entry, ownerHoldingPresent: true, fundamentalEvidence: { ...entry.fundamentalEvidence, identity: { valid: true } },
+      decision: { ...entry.decision, symbol: 'NVDA', recommendation: 'SELL',
+        price: { ...entry.decision.price, value: 140, mic: 'XNAS', currency: 'USD', source: 'fixture-provider', dataStatus: 'LIVE' } } }
+    for (const result of [screen({ candidates: [entry] }), screen({ candidates: [held] })]) {
+      expect(result.holdingReviews).toEqual([])
+      expect(result.qualified).toEqual([])
+      expect(result.blocked[0]).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', rankingScore: null, proposedPlan: null })
+    }
+  })
+
   it('blocks missing evidence and never assigns it a ranking score', () => {
     const missing = candidate('MSFT', 'BUY', { valuation: { status: 'INSUFFICIENT_EVIDENCE' }, liquidityEvidence: null })
     const result = screen({ candidates: [missing, candidate('SPCX', 'BUY')] })
@@ -82,7 +96,7 @@ describe('bounded long-term opportunity discovery', () => {
     const result = screen({
       candidates: [
         candidate('AAPL', 'BUY', { priceEvidence: { price: -1, provenance: { dataStatus: 'LIVE' } } }),
-        candidate('MSFT', 'BUY', { valuation: { status: 'AVAILABLE', intrinsicValueRange: { base: 0 } } }),
+        candidate('MSFT', 'BUY', { valuation: { ...candidate('MSFT').valuation, intrinsicValueRange: { base: 0 } } }),
       ],
     })
     expect(result.blocked).toHaveLength(2)

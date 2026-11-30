@@ -2,12 +2,27 @@ import { AppError, ERROR_CODES } from '../../lib/errors/appError.js'
 import { ATLAS_AI_CATEGORIES, ATLAS_AI_PROMPT_TEMPLATES, createAtlasAiRepository } from '../../lib/ai/atlasAiGateway.js'
 import { loadAtlasGrounding } from '../../lib/ai/atlasServerGrounding.js'
 import { runGroundedAdvisory } from '../../lib/ai/atlasGroundedAdvisory.js'
+import { buildInvestmentResearchAdvisory } from '../../lib/ai/investmentResearchAdvisory.js'
+import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { assertAllowedEnum, requireAccountContext } from '../../lib/security/securityPolicyEngine.js'
 import { apiFoundationEvent } from './_shared/persistenceApi.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 export function createAtlasAiChatHandler(options = {}) {
+  const fundamentalService = options.fundamentalService ?? createFundamentalEvidenceService()
   return createOrganizationAuthenticatedApiHandler(async ({ requestId, body, query, membership, tenantContext, repository }) => {
+    if (body.requestCategory === 'investment_research') {
+      if (!['owner', 'admin'].includes(membership?.role)) {
+        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Atlas AI access denied', { statusCode: 403, publicMessage: 'atlas ai access denied' })
+      }
+      if (Object.keys(body).some((key) => !['organizationId', 'requestCategory', 'symbol'].includes(key)) || Object.keys(query).length
+        || typeof body.symbol !== 'string' || !/^[A-Z]{1,5}$/.test(body.symbol)) {
+        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Investment research accepts a registered symbol only', { statusCode: 400,
+          publicMessage: 'investment research accepts a registered symbol only' })
+      }
+      return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, tenantContext, fundamentalService,
+        runtime: options.investmentResearchRuntime }) }
+    }
     const accountId = requireAccountContext(body.accountId ?? query.accountId ?? options.accountId)
     const requestCategory = assertAllowedEnum(body.requestCategory ?? 'natural_language_query', ATLAS_AI_CATEGORIES, 'requestCategory')
     if (!ATLAS_AI_PROMPT_TEMPLATES[requestCategory].allowedRoles.includes(membership?.role)) throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Atlas AI access denied', { statusCode: 403, publicMessage: 'atlas ai access denied' })

@@ -1,4 +1,5 @@
 import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermOpportunityDiscovery.js'
+import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch } from '../../lib/discovery/investmentResearchScreen.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermFundDecision, validateAccountContext } from '../../lib/intelligence/longTermDecisionIntelligence.js'
@@ -44,6 +45,15 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
   const marketDataService = providedMarketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
   return createOrganizationAuthenticatedApiHandler(async ({ query, tenantContext, user, repository }) => {
+    if (query.mode === 'screen') {
+      const requestedOffset = query.offset ?? '0'
+      const offset = Number(requestedOffset)
+      if (Object.keys(query).some((key) => !['mode', 'offset', 'organizationId'].includes(key))
+        || !/^\d{1,2}$/.test(requestedOffset) || offset >= RESEARCH_SCREEN_SYMBOLS.length) {
+        return { ok: false, statusCode: 400, error: { code: 'invalid_research_screen', message: 'Use a server-provided research offset' } }
+      }
+      return { investmentResearchScreen: await screenInvestmentResearch({ offset, fundamentalService, now: clock() }) }
+    }
     if (Object.keys(query).some((key) => !['symbols', 'organizationId'].includes(key))) {
       return { ok: false, statusCode: 400, error: { code: 'unsupported_discovery_parameters', message: 'custom scores, policies and recommendations are not accepted' } }
     }

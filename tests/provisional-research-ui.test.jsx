@@ -43,4 +43,20 @@ describe('Research estimate rendering', () => {
     expect(workspaceApiClient.getFundamentalResearchEvidence).toHaveBeenCalledExactlyOnceWith('AAPL')
     expect(workspaceApiClient.getMarketOverview).not.toHaveBeenCalled()
   })
+
+  it('requests AI research only on demand and clearly reports an unconfigured runtime alongside filing evidence', async () => {
+    vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue(researchOverview())
+    vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({ observationCoverage: { checks: [] } })
+    vi.spyOn(workspaceApiClient, 'getFundamentalResearchEvidence').mockResolvedValue({ fundamentalEvidence: null,
+      filingDocumentEvidence: { issuer: { symbol: 'AAPL', name: 'Apple Inc.' }, filing: { form: '10-K', reportDate: '2026-09-26' }, status: 'AVAILABLE', sections: [] } })
+    const analyze = vi.spyOn(workspaceApiClient, 'analyzeInvestmentResearch').mockResolvedValue({ symbol: 'AAPL', status: 'UNAVAILABLE', reason: 'APPROVED_RUNTIME_REQUIRED' })
+    render(<MemoryRouter initialEntries={['/research/AAPL']}><Routes><Route path="/research/:symbol" element={<ResearchWorkspace />} /></Routes></MemoryRouter>)
+    const section = () => container.querySelector('#business-quality-evidence')
+    await vi.waitFor(() => expect(section()?.querySelector('button')).not.toBeNull())
+    expect(analyze).not.toHaveBeenCalled()
+    await act(async () => section().querySelector('button').click())
+    expect(analyze).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(section().textContent).toContain('AI research is unavailable until an approved model is configured.')
+    expect(section().textContent).toContain('2026-09-26')
+  })
 })

@@ -155,6 +155,13 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       })
       return response.atlasAi
     },
+    async analyzeInvestmentResearch(symbol) {
+      const response = await request('atlas-ai-chat', {}, 'Investment research analysis is unavailable', {
+        method: 'POST',
+        body: { organizationId: 'org-atlas-local', requestCategory: 'investment_research', symbol },
+      })
+      return response.investmentResearchAdvisory
+    },
     getWatchlist(group = 'core') {
       return request('watchlist', { group }, 'Unable to load watchlist')
     },
@@ -235,6 +242,12 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
     async getLongTermOpportunityDiscovery(symbols = DEFAULT_LONG_TERM_RESEARCH_SYMBOLS) {
       const response = await request('long-term-opportunity-discovery', { symbols: symbols.join(','), organizationId: 'org-atlas-local' }, 'Unable to load long-term opportunity research')
       return response.longTermOpportunityDiscovery
+    },
+
+    async screenInvestmentResearch(offset = 0) {
+      const response = await request('long-term-opportunity-discovery', { mode: 'screen', offset: String(offset), organizationId: 'org-atlas-local' },
+        'Unable to screen investment research')
+      return response.investmentResearchScreen
     },
 
     saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols, vtiTargetAllocationPercent }) {

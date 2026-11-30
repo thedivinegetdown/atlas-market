@@ -78,8 +78,25 @@ function LongTermHoldingReviews({ reviews, now }) {
   </li>)}</ul></section>
 }
 
+function InvestmentResearchScreen({ result }) {
+  return <section aria-label="Investment research screening">
+    <p role="status">{result.offset + 1}–{result.offset + result.candidates.length} of {result.universeSize} registered securities
+      {result.status === 'PROVIDER_PAUSED' ? ' · SEC requests paused after a rate limit or timeout' : ''}.</p>
+    <ul>{result.candidates.map(({ symbol, issuer, stage, quality, reasons, asOf, sourceUrl, fund, suitability }) => <li key={symbol}>
+      <strong>{symbol} · {issuer}</strong>
+      <p>{display(stage)} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
+      {suitability.companyDecisionModel ? <p>Valuation model available in Research.</p> : null}
+      {quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
+      {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
+      {reasons.map((reason) => <p key={reason}>{reason}</p>)}
+      <p><a href={`/research/${symbol}`}>Open {symbol} Research</a>{' · '}<a href={sourceUrl}>Source evidence</a></p>
+    </li>)}</ul>
+  </section>
+}
+
 export function LongTermOpportunityPanel({ state } = {}) {
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
+  const [screen, setScreen] = useState({ loading: false, result: null, error: null })
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const resolved = state ?? liveState
   function changeSymbol(symbol, selected) {
@@ -87,13 +104,23 @@ export function LongTermOpportunityPanel({ state } = {}) {
     setLiveState({ isLoading: false, discovery: null, error: null })
   }
   async function discover() {
-    if (resolved.isLoading || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
+    if (resolved.isLoading || screen.loading || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
     setLiveState({ isLoading: true, discovery: null, error: null })
     try {
       const discovery = await workspaceApiClient.getLongTermOpportunityDiscovery(symbols)
       setLiveState({ isLoading: false, discovery, error: null, receivedAt: Date.now() })
     } catch (error) {
       setLiveState({ isLoading: false, discovery: null, error: error instanceof Error ? error.message : 'Long-term opportunity research is unavailable' })
+    }
+  }
+  async function researchScreen(offset) {
+    if (screen.loading || resolved.isLoading) return
+    setScreen((previous) => ({ ...previous, loading: true, error: null }))
+    try {
+      const result = await workspaceApiClient.screenInvestmentResearch(offset)
+      setScreen({ loading: false, result, error: null })
+    } catch (error) {
+      setScreen((previous) => ({ ...previous, loading: false, error: error instanceof Error ? error.message : 'Investment research screening is unavailable' }))
     }
   }
   const discovery = resolved.discovery
@@ -109,7 +136,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
         </label></li>)}
       </ul></fieldset>
     </details> : null}
-    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
+    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || screen.loading || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} />
@@ -122,6 +149,14 @@ export function LongTermOpportunityPanel({ state } = {}) {
         <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} now={now} blocked />
       </div>
     </> : <p>Long-term discovery has not been run from this Dashboard session.</p>}
+    {!state ? <details><summary>Screen the registered research universe</summary>
+      {screen.error ? <p role="alert">{screen.error}</p> : null}
+      {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
+      <button type="button" disabled={screen.loading || resolved.isLoading} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
+        {screen.loading ? 'Screening research…' : screen.result?.nextOffset != null ? 'Screen next securities'
+          : screen.result ? 'Start research screening again' : 'Screen research candidates'}
+      </button>
+    </details> : null}
     <p>Review proposals in Research before deciding whether to act manually in Fidelity. Atlas keeps live broker execution disabled.</p>
   </WorkspacePanel>
 }

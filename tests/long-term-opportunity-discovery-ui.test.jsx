@@ -14,6 +14,27 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
+  it('screens the registered universe on explicit request and opens Research without proposing an action', async () => {
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ offset: 0, nextOffset: 2,
+      universeSize: 13, status: 'COMPLETE', candidates: [{ symbol: 'AAPL', issuer: 'Apple Inc.', stage: 'RESEARCH_QUALIFIED',
+        quality: 'MEETS_INITIAL_CRITERIA', reasons: [], asOf: '2026-09-26', sourceUrl: 'https://www.sec.gov/Archives/fixture',
+        suitability: { label: 'Operating company', companyDecisionModel: true } }] })
+    const decisions = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
+    const view = render(<LongTermOpportunityPanel />)
+    expect(screen).not.toHaveBeenCalled()
+    const button = [...view.querySelectorAll('button')].find((element) => element.textContent === 'Screen research candidates')
+    await act(async () => button.click())
+    expect(screen).toHaveBeenLastCalledWith(0)
+    const result = view.querySelector('[aria-label="Investment research screening"]')
+    expect(result.textContent).toContain('RESEARCH QUALIFIED')
+    expect(result.textContent).toContain('MEETS INITIAL CRITERIA')
+    expect(result.textContent).not.toContain('proposed')
+    expect(result.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
+    await act(async () => button.click())
+    expect(screen).toHaveBeenLastCalledWith(2)
+    expect(decisions).not.toHaveBeenCalled()
+  })
+
   it('does not acquire evidence until the Owner explicitly requests it', async () => {
     const discovery = { evaluatedCount: 3, qualified: [candidate('AAPL', 'QUALIFIED', 'BUY', 100)],
       watch: [candidate('MSFT', 'WATCH', 'WAIT', 80)], blocked: [candidate('NVDA', 'BLOCKED', 'INSUFFICIENT_EVIDENCE', null, [{ stage: 'riskLiquidity' }])] }

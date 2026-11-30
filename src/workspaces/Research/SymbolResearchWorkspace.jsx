@@ -9,6 +9,7 @@ import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js
 import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
+import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
 
@@ -197,6 +198,39 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
   </WorkspacePanel>
 }
 
+const INVESTMENT_ANALYSIS_MESSAGES = Object.freeze({
+  APPROVED_RUNTIME_REQUIRED: 'AI research is unavailable until an approved model is configured.',
+  INSUFFICIENT_FRESH_EVIDENCE: 'Fresh, verified financial evidence is required before AI research can run.',
+  UNSUPPORTED_ISSUER: 'This issuer is outside the supported AI research coverage.',
+  USAGE_NOT_AUTHORIZED: 'AI research usage is currently unavailable.',
+})
+
+function InvestmentResearchAnalysis({ symbol }) {
+  const [analysis, setAnalysis] = useState({ loading: false, result: null, error: null })
+  async function analyze() {
+    if (analysis.loading) return
+    setAnalysis({ loading: true, result: null, error: null })
+    try {
+      const result = await workspaceApiClient.analyzeInvestmentResearch(symbol)
+      setAnalysis({ loading: false, result: result?.symbol === symbol ? result : null, error: null })
+    } catch {
+      setAnalysis({ loading: false, result: null, error: 'Unable to load investment research analysis.' })
+    }
+  }
+  const { result } = analysis
+  return <details><summary>AI research review</summary>
+    <button type="button" disabled={analysis.loading} onClick={analyze}>{analysis.loading ? 'Reviewing evidence…' : 'Review filing and financial evidence'}</button>
+    {analysis.error ? <p role="alert">{analysis.error}</p> : null}
+    {result?.status === 'AVAILABLE' ? <>
+      <p role="status">Research topics selected by {result.model.name}. Review the evidence before using it in a thesis.</p>
+      <ul>{result.highlights.map(({ id, text, sources }) => <li key={id}><p>{text}</p>
+        <ul>{sources.map(({ id: sourceId, label, periodEnd, sourceUrl }) => <li key={sourceId}><a href={sourceUrl}>{label} · {periodEnd}</a></li>)}</ul>
+      </li>)}</ul>
+    </> : result ? <p role="status">{INVESTMENT_ANALYSIS_MESSAGES[result.reason] ?? 'AI research is unavailable. Filing evidence remains available for manual review.'}</p> : null}
+    {result?.missing?.length ? <p>Missing evidence · {result.missing.join(', ')}</p> : null}
+  </details>
+}
+
 function FilingDocumentEvidencePanel({ evidence, loading, symbol }) {
   if (!evidence) return <WorkspacePanel id="business-quality-evidence" className="symbol-research-panel" title="Business quality evidence" subtitle="SEC filing text · untrusted source data">
     <p className="research-insufficient" role="status">{loading ? 'Loading bounded SEC filing evidence…' : `UNAVAILABLE — no filing-document evidence loaded for ${symbol}.`}</p>
@@ -213,12 +247,18 @@ function FilingDocumentEvidencePanel({ evidence, loading, symbol }) {
       <a href={section.evidence.sourceUrl} target="_blank" rel="noreferrer">Open cited SEC filing</a>
     </article>)}</div> : <p className="research-insufficient" role="status">No supported Business, Risk Factors, or MD&amp;A sections were extracted.</p>}
     {evidence.issues?.length ? <p className="research-insufficient" role="status">Evidence limitations: {evidence.issues.map((issue) => issue.replaceAll('_', ' ')).join(' · ')}</p> : null}
+    {getInvestmentResearchSuitability(symbol).financialResearch ? <InvestmentResearchAnalysis key={symbol} symbol={symbol} /> : null}
     <p className="research-boundary"><strong>Authority boundary:</strong> research source only; AI instruction authority disabled; recommendation authority disabled; governed trading authority disabled; live broker execution NEVER.</p>
   </WorkspacePanel>
 }
 
 function ValuationPanel({ valuation, symbol }) {
   if (!valuation || valuation.status !== 'AVAILABLE') {
+    const suitability = getInvestmentResearchSuitability(symbol)
+    if (!suitability.valuationProfileVersion) return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle={suitability.label}>
+      <p className="research-insufficient" role="status">A valuation model is unavailable for this profile. Required evidence includes {suitability.evidence.toLowerCase()}.</p>
+      {suitability.sourceUrl ? <a href={suitability.sourceUrl} target="_blank" rel="noreferrer">Profile source</a> : null}
+    </WorkspacePanel>
     const required = getValuationAssumptions(symbol)?.method === 'HISTORICAL_EARNINGS_MULTIPLE'
       ? 'two aligned positive annual diluted EPS observations from current issuer-verified filings'
       : 'aligned positive annual cash flow and diluted EPS from the latest annual filing, plus a current reported share count'

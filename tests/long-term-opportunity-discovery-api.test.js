@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createLongTermOpportunityDiscoveryHandler } from '../netlify/functions/long-term-opportunity-discovery.js'
 import { getFundamentalIssuerRecord } from '../lib/research/fundamentalIssuerRegistry.js'
+import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 
 const authentication = { authenticate: async () => ({ ok: true, user: { id: 'user-a', status: 'active' },
   session: { id: 'session-a', userId: 'user-a', status: 'active', expiresAt: '2099-01-01T00:00:00.000Z' } }) }
@@ -15,7 +16,7 @@ function composed(symbol, recommendation = 'BUY') {
     issuer: { symbol, cik: issuer.cik, name: issuer.issuer }, ratios: { operatingMargin: { value: 30 }, netMargin: { value: 20 },
       freeCashFlowMargin: { value: 25 }, debtToEquity: { value: 1 } }, growth: { revenue: { value: 8 } } },
   filingDocumentEvidence: { status: 'AVAILABLE', issuer: { symbol }, boundaries: { untrustedExternalContent: true } },
-  valuation: { status: 'AVAILABLE', symbol, intrinsicValueRange: { base: 200 } },
+  valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version, intrinsicValueRange: { base: 200 } },
   priceEvidence: { symbol, price: 140, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', asOf: '2026-11-29T12:00:00Z' } },
   quote: { symbol, price: 140, volume: 1_000_000, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: '2026-11-29T12:00:00Z' } },
   thesis: { symbol, reviewFingerprint }, thesisReview: { status: 'REVIEWED', reviewFingerprint, reviewedAt: '2026-11-29T12:00:00Z' },
@@ -33,6 +34,27 @@ function options(overrides = {}) {
 }
 
 describe('long-term opportunity discovery API', () => {
+  it('protects research screening with the same authentication, tenant and GET-only boundary', async () => {
+    const read = vi.fn(async () => ({ status: 'UNAVAILABLE' }))
+    const configured = options({ fundamentalService: { read } })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const screen = (extra = {}) => ({ ...event(), queryStringParameters: { organizationId: 'org-a', mode: 'screen', ...extra } })
+    expect((await handler({ ...screen(), headers: {} })).statusCode).toBe(401)
+    expect((await handler(screen({ organizationId: 'org-b' }))).statusCode).toBe(403)
+    expect((await handler({ ...screen(), httpMethod: 'POST' })).statusCode).toBe(405)
+    expect((await handler(screen({ offset: '99' }))).statusCode).toBe(400)
+    expect((await handler(screen({ symbols: 'SPCX' }))).statusCode).toBe(400)
+    expect((await handler(screen({ minScore: '0' }))).statusCode).toBe(400)
+    expect(read).not.toHaveBeenCalled()
+    const response = await handler(screen())
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body).data.investmentResearchScreen).toMatchObject({ nextOffset: 2,
+      boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false } })
+    expect(read.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'MSFT'])
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
+
   it('requires authentication and rejects browser-supplied decision parameters before composition', async () => {
     const configured = options()
     const handler = createLongTermOpportunityDiscoveryHandler(configured)

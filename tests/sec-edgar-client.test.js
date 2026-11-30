@@ -66,6 +66,22 @@ describe('SEC EDGAR bounded acquisition', () => {
     expect(limitedFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('honors a date Retry-After across issuers without delaying or retrying inside a request', async () => {
+    let current = Date.parse('2025-05-10T12:00:00Z')
+    const fetchImpl = vi.fn(async () => ({ ok: false, status: 429,
+      headers: { get: () => 'Sat, 10 May 2025 12:00:30 GMT' } }))
+    const client = createSecEdgarClient({ userAgent: USER_AGENT, fetchImpl, pacingMs: 0, now: () => current })
+    expect((await client.readIssuer(APPLE_IDENTITY)).submissions).toMatchObject({ retryAfterSeconds: 30 })
+    current += 5_000
+    const next = await client.readIssuer(getSupportedFundamentalIdentity('MSFT'))
+    expect(next.submissions).toMatchObject({ code: 'sec_rate_limited', retryAfterSeconds: 25 })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    current += 25_000
+    fetchImpl.mockResolvedValue(jsonResponse({}))
+    expect((await client.readIssuer(getSupportedFundamentalIdentity('MSFT'))).companyFacts.ok).toBe(true)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
   it('acquires only a CIK-bound SEC filing document and caches the bounded response', async () => {
     const filing = { accessionNumber: '0000320193-24-000123', form: '10-K', primaryDocument: 'aapl-20240928.htm' }
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => appleAnnualFilingHtmlFixture() }))
