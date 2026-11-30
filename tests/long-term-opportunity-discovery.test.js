@@ -69,6 +69,15 @@ describe('bounded long-term opportunity discovery', () => {
     expect(result.blocked[1].blockers.map((item) => item.stage)).toContain('securityIdentity')
   })
 
+  it('blocks a proposal if the portfolio quote expires before the scan completes', () => {
+    const entry = candidate('AAPL', 'BUY')
+    entry.decision.portfolioPricing = { expiresAt: '2026-11-29T11:59:59Z' }
+    const result = screen({ candidates: [entry] })
+    expect(result.qualified).toEqual([])
+    expect(result.blocked[0]).toMatchObject({ symbol: 'AAPL', proposedPlan: null,
+      blockers: [expect.objectContaining({ stage: 'dataFreshness' })] })
+  })
+
   it('fails closed for non-positive valuation inputs', () => {
     const result = screen({
       candidates: [

@@ -14,18 +14,24 @@ function render() {
   act(() => root.render(<LongTermDecisionPanel symbol="AAPL" />))
 }
 
-beforeEach(() => { vi.spyOn(workspaceApiClient, 'getLongTermRecommendationRecords').mockResolvedValue([]) })
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
+  vi.spyOn(workspaceApiClient, 'getLongTermRecommendationRecords').mockResolvedValue([])
+})
 
 afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('long-term Decision Intelligence presentation', () => {
   it('loads only on explicit request and displays policy-gated WAIT without action controls', async () => {
     const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 180, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
+      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' },
+      price: { value: 180, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
       valuation: { intrinsicValueRange: { low: 150, high: 220 } }, marginOfSafetyPercent: 10, actionPolicy: { version: 'long-term-action-policy-v1' },
       actionReasons: ['base-value margin of safety is below 25%'], missingEvidence: [], sizing: { status: 'WITHHELD', reason: 'BUY threshold or cash requirement is not satisfied' } })
     render()
@@ -58,11 +64,13 @@ describe('long-term Decision Intelligence presentation', () => {
 
   it('labels an eligible policy plan as manual and Owner-reported without execution controls', async () => {
     vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
+      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' },
+      price: { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
       valuation: { intrinsicValueRange: { low: 150, high: 240 } }, marginOfSafetyPercent: 30, actionPolicy: { version: 'long-term-action-policy-v1' },
       actionReasons: ['base-value margin of safety meets the 25% threshold'], missingEvidence: [],
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' },
-      portfolioPricing: { marketValueUsd: 100, mark: { symbol: 'VTI', source: 'fixture-provider', value: 200, asOf: '2026-11-29T12:00:00Z' } },
+      portfolioPricing: { marketValueUsd: 100, expiresAt: '2026-11-29T12:01:30Z',
+        mark: { symbol: 'VTI', source: 'fixture-provider', value: 200, asOf: '2026-11-29T12:00:00Z' } },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 49.95, proposedShareQuantity: 0.333, allocationImpactPercent: 24.98,
         manualOrderAssumptions: { fractionalSharesAssumed: true, quantityPrecision: 3, fractionalMinimumOrderUsd: 1,
           sourceUrl: 'https://www.fidelity.com/learning-center/trading-investing/fractional-shares' },
@@ -100,7 +108,8 @@ describe('long-term Decision Intelligence presentation', () => {
   it('shows cited evidence and gross proceeds for a reviewed thesis exit', async () => {
     const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm'
     vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'SELL', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-      evidenceQuality: { completeness: '4/4', consistency: 'CONSISTENT', freshness: 'FRESH' }, price: { value: 180, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z' },
+      evidenceQuality: { completeness: '4/4', consistency: 'CONSISTENT', freshness: 'FRESH' },
+      price: { value: 180, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
       valuation: null, missingEvidence: [], thesisExit: { reviewedAt: '2023-01-01T00:00:00Z',
         evidence: [{ measure: 'Free cash flow', end: '2024-09-28', value: -20_000, sourceUrl }] },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', side: 'SELL', proposedAmountUsd: 22.5, proposedShareQuantity: 0.125 } })
@@ -127,5 +136,37 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('VTI baseline: $200.00')
     expect(container.textContent).toContain('AAPL 10.00% · VTI 5.00% · difference 5.00 percentage points')
     expect(container.textContent).toContain('Price comparisons exclude distributions, corporate actions and execution costs')
+  })
+
+  it('withdraws the proposed terms and closes Save Review when the earlier holding quote expires', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
+    const evaluation = { recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' },
+      price: { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
+      portfolioPricing: { marketValueUsd: 100, expiresAt: '2026-11-29T12:00:01Z',
+        mark: { symbol: 'VTI', source: 'fixture-provider', value: 200, asOf: '2026-11-29T11:58:31Z' } },
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 49, proposedShareQuantity: 0.35, limitPriceUsd: 141 },
+      actionReasons: ['The decision satisfied its gates at evaluation time.'], missingEvidence: [],
+      recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' } }
+    const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue(evaluation)
+    const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({})
+    const button = (label) => [...container.querySelectorAll('button')].find((item) => item.textContent === label)
+    render()
+    await act(async () => button('Evaluate long-term evidence').click())
+    expect(container.textContent).toContain('$49.00 proposed')
+    act(() => button('Save Recommendation Review').click())
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    act(() => vi.advanceTimersByTime(1001))
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.textContent).not.toContain('$49.00 proposed')
+    expect(container.textContent).not.toContain('Maximum entry price')
+    expect(container.textContent).toContain('PREVIOUS EVALUATION')
+    expect(container.textContent).toContain('The decision satisfied its gates at evaluation time.')
+    expect(button('Save Recommendation Review').disabled).toBe(true)
+    expect(button('Refresh long-term evidence').disabled).toBe(false)
+    expect(request).toHaveBeenCalledOnce()
+    expect(save).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
@@ -468,7 +469,20 @@ export function LongTermDecisionPanel({ symbol }) {
   const [confirming, setConfirming] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null)
   const [historyError, setHistoryError] = useState(false)
+  const [checkedAt, setCheckedAt] = useState(Date.now)
   const requestPending = useRef(false)
+  const deadline = getLongTermQuoteDeadline(decision)
+  const reviewEligible = decision?.recommendationReview?.eligibility === 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW'
+  const hasQuoteTerms = Boolean(decision?.price || decision?.sizing?.status === 'OWNER_REPORTED_CONTEXT' || reviewEligible)
+  const quoteExpired = hasQuoteTerms && (deadline == null || checkedAt > deadline)
+  const canReview = reviewEligible && !quoteExpired
+  useEffect(() => {
+    if (deadline == null || checkedAt > deadline) return
+    const timer = setTimeout(() => {
+      setCheckedAt(Math.max(Date.now(), deadline + 1))
+    }, Math.max(0, deadline - Math.max(Date.now(), checkedAt) + 1))
+    return () => clearTimeout(timer)
+  }, [checkedAt, deadline])
   const evaluate = async () => {
     if (requestPending.current) return
     requestPending.current = true
@@ -480,7 +494,10 @@ export function LongTermDecisionPanel({ symbol }) {
     const [evaluation, records] = await Promise.allSettled([
       workspaceApiClient.getLongTermDecisionIntelligence(symbol), workspaceApiClient.getLongTermRecommendationRecords(symbol),
     ])
-    if (evaluation.status === 'fulfilled') setDecision(evaluation.value)
+    if (evaluation.status === 'fulfilled') {
+      setCheckedAt(Math.max(Date.now(), Date.parse(evaluation.value?.generatedAt) || 0))
+      setDecision(evaluation.value)
+    }
     else setError(evaluation.reason?.message ?? 'Long-term Decision Intelligence is unavailable')
     setHistoryError(records.status === 'rejected')
     if (records.status === 'fulfilled') setHistory(records.value)
@@ -489,6 +506,12 @@ export function LongTermDecisionPanel({ symbol }) {
   }
   const saveReview = async () => {
     if (requestPending.current || !confirming) return
+    if (!canReview || Date.now() > deadline) {
+      const attemptedAt = Date.now()
+      setCheckedAt((previous) => Math.max(previous, attemptedAt))
+      setConfirming(false)
+      return
+    }
     requestPending.current = true
     setLoading(true)
     setConfirming(false)
@@ -512,11 +535,13 @@ export function LongTermDecisionPanel({ symbol }) {
     {error ? <p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p> : null}
     {decision ? <>
       <section className="fundamental-status" aria-label={`Long-term recommendation ${decision.recommendation}`}>
-        <div><strong>{decision.recommendation.replaceAll('_', ' ')}</strong><span>{decision.recommendationEligibility.replaceAll('_', ' ')}</span></div>
+        <div><strong>{decision.recommendation.replaceAll('_', ' ')}</strong>
+          <span>{quoteExpired ? 'PREVIOUS EVALUATION' : decision.recommendationEligibility.replaceAll('_', ' ')}</span></div>
         <div><strong>{decision.evidenceQuality.completeness} evidence gates</strong><span>{decision.evidenceQuality.consistency} · {decision.evidenceQuality.freshness}</span></div>
       </section>
-      {decision.price ? <p>Identified price: <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.
-        {decision.price.expiresAt ? ` Price evidence expires ${timestamp(decision.price.expiresAt)}.` : ''}</p> : null}
+      {quoteExpired ? <p role="status">The quote evidence expired or lacks a valid deadline. Refresh the evaluation for current proposal terms and Save Review.</p> : null}
+      {decision.price ? <p>{quoteExpired ? 'Evaluated price' : 'Identified price'} <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.
+        {deadline == null ? '' : ` Review terms expire ${timestamp(new Date(deadline).toISOString())}.`}</p> : null}
       {decision.portfolioPricing ? <p>Other holding used for direct allocation: <strong>{decision.portfolioPricing.mark.symbol}</strong>
         {' · '}{currency(decision.portfolioPricing.marketValueUsd)} at {currency(decision.portfolioPricing.mark.value)} per share · {decision.portfolioPricing.mark.source}
         {' · '}{timestamp(decision.portfolioPricing.mark.asOf)}. Fund holdings and indirect issuer exposure are unavailable in this calculation.</p> : null}
@@ -543,17 +568,17 @@ export function LongTermDecisionPanel({ symbol }) {
         {decision.researchContext.gaps?.length ? <p>Open research: {decision.researchContext.gaps.join(' · ')}.</p> : null}
       </details> : null}
       {decision.missingEvidence.length ? <div className="decision-blockers"><strong>Blocking evidence</strong><ul>{decision.missingEvidence.map((item) => <li key={item.key}>{item.key.replaceAll('_', ' ')} — {item.reason}</li>)}</ul></div> : null}
-      <p>Position sizing: <strong>{decision.sizing.status}</strong> · {decision.sizing.proposedAmountUsd == null ? 'amount unavailable' : `${currency(decision.sizing.proposedAmountUsd)} ${decision.sizing.side === 'SELL' ? 'estimated gross proceeds' : 'proposed'}`}
+      {!quoteExpired ? <p>Position sizing: <strong>{decision.sizing.status}</strong> · {decision.sizing.proposedAmountUsd == null ? 'amount unavailable' : `${currency(decision.sizing.proposedAmountUsd)} ${decision.sizing.side === 'SELL' ? 'estimated gross proceeds' : 'proposed'}`}
         {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} ${Number.isInteger(decision.sizing.proposedShareQuantity) ? 'whole' : 'fractional'} shares`}
         {decision.sizing.allocationImpactPercent == null ? '' : ` · ${percent(decision.sizing.allocationImpactPercent)} of Owner-reported cash`}
-        {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p>
-      {decision.sizing.manualOrderAssumptions ? <p>
+        {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p> : null}
+      {!quoteExpired && decision.sizing.manualOrderAssumptions ? <p>
         {decision.sizing.manualOrderAssumptions.fractionalSharesAssumed
           ? `Fractional-share planning uses your reported eligibility, up to ${decision.sizing.manualOrderAssumptions.quantityPrecision} decimal places and a ${currency(decision.sizing.manualOrderAssumptions.fractionalMinimumOrderUsd)} minimum.`
           : 'Whole-share planning applies for this symbol because fractional eligibility is unconfirmed.'}
         {' '}<a href={decision.sizing.manualOrderAssumptions.sourceUrl} target="_blank" rel="noreferrer">Fidelity’s published rules</a>
       </p> : null}
-      {decision.price && decision.sizing.proposedAmountUsd != null ? <p>
+      {!quoteExpired && decision.price && decision.sizing.proposedAmountUsd != null ? <p>
         {decision.recommendation === 'SELL' ? 'Proposed manual exit' : decision.sizing.side === 'SELL' ? 'Proposed manual reduction' : 'Proposed manual entry'} at the identified price of <strong>{currency(decision.price.value)}</strong>.
         {decision.sizing.limitPriceUsd != null ? ` ${decision.sizing.side === 'SELL' ? 'Minimum reduction price' : 'Maximum entry price'} ${currency(decision.sizing.limitPriceUsd)}.` : ''}
         {decision.sizing.beforeIssuerAllocationPercent != null ? ` Estimated direct issuer allocation at the identified price: ${percent(decision.sizing.beforeIssuerAllocationPercent)} → ${percent(decision.sizing.afterIssuerAllocationPercent)}.` : ''}
@@ -561,17 +586,17 @@ export function LongTermDecisionPanel({ symbol }) {
       <section className="thesis-review" aria-label="Recommendation Human Save Review"><div><strong>Recommendation Human Save Review</strong>
         <p>Save the immutable decision-time evidence for later simulated performance evaluation. This does not record an actual Fidelity investment.</p>
         <small>{history.length} saved recommendation record{history.length === 1 ? '' : 's'} for {symbol}.</small></div>
-        <button type="button" disabled={loading || decision.recommendationReview?.eligibility !== 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW'} onClick={() => setConfirming(true)}>Save Recommendation Review</button>
+        <button type="button" disabled={loading || !canReview} onClick={() => setConfirming(true)}>Save Recommendation Review</button>
       </section>
       {saveStatus ? <p role="status">{saveStatus}</p> : null}
-      {confirming ? <div className="thesis-review-dialog" role="dialog" aria-modal="true" aria-labelledby="recommendation-review-title">
+      {confirming && canReview ? <div className="thesis-review-dialog" role="dialog" aria-modal="true" aria-labelledby="recommendation-review-title">
         <h3 id="recommendation-review-title">Confirm Recommendation Save Review</h3>
         <p>You reviewed the current price, {decision.fundAllocation ? 'target allocation' : 'valuation'}, evidence quality, proposed amount and shares, risks and missing evidence. Atlas will regenerate and reject changed evidence.</p>
         <p><strong>This does not place an order or record an actual Owner investment.</strong></p>
         <div><button type="button" onClick={saveReview}>Confirm Save Review</button><button type="button" onClick={() => setConfirming(false)}>Cancel</button></div>
       </div> : null}
       <p className="research-boundary"><strong>Authority boundary:</strong> deterministic eligibility only; AI override disabled; human review required; recommendation authority disabled; no broker connected; live broker execution NEVER.</p>
-      <button type="button" disabled={loading || confirming} onClick={evaluate}>{loading ? 'Saving recommendation review…' : 'Refresh long-term evidence'}</button>
+      <button type="button" disabled={loading || (confirming && canReview)} onClick={evaluate}>{loading ? 'Saving recommendation review…' : 'Refresh long-term evidence'}</button>
     </> : null}
     {historyError ? <p role="status">Recommendation history is unavailable. Evaluate again to retry the history read.</p> : null}
     {history.length ? <details><summary>Saved recommendations for {symbol}</summary>

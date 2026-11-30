@@ -4,6 +4,7 @@ import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermD
 import { getLongTermCompanyProviderIdentity, toLongTermCompanyPriceEvidence,
   validatePrice } from '../../lib/intelligence/longTermDecisionIntelligence.js'
 import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
+import { getLongTermQuoteDeadline } from '../../lib/intelligence/longTermQuoteDeadline.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
 import { acquireLongTermVtiMark, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
@@ -86,14 +87,14 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       error: { code: 'long_term_recommendation_ineligible', message: 'current long-term decision is not eligible for Save Review' } }
     if (String(body.expectedReviewFingerprint ?? '') !== evidence.reviewFingerprint) return { ok: false, statusCode: 409,
       error: { code: 'long_term_recommendation_review_stale', message: 'recommendation evidence changed; review the current decision before saving' } }
+    const deadline = getLongTermQuoteDeadline(evidence.sources)
+    const staleQuote = { ok: false, statusCode: 409,
+      error: { code: 'long_term_recommendation_review_stale', message: 'quote evidence expired or lacks a deadline. Evaluate current evidence again.' } }
+    if (deadline == null || !(deadline >= Date.parse(composed.generatedAt))) return staleQuote
     const portfolioMark = evidence.sources.portfolioPricing?.mark
     const benchmarkMark = fundAllocation ? null : portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
     const reviewedAt = clock()
-    const expired = [evidence.sources.price.expiresAt, evidence.sources.portfolioPricing?.expiresAt]
-      .some((expiresAt) => expiresAt && Date.parse(expiresAt) < Date.parse(reviewedAt))
-    if (expired) {
-      return { ok: false, statusCode: 409, error: { code: 'long_term_recommendation_review_stale', message: 'the source quote expired during review; evaluate current evidence again' } }
-    }
+    if (!(deadline >= Date.parse(reviewedAt))) return staleQuote
     const reviewedEvidence = benchmarkMark ? Object.freeze({ ...evidence, benchmark: Object.freeze({ ...LONG_TERM_INVESTMENT_BENCHMARK,
       status: 'CAPTURED_AT_SAVE_REVIEW', classification: 'PRICE_ONLY_QUOTE_COMPARISON', mark: benchmarkMark,
     }) }) : evidence

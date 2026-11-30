@@ -15,7 +15,7 @@ function composed(recommendation = 'WAIT', eligibility = 'ELIGIBLE_FOR_HUMAN_REV
     thesisReview: { reviewFingerprint: 'thesis-review', reviewedAt: NOW },
     intelligence: { symbol: 'AAPL', recommendation, recommendationEligibility: eligibility,
       evidenceQuality: { completeness: '6/6', freshness: 'FRESH', consistency: 'CONSISTENT' },
-      price: { value: 140, source: 'fixture-provider', asOf: NOW, dataStatus: 'LIVE', mic: 'XNAS', currency: 'USD' },
+      price: { value: 140, source: 'fixture-provider', asOf: NOW, expiresAt: '2026-11-29T20:01:30Z', dataStatus: 'LIVE', mic: 'XNAS', currency: 'USD' },
       valuation: { intrinsicValueRange: { low: 160, base: 180, high: 220 }, assumptionProfileVersion: 'aapl-v1', modelFact: false },
       marginOfSafetyPercent: 22.22, actionPolicy: { version: 'policy-v1', fingerprint: 'policy-fingerprint' },
       actionReasons: ['below buy threshold'], missingEvidence: [], sizing: { status: 'WITHHELD' }, nextAction: 'MONITOR_AND_REVIEW' } }
@@ -74,6 +74,49 @@ describe('long-term recommendation records API', () => {
     const stale = await handler(event({ method: 'POST', body: { organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true,
       expectedReviewFingerprint: 'fake' } }))
     expect(stale.statusCode).toBe(409)
+    expect(configured.recommendationRepository.saveReviewed).not.toHaveBeenCalled()
+  })
+
+  it.each([null, '2026-11-29T19:59:59Z'])('refuses a portfolio quote deadline of %s before persistence', async (expiresAt) => {
+    const decision = composed()
+    decision.intelligence.portfolioPricing = { expiresAt, mark: { symbol: 'VTI' } }
+    const expected = buildLongTermRecommendationEvidence({ composed: decision, accountRecord }).reviewFingerprint
+    const configured = options({ decisionComposer: vi.fn(async () => decision) })
+    const response = await createLongTermRecommendationRecordsHandler(configured)(event({ method: 'POST', body: {
+      organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true, expectedReviewFingerprint: expected,
+    } }))
+    expect(response.statusCode).toBe(409)
+    expect(configured.recommendationRepository.saveReviewed).not.toHaveBeenCalled()
+  })
+
+  it('withholds optional benchmark acquisition if the primary quote lacks a valid deadline', async () => {
+    const decision = composed()
+    decision.intelligence.price.expiresAt = undefined
+    const expected = buildLongTermRecommendationEvidence({ composed: decision, accountRecord }).reviewFingerprint
+    const configured = options({ decisionComposer: vi.fn(async () => decision) })
+    const response = await createLongTermRecommendationRecordsHandler(configured)(event({ method: 'POST', body: {
+      organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true, expectedReviewFingerprint: expected,
+    } }))
+    expect(response.statusCode).toBe(409)
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    expect(configured.recommendationRepository.saveReviewed).not.toHaveBeenCalled()
+  })
+
+  it('rechecks quote expiry after benchmark acquisition and before saving the review', async () => {
+    const decision = composed()
+    const expected = buildLongTermRecommendationEvidence({ composed: decision, accountRecord }).reviewFingerprint
+    let reviewedAt = NOW
+    const configured = options({ clock: () => reviewedAt })
+    configured.marketDataService.getQuote.mockImplementationOnce(async () => {
+      reviewedAt = '2026-11-29T20:01:31Z'
+      return { symbol: 'VTI', price: 200, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+        provenance: { provider: 'twelvedata', dataStatus: 'LIVE', observedAt: NOW, fallbackUsed: false } }
+    })
+    const response = await createLongTermRecommendationRecordsHandler(configured)(event({ method: 'POST', body: {
+      organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true, expectedReviewFingerprint: expected,
+    } }))
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledOnce()
+    expect(response.statusCode).toBe(409)
     expect(configured.recommendationRepository.saveReviewed).not.toHaveBeenCalled()
   })
 

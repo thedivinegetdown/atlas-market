@@ -100,9 +100,9 @@ describe('Owner long-term opportunity presentation', () => {
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
     const price = { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' }
     const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2, qualified: [], watch: [], blocked: [],
-      holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', price, reasons: ['Allocation exceeds the reviewed limit.'],
+      holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', price, quoteExpiresAt: price.expiresAt, reasons: ['Allocation exceeds the reviewed limit.'],
         plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370, afterIssuerAllocationPercent: 25 } },
-      { symbol: 'MSFT', recommendation: 'SELL', price, reasons: ['The reviewed thesis no longer holds.'], plannedSale: null,
+      { symbol: 'MSFT', recommendation: 'SELL', price, quoteExpiresAt: price.expiresAt, reasons: ['The reviewed thesis no longer holds.'], plannedSale: null,
         sizingLimitation: 'Review the reported share quantity in Fidelity.' }] } }} />)
     expect(view.textContent).toContain('AAPL · REDUCE')
     expect(view.textContent).toContain('0.25 shares · estimated gross proceeds $100.00')
@@ -124,7 +124,8 @@ describe('Owner long-term opportunity presentation', () => {
       watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', sizing: { status: 'OWNER_REPORTED_CONTEXT',
         proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } },
       holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', reasons: ['Allocation exceeds the reviewed limit.'],
-        price: { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt },
+        price: { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
+        quoteExpiresAt: expiresAt,
         plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370 } }] } }} />)
     expect(view.textContent).toContain('$45.00 proposed')
     expect(view.textContent).not.toContain('$40.00 proposed')

@@ -92,7 +92,7 @@ describe('long-term opportunity discovery API', () => {
       if (symbol === 'VTI') return { intelligence: { symbol, recommendation: 'ADD', price: mark, fundAllocation: { targetPercent: 60 } } }
       const candidate = composed(symbol, symbol === 'AAPL' ? 'BUY' : 'WAIT')
       return { ...candidate, accountContext, intelligence: { ...candidate.intelligence, sizing: equitySizing,
-        portfolioPricing: portfolioMark ? { mark: portfolioMark } : null } }
+        portfolioPricing: portfolioMark ? { mark: portfolioMark, expiresAt: '2026-11-29T12:01:20Z' } : null } }
     })
     const configured = options({ decisionComposer })
     const response = await createLongTermOpportunityDiscoveryHandler(configured)(event({ symbols: undefined }))
@@ -100,7 +100,9 @@ describe('long-term opportunity discovery API', () => {
     const data = JSON.parse(response.body).data
     expect(data).toMatchObject({ requestedSymbols: ['VTI', 'AAPL', 'MSFT'], candidateLimit: 3, readOnly: true,
       longTermOpportunityDiscovery: { evaluatedCount: 2, fundAllocationOpportunity: { symbol: 'VTI', recommendation: 'ADD', fundAllocation: { targetPercent: 60 } } } })
-    expect(data.longTermOpportunityDiscovery.qualified).toMatchObject([{ symbol: 'AAPL', proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150 } }])
+    expect(data.longTermOpportunityDiscovery.qualified).toMatchObject([{ symbol: 'AAPL', proposedPlan: {
+      proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:01:20.000Z',
+    } }])
     expect(decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['VTI', 'AAPL', 'MSFT'])
     expect(decisionComposer.mock.calls.slice(1).every(([input]) => input.portfolioMark === mark && !input.includePortfolioPricing)).toBe(true)
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()

@@ -31,6 +31,7 @@ afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('Owner Fundamental Evidence presentation', () => {
@@ -128,8 +129,12 @@ describe('Owner Fundamental Evidence presentation', () => {
   })
 
   it('integrates a VTI allocation plan on the fund route without company valuation', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
     const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({
       recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', evidenceQuality: { completeness: '5/5', consistency: 'CONSISTENT', freshness: 'AGING' },
+      price: { symbol: 'VTI', value: 400, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z',
+        expiresAt: '2026-11-29T12:01:30Z', mic: 'ARCX', currency: 'USD', dataStatus: 'LIVE' },
       fundAllocation: { targetPercent: 60, currentPercent: 0, indexName: 'Morningstar US Total Market Index', indexSourceUrl: 'https://www.sec.gov/index',
         expensePercent: 0.03, feeSourceUrl: 'https://investor.vanguard.com/fund-fees', holdingsAsOfDate: '2026-08-31', holdingsSourceUrl: 'https://advisors.vanguard.com/fund-holdings' },
       missingEvidence: [], sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1 },

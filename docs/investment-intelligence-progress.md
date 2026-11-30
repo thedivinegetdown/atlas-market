@@ -311,6 +311,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Research now shows operating cash flow divided by net income from exactly aligned annual observations, with the source filing linked. The ratio uses filed cash flow and GAAP net income, excludes capital spending, and remains separate from the EPS valuation. Unaligned observations or nonpositive net income withhold cash conversion for that year. The FY2026 and FY2025 fixtures reconcile to 85.55% and 87.94%. [NVIDIA FY2026 Form 10-K](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm)
 - Focused validation passed 72 tests across eight suites. Targeted lint, whitespace checks and full `ci:verify` passed. The cash-conversion checkpoint is the commit introducing this entry. Tests used offline fixtures and did not qualify live provider behavior.
 
+## Phases 6, 8 and 11 — Shared quote deadline for Owner review
+
+- Long-term discovery, Research and the Save Review endpoint use the earliest valid expiry of the target quote and any portfolio quote used. A missing or invalid deadline blocks actionable terms. Discovery withholds proposals if a supporting quote expires during the scan, and the Dashboard withdraws open purchase and sale terms at that deadline.
+- An open Research review closes when the decision evidence expires. The view retains the previous evaluation and its reasons, withdraws proposed terms, and requires an explicit refresh to open a new review. Timers trigger no provider requests. The server independently checks validity before optional benchmark acquisition and again before saving.
+- Focused validation passed 58 tests across eight suites. The three API suites passed 26 tests after adding the early deadline check, and the final records suite passed all 10 tests. After updating an older VTI UI fixture to include the quote deadline, all 21 presentation tests and full `ci:verify` passed. Lint reported 23 warnings within baseline. The shared quote deadline checkpoint is the commit introducing this entry. Live quote and authenticated application acceptance remain pending.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -319,7 +325,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Bound the Research Save Review and Dashboard proposal terms by the earliest expiry of all quotes used, including a portfolio mark. Preserve historical reasons and require an explicit refresh for new terms.
+1. Verify the accounting basis and listed-security form of another Owner-requested foreign issuer. If the filing evidence fits the existing USD U.S. GAAP annual research boundary, enable only that issuer's 20-F evidence and 6-K metadata, with no decision eligibility.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance pending until a supported authenticated environment serves the candidate. Keep NVDA research-only until capital commitments and updated issuer evidence are addressed.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

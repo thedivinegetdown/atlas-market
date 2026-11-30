@@ -20,7 +20,7 @@ function useOpportunityClock(discovery) {
     const deadlines = new Set([
       ...discovery.qualified.map(({ proposedPlan }) => Date.parse(proposedPlan?.quoteExpiresAt)),
       ...discovery.watch.map(({ proposedPlan }) => Date.parse(proposedPlan?.quoteExpiresAt)),
-      ...(discovery.holdingReviews ?? []).map(({ price }) => Date.parse(price?.expiresAt)),
+      ...(discovery.holdingReviews ?? []).map(({ quoteExpiresAt }) => Date.parse(quoteExpiresAt)),
       Date.parse(discovery.fundAllocationOpportunity?.price?.expiresAt),
     ])
     const timers = [...deadlines].filter(Number.isFinite).map((deadline) => setTimeout(() => {
@@ -65,15 +65,15 @@ function FundAllocationOpportunity({ decision, now }) {
 
 function LongTermHoldingReviews({ reviews, now }) {
   if (!reviews?.length) return null
-  return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, plannedSale, reasons, sizingLimitation }) => <li key={symbol}>
+  return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, quoteExpiresAt, plannedSale, reasons, sizingLimitation }) => <li key={symbol}>
     <strong>{symbol} · {display(recommendation)}</strong>
     {reasons[0] ? <p>{reasons[0]}</p> : null}
-    {plannedSale && Date.parse(price.expiresAt) >= now ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
+    {plannedSale && Date.parse(quoteExpiresAt) >= now ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
       {plannedSale.minimumPriceUsd ? <> Minimum price {usd.format(plannedSale.minimumPriceUsd)}.</> : null}
       {plannedSale.afterIssuerAllocationPercent != null ? <> Estimated direct allocation {plannedSale.afterIssuerAllocationPercent}% after the proposed reduction.</> : null}
     </p> : plannedSale ? <p>Refresh the evaluation for current proposal terms.</p> : sizingLimitation ? <p>{sizingLimitation}</p> : null}
     <p>Quote {usd.format(price.value)} from {price.source} on {price.mic} at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.
-      {' '}Expires <time dateTime={price.expiresAt}>{new Date(price.expiresAt).toLocaleTimeString()}</time>.</p>
+      {' '}Review terms expire <time dateTime={quoteExpiresAt}>{new Date(quoteExpiresAt).toLocaleTimeString()}</time>.</p>
     <a href={`/research/${symbol}`}>Open {symbol} Research</a>
   </li>)}</ul></section>
 }
