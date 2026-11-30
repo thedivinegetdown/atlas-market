@@ -6,7 +6,7 @@ import { LongTermOpportunityPanel } from '../src/workspaces/Dashboard/dashboardS
 
 let root; let container
 function render(element) { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); act(() => root.render(element)); return container }
-afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.restoreAllMocks(); root = null; container = null })
+afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.restoreAllMocks(); vi.useRealTimers(); root = null; container = null })
 
 function candidate(symbol, classification, recommendation, rankingScore = null, blockers = []) {
   return { symbol, classification, recommendation, rankingScore, blockers,
@@ -53,10 +53,14 @@ describe('Owner long-term opportunity presentation', () => {
   })
 
   it('presents a reviewed fund allocation and qualified company plans from the same Owner-triggered scan', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
+    const expiresAt = '2026-11-29T12:01:30Z'
     const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue({ evaluatedCount: 2,
-      qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150 } }],
+      qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
+        quoteExpiresAt: expiresAt } }],
       watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', fundAllocation: { targetPercent: 60, currentPercent: 51 },
-        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } } })
+        price: { expiresAt }, sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } } })
     const view = render(<LongTermOpportunityPanel />)
     expect(request).not.toHaveBeenCalled()
     await act(async () => view.querySelector('button').click())
@@ -69,6 +73,8 @@ describe('Owner long-term opportunity presentation', () => {
   })
 
   it('shows the held-company reason, sale terms and source inside the existing opportunity workflow', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
     const price = { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' }
     const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2, qualified: [], watch: [], blocked: [],
       holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', price, reasons: ['Allocation exceeds the reviewed limit.'],
@@ -82,5 +88,32 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).toContain('Review the reported share quantity in Fidelity.')
     expect(view.querySelectorAll('time')).toHaveLength(4)
     expect(view.querySelectorAll('a[href="/research/MSFT"]')).toHaveLength(1)
+  })
+
+  it('removes expired purchase and sale terms from an open Dashboard without refreshing market data', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
+    const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue(null)
+    const expiresAt = '2026-11-29T12:00:02Z'
+    const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2,
+      qualified: [{ ...candidate('MSFT', 'QUALIFIED', 'BUY', 100),
+        proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:00:01Z' } }],
+      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', sizing: { status: 'OWNER_REPORTED_CONTEXT',
+        proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } },
+      holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', reasons: ['Allocation exceeds the reviewed limit.'],
+        price: { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt },
+        plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370 } }] } }} />)
+    expect(view.textContent).toContain('$45.00 proposed')
+    expect(view.textContent).not.toContain('$40.00 proposed')
+    expect(view.textContent).toContain('gross proceeds $100.00')
+    act(() => vi.advanceTimersByTime(1001))
+    expect(view.textContent).not.toContain('$45.00 proposed')
+    expect(view.textContent).toContain('gross proceeds $100.00')
+    act(() => vi.advanceTimersByTime(1000))
+    expect(view.textContent).not.toContain('gross proceeds $100.00')
+    expect(view.textContent).toContain('Allocation exceeds the reviewed limit.')
+    expect(view.textContent).toContain('Refresh the evaluation for current proposal terms.')
+    expect(view.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
+    expect(request).not.toHaveBeenCalled()
   })
 })

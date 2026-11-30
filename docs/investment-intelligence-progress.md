@@ -281,6 +281,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The additional mark still requires a current source-observed ARCX USD quote aligned with the company quote. It only supports direct holding valuation within the current three-symbol scan. The VTI allocation decision retains its own eligibility requirements. Separate company-only scans and Research Save Review behavior are unchanged.
 - Focused validation passed 61 tests across seven suites, including shared-request and failed-attempt regressions, company sizing, immutable review, and guarded API coverage. Targeted lint, full `ci:verify`, and whitespace checks passed. Lint reported 23 warnings within the 26-warning baseline. The shared VTI quote checkpoint is the commit introducing this entry. Live quote, authenticated browser and production verification remain open.
 
+## Phase 11 — Quote expiry in the open Owner Dashboard
+
+- Dashboard purchase, sale and fund sizing terms now disappear when the evidence quote expires, including if the page remains open. Missing validity timestamps withhold terms. The existing evaluation results retain their reasons, quote provenance and Research links. Only another manual evaluation can show fresh terms.
+- Expiry uses the server deadline and a local timer. It initiates no data acquisition. Timer callbacks are cleaned up when results change or the view is unmounted. Server-side decision eligibility and Human Save Review remain the authority.
+- Focused validation passed 42 tests across six suites. The final six Dashboard tests passed with a simulated clock, including staggered expiry, absent expiry and no automatic fetch. Full `ci:verify` passed all stages with 23 warnings against the 26-warning baseline. The Dashboard expiry checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -289,7 +295,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Expire actionable company and fund proposal terms while the Dashboard remains open. Use existing quote expiration fields, preserve the historical review context, and require a new manual evaluation before showing refreshed terms.
+1. Keep the historical reviewed investment thesis visible when current research evidence is unavailable. Show the next planning review date from the immutable review timestamp. Preserve current evidence requirements, original decision dates and the existing Save Review rules.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

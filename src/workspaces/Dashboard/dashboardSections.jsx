@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertsPanel, DiagnosticsPanel, MarketOverviewPanel, PortfolioSummaryPanel, WatchlistPanel } from '../../components/panels.jsx'
 import { MetricCard, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useDailyBriefing } from '../../hooks/useDailyBriefing.js'
@@ -8,45 +8,66 @@ import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-function OpportunitySizing({ plan }) {
+function useOpportunityClock(discovery) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!discovery) return
+    const checkedAt = Math.max(Date.now(), Date.parse(discovery.generatedAt) || 0)
+    const deadlines = new Set([
+      ...discovery.qualified.map(({ proposedPlan }) => Date.parse(proposedPlan?.quoteExpiresAt)),
+      ...discovery.watch.map(({ proposedPlan }) => Date.parse(proposedPlan?.quoteExpiresAt)),
+      ...(discovery.holdingReviews ?? []).map(({ price }) => Date.parse(price?.expiresAt)),
+      Date.parse(discovery.fundAllocationOpportunity?.price?.expiresAt),
+    ])
+    const timers = [...deadlines].filter(Number.isFinite).map((deadline) => setTimeout(() => {
+      const expiredAt = Math.max(Date.now(), deadline + 1)
+      setNow((previous) => Math.max(previous, expiredAt))
+    }, Math.max(0, deadline - checkedAt + 1)))
+    return () => timers.forEach(clearTimeout)
+  }, [discovery])
+  return now
+}
+
+function OpportunitySizing({ plan, now }) {
+  if (plan && !(Date.parse(plan.quoteExpiresAt) >= now)) return <p>Refresh the evaluation for current proposal terms.</p>
   return plan ? <p>{usd.format(plan.proposedAmountUsd)} proposed · {plan.proposedShareQuantity} shares · limit {usd.format(plan.limitPriceUsd)}.
     {plan.quoteExpiresAt ? <> Quote expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p> : null
 }
 
-function LongTermCandidateList({ title, candidates, blocked = false }) {
+function LongTermCandidateList({ title, candidates, now, blocked = false }) {
   if (!candidates?.length) return null
   return <section><h3>{title}</h3><ol>{candidates.map((candidate) => <li key={candidate.symbol}>
     <strong>{candidate.symbol} · {display(candidate.recommendation)}</strong>
     <p>{blocked ? 'Not ranked — required evidence is incomplete.' : `Transparent score ${candidate.rankingScore} · base-value margin of safety ${candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.`}</p>
-    <OpportunitySizing plan={candidate.proposedPlan} />
+    <OpportunitySizing plan={candidate.proposedPlan} now={now} />
     {candidate.blockers?.length ? <p>Blocked: {candidate.blockers.map((item) => display(item.stage)).join(' · ')}</p> : null}
     <a href={`/research/${candidate.symbol}`}>Open {candidate.symbol} Research</a>
   </li>)}</ol></section>
 }
 
-function FundAllocationOpportunity({ decision }) {
+function FundAllocationOpportunity({ decision, now }) {
   if (!decision) return null
   const sizing = decision.sizing
   const allocation = decision.fundAllocation
   return <section aria-label="VTI allocation check"><h3>VTI allocation check</h3>
     <strong>{display(decision.recommendation)}</strong>
     {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
-    <OpportunitySizing plan={sizing?.status === 'OWNER_REPORTED_CONTEXT' ? { ...sizing, quoteExpiresAt: decision.price?.expiresAt } : null} />
+    <OpportunitySizing plan={sizing?.status === 'OWNER_REPORTED_CONTEXT' ? { ...sizing, quoteExpiresAt: decision.price?.expiresAt } : null} now={now} />
     {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
       : decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
     <a href="/research/VTI">Open VTI Research</a>
   </section>
 }
 
-function LongTermHoldingReviews({ reviews }) {
+function LongTermHoldingReviews({ reviews, now }) {
   if (!reviews?.length) return null
   return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, plannedSale, reasons, sizingLimitation }) => <li key={symbol}>
     <strong>{symbol} · {display(recommendation)}</strong>
     {reasons[0] ? <p>{reasons[0]}</p> : null}
-    {plannedSale ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
+    {plannedSale && Date.parse(price.expiresAt) >= now ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
       {plannedSale.minimumPriceUsd ? <> Minimum price {usd.format(plannedSale.minimumPriceUsd)}.</> : null}
       {plannedSale.afterIssuerAllocationPercent != null ? <> Estimated direct allocation {plannedSale.afterIssuerAllocationPercent}% after the proposed reduction.</> : null}
-    </p> : sizingLimitation ? <p>{sizingLimitation}</p> : null}
+    </p> : plannedSale ? <p>Refresh the evaluation for current proposal terms.</p> : sizingLimitation ? <p>{sizingLimitation}</p> : null}
     <p>Quote {usd.format(price.value)} from {price.source} on {price.mic} at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.
       {' '}Expires <time dateTime={price.expiresAt}>{new Date(price.expiresAt).toLocaleTimeString()}</time>.</p>
     <a href={`/research/${symbol}`}>Open {symbol} Research</a>
@@ -60,25 +81,27 @@ export function LongTermOpportunityPanel({ state } = {}) {
     if (resolved.isLoading) return
     setLiveState({ isLoading: true, discovery: null, error: null })
     try {
-      setLiveState({ isLoading: false, discovery: await workspaceApiClient.getLongTermOpportunityDiscovery(), error: null })
+      const discovery = await workspaceApiClient.getLongTermOpportunityDiscovery()
+      setLiveState({ isLoading: false, discovery, error: null, receivedAt: Date.now() })
     } catch (error) {
       setLiveState({ isLoading: false, discovery: null, error: error instanceof Error ? error.message : 'Long-term opportunity research is unavailable' })
     }
   }
   const discovery = resolved.discovery
+  const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
     <p>Atlas evaluates a bounded verified issuer set only when requested. Missing evidence blocks ranking; this does not scan the market continuously.</p>
     <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
-      <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} />
-      <LongTermHoldingReviews reviews={discovery.holdingReviews} />
+      <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} />
+      <LongTermHoldingReviews reviews={discovery.holdingReviews} now={now} />
       <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked
         {discovery.holdingReviews?.length ? ` · ${discovery.holdingReviews.length} holding reviews` : ''}</strong> from {discovery.evaluatedCount} company candidates.</p>
       <div className="analytics-columns">
-        <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} />
-        <LongTermCandidateList title="Watch" candidates={discovery.watch} />
-        <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} blocked />
+        <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} now={now} />
+        <LongTermCandidateList title="Watch" candidates={discovery.watch} now={now} />
+        <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} now={now} blocked />
       </div>
     </> : <p>Long-term discovery has not been run from this Dashboard session.</p>}
     <p>Review proposals in Research before deciding whether to act manually in Fidelity. Atlas keeps live broker execution disabled.</p>
