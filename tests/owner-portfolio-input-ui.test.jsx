@@ -105,4 +105,21 @@ describe('Owner portfolio input presentation', () => {
     expect(container.textContent).toContain('Direct AAPL allocation 50.00% · single-issuer limit 25.00%')
     expect(container.querySelector('[aria-label="Concentration check result"]')).not.toBeNull()
   })
+
+  it('shows a valuation review with its filing, modeled limit and quote provenance', async () => {
+    const check = vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ notificationStatus: 'created',
+      monitoring: { symbol: 'AAPL', checkType: 'valuation', status: 'IN_REVIEW_RANGE', limitations: [],
+        valuationReview: { baseUsd: 200, entryLimitUsd: 150, minimumMarginOfSafetyPercent: 25, sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/' },
+        price: { value: 145, source: 'test-feed', asOf: '2026-11-30T18:00:00.000Z' } } })
+    container = document.createElement('div')
+    root = createRoot(container)
+    act(() => root.render(<LongTermHoldingChecks holdings={[{ symbol: 'AAPL' }]} />))
+    expect(check).not.toHaveBeenCalled()
+    await act(async () => button('Check valuation').click())
+    expect(check).toHaveBeenCalledExactlyOnceWith('AAPL', 'valuation')
+    const result = container.querySelector('[aria-label="Valuation check result"]')
+    expect(result.textContent).toContain('Modeled base value $200.00 per share · review limit $150.00')
+    expect(result.textContent).toContain('25% margin of safety')
+    expect(result.querySelector('a').href).toContain('www.sec.gov')
+  })
 })

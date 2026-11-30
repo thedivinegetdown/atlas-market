@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildLongTermFundamentalMonitor } from '../lib/research/longTermFundamentalMonitor.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
+import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
+import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
 import { createInAppNotificationsHandler } from '../netlify/functions/in-app-notifications.js'
 import { createLongTermFundamentalMonitorHandler } from '../netlify/functions/long-term-fundamental-monitor.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { microsoftEarningsPacket, MICROSOFT_RETRIEVED_AT } from './fixtures/secMicrosoftEarningsFixture.js'
 
 function makePacket(revenue = 300_000) {
   const acquisition = appleAcquisitionFixture()
@@ -260,5 +263,70 @@ describe('long-term fundamental monitoring', () => {
         monitoring: { status: 'EVIDENCE_UNAVAILABLE', price: null } })
     }
     expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('checks a held issuer against the shared modeled entry limit and records one review alert', async () => {
+    const packet = makePacket()
+    const valuation = buildValuationAnalysis({ packet, assumptions: getValuationAssumptions('AAPL') })
+    expect(valuation.status).toBe('AVAILABLE')
+    const baseUsd = valuation.intrinsicValueRange.base
+    const entryLimitUsd = Math.floor(baseUsd * 75) / 100
+    const configured = companyOptions({ asOfDate: RETRIEVED_AT.slice(0, 10) })
+    configured.clock = () => RETRIEVED_AT
+    const priceAtLimit = { ...companyQuote, price: entryLimitUsd, provenance: { ...companyQuote.provenance, observedAt: RETRIEVED_AT } }
+    configured.marketDataService.getQuote.mockResolvedValue(priceAtLimit)
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const request = event({ checkType: 'valuation' })
+    expect(JSON.parse((await handler(request)).body).data).toMatchObject({
+      notificationStatus: 'created', monitoring: { status: 'IN_REVIEW_RANGE', price: { value: entryLimitUsd },
+        valuationReview: { baseUsd, entryLimitUsd, minimumMarginOfSafetyPercent: 25, sourceUrl: packet.filings.latest10K.sourceUrl },
+        boundaries: { automaticExecution: false, governedTradingAuthority: false, humanReviewRequired: true } },
+    })
+    expect(configured.fundamentalService.read).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', expect.objectContaining({
+      providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] },
+    }))
+    expect(JSON.parse((await handler(request)).body).data.notificationStatus).toBe('duplicate')
+    const alerts = configured.notificationRepository.create.mock.calls.map(([alert]) => alert)
+    expect(alerts[0].id).toBe(alerts[1].id)
+    expect(alerts[0].sourceEventReference).toEqual({ eventType: 'COMPANY_VALUATION_IN_REVIEW_RANGE', id: packet.filings.latest10K.accessionNumber })
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...priceAtLimit, price: entryLimitUsd + 0.01 })
+    expect(JSON.parse((await handler(request)).body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION',
+      monitoring: { status: 'ABOVE_REVIEW_RANGE' } })
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...priceAtLimit,
+      provenance: { ...priceAtLimit.provenance, observedAt: new Date(Date.parse(RETRIEVED_AT) - 120_000).toISOString() } })
+    expect(JSON.parse((await handler(request)).body).data.monitoring.status).toBe('EVIDENCE_UNAVAILABLE')
+    expect(configured.notificationRepository.create).toHaveBeenCalledTimes(2)
+    expect(configured.thesisRepository.listVersionHistory).not.toHaveBeenCalled()
+  })
+
+  it('checks valuation eligibility and current evidence before acquiring a price', async () => {
+    const stale = companyOptions({ asOfDate: '2026-11-15' })
+    const staleHandler = createLongTermFundamentalMonitorHandler(stale)
+    const request = event({ checkType: 'valuation' })
+    expect(JSON.parse((await staleHandler(request)).body).data.monitoring.status).toBe('EVIDENCE_UNAVAILABLE')
+    expect(stale.fundamentalService.read).not.toHaveBeenCalled()
+    expect(stale.marketDataService.getQuote).not.toHaveBeenCalled()
+    const configured = companyOptions({ holdings: [{ symbol: 'MSFT', quantity: 1 }], asOfDate: MICROSOFT_RETRIEVED_AT.slice(0, 10) })
+    configured.clock = () => MICROSOFT_RETRIEVED_AT
+    configured.fundamentalService.read.mockResolvedValue(microsoftEarningsPacket())
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    expect((await handler(event({ symbol: 'NVDA', checkType: 'valuation' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbol: 'AAPL', checkType: 'valuation' }))).statusCode).toBe(422)
+    expect(JSON.parse((await handler(event({ symbol: 'MSFT', checkType: 'valuation' }))).body).data.monitoring.status).toBe('EVIDENCE_UNAVAILABLE')
+    expect(configured.fundamentalService.read).toHaveBeenCalledExactlyOnceWith('MSFT')
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('uses the qualified lease-aware model for a held Microsoft position', async () => {
+    const configured = companyOptions({ holdings: [{ symbol: 'MSFT', quantity: 1 }], asOfDate: MICROSOFT_RETRIEVED_AT.slice(0, 10) })
+    configured.clock = () => MICROSOFT_RETRIEVED_AT
+    configured.fundamentalService.read.mockResolvedValue(microsoftEarningsPacket({ complete: true }))
+    configured.marketDataService.getQuote.mockResolvedValue({ ...companyQuote, symbol: 'MSFT', price: 70,
+      provenance: { ...companyQuote.provenance, observedAt: MICROSOFT_RETRIEVED_AT } })
+    const response = await createLongTermFundamentalMonitorHandler(configured)(event({ symbol: 'MSFT', checkType: 'valuation' }))
+    expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'created', monitoring: { status: 'IN_REVIEW_RANGE',
+      valuationReview: { baseUsd: 101.7096, entryLimitUsd: 76.28 } } })
   })
 })

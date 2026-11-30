@@ -8,6 +8,7 @@ import { useInvestmentAccountContext } from '../../hooks/useInvestmentAccountCon
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { getSupportedFundamentalIdentity } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
+import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 
 function planningContribution(workflow) {
   const range = workflow.planningAssumptions.contributionRangeUsd
@@ -147,18 +148,23 @@ export function LongTermHoldingChecks({ holdings = [] }) {
       </select></label>{' '}
       <button type="button" disabled={pending} onClick={() => runCheck(false)}>{allocationCheck ? 'Check VTI allocation' : 'Check filing changes'}</button>
       {!allocationCheck ? <>{' '}<button type="button" disabled={pending} onClick={() => runCheck(false, 'concentration')}>Check company concentration</button></> : null}
+      {getValuationAssumptions(symbol) ? <>{' '}<button type="button" disabled={pending} onClick={() => runCheck(false, 'valuation')}>Check valuation</button></> : null}
     </> : <EmptyWorkspaceState>Add a supported holding to the saved Roth IRA snapshot to run a check.</EmptyWorkspaceState>}
     {' '}<button type="button" disabled={pending} onClick={() => runCheck(true)}>Load saved holding alerts</button>
     {pending ? <p role="status">Checking the requested evidence…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {evidence ? <div aria-label={evidence.checkType === 'concentration' ? 'Concentration check result'
-      : allocationCheck ? 'Allocation check result' : 'Fundamental check result'}>
+      : evidence.checkType === 'valuation' ? 'Valuation check result' : allocationCheck ? 'Allocation check result' : 'Fundamental check result'}>
       <p role="status">{evidence.symbol} · {evidence.status.replaceAll('_', ' ').toLowerCase()} · Notification {result.notificationStatus.replaceAll('_', ' ').toLowerCase()}.</p>
       {evidence.allocation ? <p>Direct {evidence.symbol} allocation {evidence.allocation.currentPercent.toFixed(2)}% ·{' '}
         {evidence.checkType === 'concentration' ? `single-issuer limit ${evidence.allocation.limitPercent.toFixed(2)}%`
           : `reviewed target ${evidence.allocation.targetPercent.toFixed(2)}%`}.
         {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.</p> : null}
       {evidence.companion ? <p>Direct allocation includes the priced VTI holding. Indirect exposure within the fund is unavailable.</p> : null}
+      {evidence.valuationReview ? <p>Modeled base value ${evidence.valuationReview.baseUsd.toFixed(2)} per share · review limit ${evidence.valuationReview.entryLimitUsd.toFixed(2)}
+        {' '}at a {evidence.valuationReview.minimumMarginOfSafetyPercent}% margin of safety.
+        {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.
+        {' '}<a href={evidence.valuationReview.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a></p> : null}
       {evidence.event ? <ul>{evidence.event.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
       {evidence.event?.sourceUrl ? <a href={evidence.event.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a> : null}
       {evidence.limitations.length ? <ul>{evidence.limitations.map((item) => <li key={item}>{item}</li>)}</ul> : null}
