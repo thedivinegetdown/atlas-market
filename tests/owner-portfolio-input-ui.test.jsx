@@ -91,4 +91,18 @@ describe('Owner portfolio input presentation', () => {
     expect(container.textContent).toContain('Direct VTI allocation 80.00% · reviewed target 60.00%')
     expect(container.textContent).toContain('Quote 400 USD from test-feed')
   })
+
+  it('runs a separate company concentration check on request', async () => {
+    const check = vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ notificationStatus: 'created',
+      monitoring: { symbol: 'AAPL', checkType: 'concentration', status: 'ABOVE_LIMIT', allocation: { currentPercent: 50, limitPercent: 25 }, limitations: [],
+        price: { value: 100, source: 'test-feed', asOf: '2026-11-30T18:00:00.000Z' } } })
+    container = document.createElement('div')
+    root = createRoot(container)
+    act(() => root.render(<LongTermHoldingChecks holdings={[{ symbol: 'AAPL' }]} />))
+    expect(check).not.toHaveBeenCalled()
+    await act(async () => button('Check company concentration').click())
+    expect(check).toHaveBeenCalledExactlyOnceWith('AAPL', 'concentration')
+    expect(container.textContent).toContain('Direct AAPL allocation 50.00% · single-issuer limit 25.00%')
+    expect(container.querySelector('[aria-label="Concentration check result"]')).not.toBeNull()
+  })
 })

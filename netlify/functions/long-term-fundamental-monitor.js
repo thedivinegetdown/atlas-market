@@ -3,12 +3,14 @@ import { AppError } from '../../lib/errors/appError.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { LONG_TERM_HOLDING_ALERT_PREFIXES } from '../../lib/investment/investmentWorkflow.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
+import { captureLongTermBenchmark } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
+import { getProviderIdentity } from '../../lib/market/longTermWatchlist.js'
 import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createInvestmentThesisRepository } from '../../lib/research/investmentThesisRepository.js'
-import { buildLongTermFundamentalMonitor, buildVtiAllocationMonitor } from '../../lib/research/longTermFundamentalMonitor.js'
+import { buildCompanyConcentrationMonitor, buildLongTermFundamentalMonitor, buildVtiAllocationMonitor } from '../../lib/research/longTermFundamentalMonitor.js'
 import { createInAppNotification, createInAppNotificationRepository } from '../../lib/system/inAppNotificationService.js'
 import { createNotificationPreferenceRepository } from '../../lib/system/notificationPreferenceService.js'
 import { requireSymbol } from '../../lib/workspace/validators.js'
@@ -20,19 +22,23 @@ const DECISION_DOMAIN = 'LONG_TERM_INVESTMENT'
 export function createLongTermFundamentalMonitorHandler({ fundamentalService = createFundamentalEvidenceService(), accountContextRepository,
   thesisRepository, notificationRepository, preferenceRepository, marketDataService, clock = () => new Date().toISOString(),
   env = process.env, ...options } = {}) {
-  const compose = createLongTermDecisionComposer({ clock, marketDataService: marketDataService
-    ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY }) })
+  const quotes = marketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
+  const compose = createLongTermDecisionComposer({ clock, marketDataService: quotes })
   return createOrganizationAuthenticatedApiHandler(async ({ body, tenantContext, user, membership, repository }) => {
     if (!['owner', 'admin'].includes(membership.role)) throw new AppError('fundamental_monitor_forbidden',
       'Fundamental monitoring requires Owner authority.', { statusCode: 403, publicMessage: 'forbidden' })
-    if (Object.keys(body).some((key) => !['organizationId', 'symbol', 'checkConfirmed'].includes(key)) || body.checkConfirmed !== true) {
+    if (Object.keys(body).some((key) => !['organizationId', 'symbol', 'checkConfirmed', 'checkType'].includes(key)) || body.checkConfirmed !== true
+      || (Object.hasOwn(body, 'checkType') && body.checkType !== 'concentration')) {
       return { ok: false, statusCode: 400, error: { code: 'fundamental_manual_check_required', message: 'confirm an explicit symbol-specific fundamental check' } }
     }
     const input = requireSymbol(body.symbol)
     if (!input.ok) return input
     const symbol = input.symbol
-    const allocationCheck = supportsLongTermFundAllocation(symbol)
-    if (!allocationCheck && !getSupportedFundamentalIdentity(symbol)) return { ok: false, statusCode: 400,
+    const concentrationCheck = body.checkType === 'concentration'
+    const vtiCheck = supportsLongTermFundAllocation(symbol)
+    const issuer = getSupportedFundamentalIdentity(symbol)
+    const allocationCheck = vtiCheck || concentrationCheck
+    if (!issuer && (!vtiCheck || concentrationCheck)) return { ok: false, statusCode: 400,
       error: { code: 'unsupported_fundamental_monitor_issuer', message: 'this issuer is unavailable for fundamental monitoring' } }
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
       userId: tenantContext.userId ?? user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
@@ -47,9 +53,20 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
       return { ok: false, statusCode: 422, error: { code: 'fundamental_monitor_holding_required', message: 'a scoped Owner-reported Roth IRA holding is required' } }
     }
     let monitoring
-    if (allocationCheck) {
+    if (vtiCheck) {
       const { intelligence } = await compose({ symbol, scope, repository, accountRecord: record })
       monitoring = buildVtiAllocationMonitor(intelligence)
+    } else if (concentrationCheck) {
+      const providerIdentity = getProviderIdentity(symbol) ?? { exchange: issuer.exchange.toUpperCase(), compatibleMics: [issuer.mic] }
+      monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, providerIdentity, generatedAt: clock() })
+      if (monitoring.quoteRequired) {
+        const quote = await quotes.getQuote(symbol, { providerIdentity })
+        monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, providerIdentity, quote: quote ?? null, generatedAt: clock() })
+        if (monitoring.portfolioQuoteRequired) {
+          const portfolioMark = await captureLongTermBenchmark({ marketDataService: quotes, targetPrice: monitoring.price, clock })
+          monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, providerIdentity, quote, portfolioMark, generatedAt: clock() })
+        }
+      }
     } else {
       const theses = thesisRepository ?? createInvestmentThesisRepository({ database: repository })
       const [reviewedVersion] = await theses.listVersionHistory({ symbol, scope, limit: 1 })
@@ -66,12 +83,15 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
     const reference = allocationCheck ? { snapshotId: sourceId } : { accessionNumber: sourceId }
     const digest = createHash('sha256').update(JSON.stringify({ ...scope, symbol, eventType: event.kind, ...reference })).digest('hex')
     const prefix = allocationCheck ? LONG_TERM_HOLDING_ALERT_PREFIXES.allocation : LONG_TERM_HOLDING_ALERT_PREFIXES.fundamental
-    const message = allocationCheck
+    const quoteMessage = allocationCheck
       ? `${event.reasons[0]} Quote USD ${monitoring.price.value} at ${monitoring.price.asOf} (${monitoring.price.source}).`
       : event.reasons.join(' ')
+    const companion = monitoring.companion?.mark
+    const message = companion ? `${quoteMessage} VTI quote USD ${companion.value} at ${companion.asOf} (${companion.source}).` : quoteMessage
     const notification = await createInAppNotification({ notification: {
       id: prefix + digest.slice(0, 32), tenantContext, userId: user.id, category: 'strategy research',
-      severity: event.severity, title: allocationCheck ? 'VTI allocation above target' : symbol + ' fundamental evidence needs review', message,
+      severity: event.severity, title: concentrationCheck ? symbol + ' concentration above limit'
+        : vtiCheck ? 'VTI allocation above target' : symbol + ' fundamental evidence needs review', message,
       sourceEventReference: { eventType: event.kind, id: sourceId }, createdAt: monitoring.asOf,
     }, preferences: await preferences.getPreferences(user.id) }, { repository: notifications, emitEvent: false, now: new Date(monitoring.asOf) })
     return { monitoring, notificationStatus: notification.status, manualCheck: true }

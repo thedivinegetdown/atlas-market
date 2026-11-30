@@ -124,13 +124,14 @@ export function LongTermHoldingChecks({ holdings = [] }) {
   const [error, setError] = useState(null)
   const inFlight = useRef(false)
 
-  async function runCheck(loadAlerts) {
+  async function runCheck(loadAlerts, checkType) {
     if (inFlight.current) return
     inFlight.current = true
     setPending(true)
     setError(null)
     try {
       if (loadAlerts) setAlerts(await workspaceApiClient.getLongTermHoldingNotifications())
+      else if (checkType) setResult(await workspaceApiClient.checkLongTermHolding(symbol, checkType))
       else setResult(await workspaceApiClient.checkLongTermHolding(symbol))
     } catch (cause) { setError(cause?.message ?? 'The requested check is unavailable.') }
     finally { inFlight.current = false; setPending(false) }
@@ -140,19 +141,24 @@ export function LongTermHoldingChecks({ holdings = [] }) {
   const allocationCheck = supportsLongTermFundAllocation(symbol)
   return <>
     {supported.length ? <>
-      <p>Check a saved Roth IRA holding for annual filing changes or compare VTI with your saved allocation target. Atlas uses your in-app notification preferences.</p>
+      <p>Check a saved Roth IRA holding for annual filing changes, company concentration or VTI allocation. Atlas uses your in-app notification preferences.</p>
       <label>Holding <select value={symbol} disabled={pending} onChange={(event) => { setSymbol(event.target.value); setResult(null); setError(null) }}>
         {supported.map((holding) => <option key={holding.symbol} value={holding.symbol}>{holding.symbol}</option>)}
       </select></label>{' '}
       <button type="button" disabled={pending} onClick={() => runCheck(false)}>{allocationCheck ? 'Check VTI allocation' : 'Check filing changes'}</button>
+      {!allocationCheck ? <>{' '}<button type="button" disabled={pending} onClick={() => runCheck(false, 'concentration')}>Check company concentration</button></> : null}
     </> : <EmptyWorkspaceState>Add a supported holding to the saved Roth IRA snapshot to run a check.</EmptyWorkspaceState>}
     {' '}<button type="button" disabled={pending} onClick={() => runCheck(true)}>Load saved holding alerts</button>
     {pending ? <p role="status">Checking the requested evidence…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
-    {evidence ? <div aria-label={allocationCheck ? 'Allocation check result' : 'Fundamental check result'}>
+    {evidence ? <div aria-label={evidence.checkType === 'concentration' ? 'Concentration check result'
+      : allocationCheck ? 'Allocation check result' : 'Fundamental check result'}>
       <p role="status">{evidence.symbol} · {evidence.status.replaceAll('_', ' ').toLowerCase()} · Notification {result.notificationStatus.replaceAll('_', ' ').toLowerCase()}.</p>
-      {evidence.allocation ? <p>Direct VTI allocation {evidence.allocation.currentPercent.toFixed(2)}% · reviewed target {evidence.allocation.targetPercent.toFixed(2)}%.
+      {evidence.allocation ? <p>Direct {evidence.symbol} allocation {evidence.allocation.currentPercent.toFixed(2)}% ·{' '}
+        {evidence.checkType === 'concentration' ? `single-issuer limit ${evidence.allocation.limitPercent.toFixed(2)}%`
+          : `reviewed target ${evidence.allocation.targetPercent.toFixed(2)}%`}.
         {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.</p> : null}
+      {evidence.companion ? <p>Direct allocation includes the priced VTI holding. Indirect exposure within the fund is unavailable.</p> : null}
       {evidence.event ? <ul>{evidence.event.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
       {evidence.event?.sourceUrl ? <a href={evidence.event.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a> : null}
       {evidence.limitations.length ? <ul>{evidence.limitations.map((item) => <li key={item}>{item}</li>)}</ul> : null}

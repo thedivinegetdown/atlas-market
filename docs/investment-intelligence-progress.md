@@ -241,7 +241,14 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Portfolio can compare a saved VTI holding with the Owner's reviewed Roth IRA target. The existing Owner/admin and CSRF-protected handler reuses the allocation evaluator, reads the scoped snapshot once and requests at most one identity-bound ARCX USD quote. Stale or incomplete evidence and unpriced holdings withhold a result. The check compares direct allocation at the same two-decimal percentage precision displayed to the Owner.
 - An above-target result can create one preference-aware in-app notification per scoped snapshot and event class. The dedicated ID prefix is reserved against generic client creation. The result shows target, measured allocation and quote provenance. The alert history includes filing and allocation notices. The workflow is manual and supplies no execution authority.
 - Focused validation covered both monitoring paths, VTI sizing, notification controls, API inventory and Portfolio. The final monitor rerun passed all 10 tests after the missing-bearer fixture preserved the JSON content type to isolate the authentication gate. The other four suites passed their 22 tests on the first run. Targeted lint passed. Live market and authenticated browser acceptance remain pending.
-- Full `ci:verify` passed configuration, API inventory, the full suite, lint, build and performance. Lint reported 23 warnings within the 26-warning baseline. The manual VTI alert checkpoint is the commit introducing this entry.
+- Full `ci:verify` passed configuration, API inventory, the full suite, lint, build and performance. Lint reported 23 warnings within the 26-warning baseline. VTI alert checkpoint `22bf5ea07be5c74378a4b92b7edb942e33256234`.
+
+## Phase 9 — Manual company concentration check
+
+- Portfolio adds a separate Owner-triggered direct company concentration check using the existing single-issuer limit. It requires a current reviewed Roth snapshot, reported cash and the selected company as the only security or alongside VTI. The company quote must be current, in USD, and bound to the watchlist provider identity or verified issuer MIC. A VTI position adds at most one aligned ARCX USD quote after the company quote qualifies. The calculation includes the direct VTI market value and excludes indirect fund exposure.
+- An above-limit result creates a preference-aware allocation alert with quote provenance, deduplicated by snapshot, symbol and event class. The check withholds the alert when the portfolio is incomplete, a quote is stale, or the listing, currency or provenance differs. The filing check remains available independently. All checks retain the existing Owner/admin, tenant and CSRF controls.
+- Focused validation passed 70 tests across monitoring, Portfolio, company and fund decisions, quote reuse, notification boundaries and API inventory. Targeted lint passed. Provider handling and production acceptance remain unverified with live inputs.
+- Full `ci:verify` passed configuration, API inventory, the full suite, lint, build and performance. Lint reported 23 warnings within the 26-warning baseline. The company concentration checkpoint is the commit introducing this entry.
 
 ## Non-negotiable boundaries
 
@@ -251,7 +258,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend the existing Owner holding monitor with a company direct-concentration check. Reuse the existing per-issuer ceiling and price provenance rules, start with a single reported holding plus cash, and add a deduplicated review alert only when that portfolio value is complete. Keep scheduling for a later checkpoint.
+1. Add an Owner-triggered valuation review for held AAPL and MSFT positions. Reuse the existing identity-bound quote, valuation models and margin-of-safety thresholds. Preserve the single-issuer acquisition bound and deduplicate review alerts. Keep scheduling for a later checkpoint.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

@@ -42,9 +42,9 @@ function options({ holdings = [{ symbol: 'AAPL', quantity: 1 }], role = 'owner' 
 
 const ALLOCATION_TIME = '2026-11-30T18:00:00.000Z'
 function allocationOptions({ holdings = [{ symbol: 'VTI', quantity: 1 }], vtiTargetAllocationPercent = 60,
-  asOfDate = '2026-11-30', role = 'owner' } = {}) {
+  asOfDate = '2026-11-30', cashUsd = 100, role = 'owner' } = {}) {
   const configured = options({ role })
-  const snapshot = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', cashUsd: 100, holdings, asOfDate,
+  const snapshot = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', cashUsd, holdings, asOfDate,
     vtiTargetAllocationPercent }, { now: ALLOCATION_TIME }).data
   configured.clock = () => ALLOCATION_TIME
   configured.accountContextRepository.getLatest.mockResolvedValue({ id: 'reviewed-roth-snapshot', payload: { snapshot } })
@@ -52,6 +52,17 @@ function allocationOptions({ holdings = [{ symbol: 'VTI', quantity: 1 }], vtiTar
     symbol: 'VTI', price: 400, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
     provenance: { provider: 'test-feed', observedAt: ALLOCATION_TIME, dataStatus: 'LIVE', fallbackUsed: false },
   })) }
+  return configured
+}
+
+const companyQuote = {
+  symbol: 'AAPL', price: 100, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
+  provenance: { provider: 'test-feed', observedAt: ALLOCATION_TIME, dataStatus: 'LIVE', fallbackUsed: false },
+}
+const concentrationEvent = () => event({ checkType: 'concentration' })
+function companyOptions(overrides = {}) {
+  const configured = allocationOptions({ holdings: [{ symbol: 'AAPL', quantity: 1 }], ...overrides })
+  configured.marketDataService.getQuote.mockResolvedValue(companyQuote)
   return configured
 }
 
@@ -174,6 +185,79 @@ describe('long-term fundamental monitoring', () => {
       const response = await handler(event({ notification: { id, title: 'Client message' } }))
       expect(response.statusCode).toBe(400)
       expect(JSON.parse(response.body).error.code).toBe('notification_id_reserved')
+    }
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('checks company concentration without filing or thesis requests and deduplicates the alert', async () => {
+    const configured = companyOptions()
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const initial = await handler(concentrationEvent())
+    expect(JSON.parse(initial.body).data).toMatchObject({ notificationStatus: 'created', monitoring: { status: 'ABOVE_LIMIT',
+      allocation: { currentPercent: 50, limitPercent: 25 }, price: { source: 'test-feed', asOf: ALLOCATION_TIME },
+      boundaries: { humanReviewRequired: true, automaticExecution: false, liveBrokerExecution: 'NEVER' } } })
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] } })
+    expect(JSON.parse((await handler(concentrationEvent())).body).data.notificationStatus).toBe('duplicate')
+    expect(configured.notificationRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'AAPL concentration above limit', sourceEventReference: { eventType: 'COMPANY_CONCENTRATION_ABOVE_LIMIT', id: 'reviewed-roth-snapshot' },
+    }))
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+    expect(configured.thesisRepository.listVersionHistory).not.toHaveBeenCalled()
+  })
+
+  it('skips quotes with incomplete portfolio evidence and withholds alerts at the limit', async () => {
+    for (const override of [{ asOfDate: '2026-11-15' }, { cashUsd: null }, { holdings: [{ symbol: 'AAPL', quantity: 1 }, { symbol: 'QQQ', quantity: 1 }] }]) {
+      const configured = companyOptions(override)
+      const response = await createLongTermFundamentalMonitorHandler(configured)(concentrationEvent())
+      expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION', monitoring: { status: 'EVIDENCE_UNAVAILABLE' } })
+      expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+      expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+    }
+    const atLimit = companyOptions({ cashUsd: 300 })
+    const response = await createLongTermFundamentalMonitorHandler(atLimit)(concentrationEvent())
+    expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION', monitoring: { status: 'WITHIN_LIMIT',
+      allocation: { currentPercent: 25, limitPercent: 25 } } })
+    expect(atLimit.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('adds only an aligned VTI mark to the direct portfolio value', async () => {
+    const configured = companyOptions({ holdings: [{ symbol: 'AAPL', quantity: 1 }, { symbol: 'VTI', quantity: 0.5 }] })
+    const vtiQuote = { ...companyQuote, symbol: 'VTI', price: 400, instrumentIdentity: { mic: 'ARCX', currency: 'USD' } }
+    const getQuote = configured.marketDataService.getQuote
+    getQuote.mockResolvedValueOnce(companyQuote).mockResolvedValueOnce(vtiQuote)
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const response = await handler(concentrationEvent())
+    expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION',
+      monitoring: { status: 'WITHIN_LIMIT', allocation: { currentPercent: 25, limitPercent: 25 },
+        companion: { marketValueUsd: 200, fundLookthroughIncluded: false } } })
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
+    getQuote.mockClear()
+    getQuote.mockResolvedValueOnce(companyQuote).mockResolvedValueOnce({ ...vtiQuote,
+      provenance: { ...vtiQuote.provenance, observedAt: '2026-11-30T17:58:00Z' } })
+    expect(JSON.parse((await handler(concentrationEvent())).body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION',
+      monitoring: { status: 'EVIDENCE_UNAVAILABLE', allocation: null }, })
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
+    getQuote.mockClear()
+    getQuote.mockResolvedValueOnce({ ...companyQuote, provenance: { ...companyQuote.provenance, fallbackUsed: true } })
+    expect(JSON.parse((await handler(concentrationEvent())).body).data.monitoring.status).toBe('EVIDENCE_UNAVAILABLE')
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL'])
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects unsafe quote responses and unsupported check types', async () => {
+    const configured = companyOptions()
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    expect((await handler(event({ checkType: 'unsupported' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbol: 'VTI', checkType: 'concentration' }))).statusCode).toBe(400)
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    for (const invalidQuote of [{ symbol: 'MSFT' }, { instrumentIdentity: { mic: 'XNAS', currency: 'CAD' } },
+      { instrumentIdentity: { mic: 'XNYS', currency: 'USD' } },
+      { provenance: { ...companyQuote.provenance, fallbackUsed: true } },
+      { provenance: { ...companyQuote.provenance, observedAt: '2026-11-30T17:58:00Z' } }]) {
+      configured.marketDataService.getQuote.mockResolvedValueOnce({ ...companyQuote, ...invalidQuote })
+      const response = await handler(concentrationEvent())
+      expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION',
+        monitoring: { status: 'EVIDENCE_UNAVAILABLE', price: null } })
     }
     expect(configured.notificationRepository.create).not.toHaveBeenCalled()
   })

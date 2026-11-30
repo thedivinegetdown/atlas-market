@@ -221,9 +221,9 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', symbol, recordId, operation: 'observe', observationConfirmed: true } })
     },
 
-    checkLongTermHolding(symbol) {
+    checkLongTermHolding(symbol, checkType) {
       return request('long-term-fundamental-monitor', {}, 'Unable to check the holding', { method: 'POST',
-        body: { organizationId: 'org-atlas-local', symbol, checkConfirmed: true } })
+        body: { organizationId: 'org-atlas-local', symbol, checkConfirmed: true, checkType } })
     },
 
     async getLongTermHoldingNotifications() {
