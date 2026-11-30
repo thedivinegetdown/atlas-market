@@ -63,18 +63,21 @@ describe('long-term Decision Intelligence presentation', () => {
       actionReasons: ['base-value margin of safety meets the 25% threshold'], missingEvidence: [],
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' },
       portfolioPricing: { marketValueUsd: 100, mark: { symbol: 'VTI', source: 'fixture-provider', value: 200, asOf: '2026-11-29T12:00:00Z' } },
-      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143, allocationImpactPercent: 25,
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 49.95, proposedShareQuantity: 0.333, allocationImpactPercent: 24.98,
+        manualOrderAssumptions: { fractionalSharesAssumed: true, quantityPrecision: 3, fractionalMinimumOrderUsd: 1,
+          sourceUrl: 'https://www.fidelity.com/learning-center/trading-investing/fractional-shares' },
         beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 16.67, classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' } })
     const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({ idempotent: false,
       savedRecord: { id: 'review-1', payload: { reviewedAt: '2026-11-29T12:00:00Z', evidence: {
-        decision: { recommendation: 'BUY', sizing: { proposedAmountUsd: 50 } }, sources: { price: { value: 140 } },
+        decision: { recommendation: 'BUY', sizing: { proposedAmountUsd: 49.95 } }, sources: { price: { value: 140 } },
       } } } })
     render()
     await act(async () => container.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.textContent).toContain('BUY')
     expect(container.textContent).toContain('30.00%')
-    expect(container.textContent).toContain('$50.00 proposed')
-    expect(container.textContent).toContain('0.357143 fractional shares')
+    expect(container.textContent).toContain('$49.95 proposed')
+    expect(container.textContent).toContain('0.333 fractional shares')
+    expect(container.textContent).toContain('up to 3 decimal places and a $1.00 minimum')
     expect(container.textContent).toContain('OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN')
     expect(container.textContent).toContain('Proposed manual entry')
     expect(container.textContent).toContain('VTI · $100.00 at $200.00 per share')
@@ -90,7 +93,7 @@ describe('long-term Decision Intelligence presentation', () => {
     })
     expect(save).toHaveBeenCalledExactlyOnceWith({ symbol: 'AAPL', expectedReviewFingerprint: 'review-fingerprint' })
     expect(container.textContent).toContain('Immutable recommendation evidence saved')
-    expect(container.querySelector('details').textContent).toContain('Identified price $140.00 · $50.00 proposed')
+    expect(container.querySelector('details').textContent).toContain('Identified price $140.00 · $49.95 proposed')
     expect(container.textContent).not.toMatch(/place order|execute trade|connect fidelity/i)
   })
 

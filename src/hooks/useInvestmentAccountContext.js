@@ -41,7 +41,7 @@ export function useInvestmentAccountContext(decisionDomain) {
     setError(null)
     setSaveResult(null)
     try {
-      const result = await workspaceApiClient.saveInvestmentAccountContext({ decisionDomain, asOfDate: snapshot.asOfDate,
+      const result = await workspaceApiClient.saveInvestmentAccountContext({ decisionDomain, asOfDate: snapshot.asOfDate, fractionalPlanningSymbols: snapshot.fractionalPlanningSymbols,
         cashUsd: snapshot.cashUsd, totalContributionsUsd: snapshot.totalContributionsUsd, holdings: snapshot.holdings })
       if (result?.savedRecord) setContext((current) => ({ ...(current ?? {}), decisionDomain, accountId: result.accountId, latest: result.savedRecord }))
       setSaveResult(result)

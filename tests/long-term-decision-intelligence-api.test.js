@@ -18,7 +18,7 @@ const priceEvidence = { symbol: 'AAPL', price: 180, provenance: { dataStatus: 'L
 const valuation = buildValuationAnalysis({ packet: fundamentalEvidence, assumptions: getValuationAssumptions('AAPL'), priceEvidence })
 const thesis = buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence })
 const snapshot = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2025-05-10', cashUsd: 200,
-  totalContributionsUsd: 200, holdings: [] }, { now: RETRIEVED_AT }).data
+  totalContributionsUsd: 200, holdings: [], fractionalPlanningSymbols: ['AAPL'] }, { now: RETRIEVED_AT }).data
 const authentication = { authenticate: async () => ({ ok: true, user: { id: 'user-a', status: 'active' }, session: { id: 'session-a', userId: 'user-a', status: 'active', expiresAt: '2099-01-01T00:00:00.000Z' } }) }
 const membership = { getMembership: async () => ({ organizationId: 'org-a', userId: 'user-a', role: 'viewer', status: 'active' }) }
 const event = (query = {}) => ({ httpMethod: 'GET', headers: { authorization: 'Bearer token' }, queryStringParameters: { organizationId: 'org-a', symbol: 'AAPL', ...query } })
@@ -47,7 +47,7 @@ describe('long-term Decision Intelligence API', () => {
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String), observedAt: RETRIEVED_AT },
       longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
-        actionPolicy: { version: 'long-term-action-policy-v4' } } })
+        actionPolicy: { version: 'long-term-action-policy-v5' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
@@ -70,9 +70,11 @@ describe('long-term Decision Intelligence API', () => {
       price: { expiresAt: '2025-05-10T12:01:30.000Z' }, researchContext: { facts: expect.arrayContaining([
         expect.objectContaining({ label: 'Latest annual free cash flow', evidence: expect.objectContaining({ form: '10-K', sourceUrl: expect.stringContaining('sec.gov') }) }),
       ]), risks: expect.any(Array), invalidationCriteria: expect.any(Array), gaps: expect.arrayContaining(['Competitive position and counterarguments']) },
-      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, allocationImpactPercent: 25,
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: expect.any(Number), proposedShareQuantity: expect.any(Number),
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' }, nextAction: 'HUMAN_REVIEW_REQUIRED',
-      actionPolicy: { version: 'long-term-action-policy-v4' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+      actionPolicy: { version: 'long-term-action-policy-v5' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+    expect(decision.sizing.proposedAmountUsd).toBeLessThanOrEqual(50)
+    expect(decision.sizing.proposedShareQuantity).toBe(Number(decision.sizing.proposedShareQuantity.toFixed(3)))
   })
 
   it('confirms an eligible plan across both endpoints with fresh SEC retrieval times and a session-bound CSRF token', async () => {
@@ -129,7 +131,8 @@ describe('long-term Decision Intelligence API', () => {
     expect(evaluation).toMatchObject({ readOnly: true, longTermDecisionIntelligence: { recommendation: 'BUY',
       portfolioPricing: { marketValueUsd: 100, allocationBasis: 'DIRECT_ISSUER_ALLOCATION', fundLookthroughIncluded: false,
         mark: { symbol: 'VTI', asOf: RETRIEVED_AT, mic: 'ARCX', currency: 'USD', value: 200 } },
-      sizing: { proposedAmountUsd: 50, proposedShareQuantity: expect.any(Number) } } })
+      sizing: { proposedAmountUsd: expect.any(Number), proposedShareQuantity: expect.any(Number) } } })
+    expect(evaluation.longTermDecisionIntelligence.sizing.proposedAmountUsd).toBeLessThanOrEqual(50)
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
     expect(getQuote.mock.calls[1][1]).toMatchObject({ providerIdentity: { compatibleMics: ['ARCX'] } })
     const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-vti-review' } })) }

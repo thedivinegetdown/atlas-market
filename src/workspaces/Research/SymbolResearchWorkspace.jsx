@@ -481,9 +481,15 @@ export function LongTermDecisionPanel({ symbol }) {
       </details> : null}
       {decision.missingEvidence.length ? <div className="decision-blockers"><strong>Blocking evidence</strong><ul>{decision.missingEvidence.map((item) => <li key={item.key}>{item.key.replaceAll('_', ' ')} — {item.reason}</li>)}</ul></div> : null}
       <p>Position sizing: <strong>{decision.sizing.status}</strong> · {decision.sizing.proposedAmountUsd == null ? 'amount unavailable' : `${currency(decision.sizing.proposedAmountUsd)} ${decision.sizing.side === 'SELL' ? 'estimated gross proceeds' : 'proposed'}`}
-        {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} fractional shares`}
+        {' · '}{decision.sizing.proposedShareQuantity == null ? 'shares unavailable' : `${decision.sizing.proposedShareQuantity} ${Number.isInteger(decision.sizing.proposedShareQuantity) ? 'whole' : 'fractional'} shares`}
         {decision.sizing.allocationImpactPercent == null ? '' : ` · ${percent(decision.sizing.allocationImpactPercent)} of Owner-reported cash`}
         {' · '}{decision.sizing.classification ?? decision.sizing.reason}.</p>
+      {decision.sizing.manualOrderAssumptions ? <p>
+        {decision.sizing.manualOrderAssumptions.fractionalSharesAssumed
+          ? `Fractional-share planning uses your reported eligibility, up to ${decision.sizing.manualOrderAssumptions.quantityPrecision} decimal places and a ${currency(decision.sizing.manualOrderAssumptions.fractionalMinimumOrderUsd)} minimum.`
+          : 'Whole-share planning applies for this symbol because fractional eligibility is unconfirmed.'}
+        {' '}<a href={decision.sizing.manualOrderAssumptions.sourceUrl} target="_blank" rel="noreferrer">Fidelity’s published rules</a>
+      </p> : null}
       {decision.price && decision.sizing.proposedAmountUsd != null ? <p>
         {decision.recommendation === 'SELL' ? 'Proposed manual exit' : decision.sizing.side === 'SELL' ? 'Proposed manual reduction' : 'Proposed manual entry'} at the identified price of <strong>{currency(decision.price.value)}</strong>.
         {decision.sizing.limitPriceUsd != null ? ` ${decision.sizing.side === 'SELL' ? 'Minimum reduction price' : 'Maximum entry price'} ${currency(decision.sizing.limitPriceUsd)}.` : ''}

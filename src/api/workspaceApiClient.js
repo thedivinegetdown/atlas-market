@@ -234,9 +234,9 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.longTermOpportunityDiscovery
     },
 
-    saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings }) {
+    saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols }) {
       return request('investment-account-contexts', {}, 'Unable to save investment account context', { method: 'POST',
-        body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, reviewConfirmed: true } })
+        body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols, reviewConfirmed: true } })
     },
 
     getStrategySuitability(symbol, timeframe = '1D') {

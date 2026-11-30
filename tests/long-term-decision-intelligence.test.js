@@ -19,7 +19,7 @@ function evidence() {
   const valuation = buildValuationAnalysis({ packet: fundamentalEvidence, assumptions: getValuationAssumptions('AAPL'), priceEvidence })
   const thesis = buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence })
   const accountContext = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2025-05-10', cashUsd: 200,
-    totalContributionsUsd: 200, holdings: [] }, { now: RETRIEVED_AT }).data
+    totalContributionsUsd: 200, holdings: [], fractionalPlanningSymbols: ['AAPL'] }, { now: RETRIEVED_AT }).data
   return { fundamentalEvidence, filingDocumentEvidence, valuation, thesis, thesisReview: { reviewFingerprint: thesis.reviewFingerprint, reviewedAt: RETRIEVED_AT }, priceEvidence, accountContext }
 }
 
@@ -78,7 +78,7 @@ describe('long-term Decision Intelligence foundation', () => {
     inputs.thesisReview = { reviewFingerprint: inputs.thesis.reviewFingerprint, reviewedAt: RETRIEVED_AT }
     const result = buildLongTermDecisionIntelligence({ ...inputs, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })
     expect(result).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50 }, nextAction: 'HUMAN_REVIEW_REQUIRED',
+      sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: expect.any(Number) }, nextAction: 'HUMAN_REVIEW_REQUIRED',
       boundaries: { recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' } })
   })
 
@@ -122,6 +122,12 @@ describe('long-term Decision Intelligence foundation', () => {
       boundaries: { automaticExecution: false, liveBrokerExecution: 'NEVER' },
     })
     expect(buildLongTermDecisionIntelligence({ ...request, priorReviewedThesis: null }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
+    expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, fractionalPlanningSymbols: [] } }))
+      .toMatchObject({ recommendation: 'SELL', sizing: { status: 'WITHHELD', proposedAmountUsd: null, proposedShareQuantity: null } })
+    expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, holdings: [{ symbol: 'AAPL', quantity: 0.1259 }] } }))
+      .toMatchObject({ recommendation: 'SELL', sizing: { status: 'WITHHELD', proposedAmountUsd: null, proposedShareQuantity: null } })
+    expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, holdings: [{ symbol: 'AAPL', quantity: 0.001 }] } }))
+      .toMatchObject({ recommendation: 'SELL', sizing: { status: 'WITHHELD', proposedAmountUsd: null, proposedShareQuantity: null } })
     expect(buildLongTermDecisionIntelligence({ ...request, actionPolicy: { ...LONG_TERM_ACTION_POLICY, maximumInitialTrancheUsd: 500 } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
     expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, asOfDate: '2025-05-01' } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')
     expect(buildLongTermDecisionIntelligence({ ...request, accountContext: { ...inputs.accountContext, holdings: [] } }).recommendation).toBe('INSUFFICIENT_EVIDENCE')

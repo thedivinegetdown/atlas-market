@@ -26,18 +26,26 @@ describe('investment account context API boundary', () => {
     const configured = options()
     const handler = createInvestmentAccountContextsHandler(configured)
     const base = { organizationId: 'org-atlas-local', decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-11-29', cashUsd: 200,
-      totalContributionsUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.5, averageCostUsd: 190 }] }
+      totalContributionsUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.5, averageCostUsd: 190 }], fractionalPlanningSymbols: [' msft ', 'aapl', 'AAPL'] }
     expect((await handler(event({ method: 'POST', body: base }))).statusCode).toBe(400)
     const saved = await handler(event({ method: 'POST', body: { ...base, reviewConfirmed: true, accountId: 'attacker-account' } }))
     expect(saved.statusCode).toBe(200)
     expect(JSON.parse(saved.body).data).toMatchObject({ accountId: 'fidelity-roth-ira', humanSaveReview: true, evidenceClassification: 'OWNER_REPORTED_UNVERIFIED', brokerageConnected: false, liveBrokerExecution: 'NEVER' })
-    expect(configured.accountContextRepository.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ accountId: 'fidelity-roth-ira', cashUsd: 200 }), scope: expect.objectContaining({ accountId: 'fidelity-roth-ira' }), reviewConfirmed: true }))
+    expect(configured.accountContextRepository.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({
+      accountId: 'fidelity-roth-ira', cashUsd: 200, fractionalPlanningSymbols: ['AAPL', 'MSFT'], evidenceClassification: 'OWNER_REPORTED_UNVERIFIED',
+    }), scope: expect.objectContaining({ accountId: 'fidelity-roth-ira' }), reviewConfirmed: true }))
   })
 
   it('rejects invalid/future/duplicate holdings and denies non-owner writes', async () => {
     const invalid = options()
     const body = { organizationId: 'org-atlas-local', decisionDomain: 'SWING_TRADE', reviewConfirmed: true, asOfDate: '2026-12-01', cashUsd: 100, holdings: [] }
     expect((await createInvestmentAccountContextsHandler(invalid)(event({ method: 'POST', body }))).statusCode).toBe(400)
+    expect((await createInvestmentAccountContextsHandler(invalid)(event({ method: 'POST', body: {
+      ...body, asOfDate: '2026-11-29', fractionalPlanningSymbols: ['AAPL'],
+    } }))).statusCode).toBe(400)
+    expect((await createInvestmentAccountContextsHandler(invalid)(event({ method: 'POST', body: {
+      ...body, asOfDate: '2026-11-29', decisionDomain: 'LONG_TERM_INVESTMENT', fractionalPlanningSymbols: ['AAPL:NYSE'],
+    } }))).statusCode).toBe(400)
     expect(invalid.accountContextRepository.saveSnapshot).not.toHaveBeenCalled()
     const denied = options({ organizationMembershipRepository: membership('viewer') })
     const valid = { ...body, asOfDate: '2026-11-29' }
@@ -54,10 +62,10 @@ describe('investment account context API boundary', () => {
     expect(transport.mock.calls[0]).toEqual(['/.netlify/functions/investment-account-contexts?organizationId=org-atlas-local&decisionDomain=LONG_TERM_INVESTMENT',
       expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ authorization: 'Bearer session' }) })])
     await client.saveInvestmentAccountContext({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-11-29', cashUsd: 200,
-      totalContributionsUsd: 200, holdings: [] })
+      totalContributionsUsd: 200, holdings: [], fractionalPlanningSymbols: ['AAPL'] })
     expect(transport.mock.calls[1][0]).toBe('/.netlify/functions/csrf-token')
     expect(transport.mock.calls[2][1]).toMatchObject({ method: 'POST', headers: expect.objectContaining({ 'x-csrf-token': 'csrf-context' }),
       body: JSON.stringify({ organizationId: 'org-atlas-local', decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-11-29', cashUsd: 200,
-        totalContributionsUsd: 200, holdings: [], reviewConfirmed: true }) })
+        totalContributionsUsd: 200, holdings: [], fractionalPlanningSymbols: ['AAPL'], reviewConfirmed: true }) })
   })
 })

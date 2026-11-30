@@ -198,8 +198,14 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The existing Owner evaluation and Save Review can size a candidate when the only other reported position is VTI. The server requests at most one additional ARCX USD quote through the identity-bound benchmark adapter. Admission requires the same source-observation freshness window as the candidate quote. Other unpriced holdings still withhold exact amounts and shares.
 - Policy v4 uses the market value of reported VTI shares in direct-issuer allocation and evaluates the proposed purchase at the limit price. Fund look-through exposure is explicitly excluded. The quote, timestamp and value are included in the immutable review fingerprint. Save Review reuses the validated VTI quote as the optional forward benchmark baseline and checks both quote expirations. Opportunity discovery keeps its existing request budget and requires no additional quotes.
 - Focused checks passed 62 tests across policy, authentication, scope, API controls, records, discovery and UI. A targeted rerun of 26 tests passed after adding strict rejection of a missing or unidentified candidate-quote source. Validation used offline fixtures and time-controlled isolated sessions. Production authentication and membership controls remain in force.
-- Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. The VTI pricing checkpoint is the commit introducing this entry. Authenticated browser and production acceptance remain pending.
-- Release blocker for exact manual sizing. The inherited fractional plan uses six decimal places. Fidelity publishes a three-decimal quantity format and $1 fractional minimum, with eligibility dependent on the account and security. [Fidelity fractional-share rules](https://www.fidelity.com/learning-center/trading-investing/fractional-shares)
+- Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. VTI pricing checkpoint `f284dc0c89d7b7842e39a8341fd30ba38eb6bd42`. Authenticated browser and production acceptance remain pending.
+
+## Phase 6 — Manual share sizing
+
+- Policy v5 replaces six-decimal share plans with Fidelity’s published three-decimal fractional quantity format and $1 fractional minimum. The proposed purchase amount is the rounded cost of the planned quantity at its entry limit. Existing cash tranches and concentration limits remain binding. [Fidelity fractional-share rules](https://www.fidelity.com/learning-center/trading-investing/fractional-shares)
+- The existing, tenant/user/Roth-scoped Owner snapshot now records manually confirmed fractional eligibility by symbol using the existing Human Save Review. Unconfirmed and legacy snapshots can plan whole-share quantities only. A cited SELL can still be reviewed when a full exit quantity is unrepresentable, with exact quantity and proceeds withheld.
+- Focused validation passed 78 tests across the calculation, existing authenticated routes, Owner inputs, separation, recommendation records, discovery, responsive presentation and API controls. Targeted lint and whitespace checks passed. No brokerage connection, production authentication change or account operation occurred.
+- Full `ci:verify` passed every stage with 23 lint warnings against the 26-warning baseline. The manual sizing checkpoint is the commit introducing this entry. Validation was offline. Current quotes, authenticated application acceptance and production operation remain unverified.
 
 ## Non-negotiable boundaries
 
@@ -209,7 +215,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Align manual share sizing with Fidelity's published quantity and minimum rules and require Owner confirmation of account and symbol eligibility before fractional planning. Then qualify an additional company for the existing recommendation workflow. Confirm Microsoft finance-lease adjustments, share basis and earnings-quality evidence before using its current research scenarios in decisions.
+1. Qualify an additional company for the existing recommendation workflow. Microsoft's FY2026 reported operating cash flow and cash capital spending imply $66.987B before finance-lease adjustments. Subtracting the $3.101B principal payment yields $63.886B. Subtracting the $24.608B of newly leased assets instead yields $42.379B. Validate periods, tags, share basis and earnings quality before combining either measure with the current research scenarios for decisions. [SEC cash-flow statement](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/R6.htm) · [SEC annual filing](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm)
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Add an annual 20-F financial evidence profile for a verified foreign issuer before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.

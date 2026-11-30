@@ -47,6 +47,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
   const [asOfDate, setAsOfDate] = useState(snapshot?.asOfDate ?? new Date().toISOString().slice(0, 10))
   const [cashUsd, setCashUsd] = useState(snapshot?.cashUsd == null ? '' : String(snapshot.cashUsd))
   const [totalContributionsUsd, setTotalContributionsUsd] = useState(snapshot?.totalContributionsUsd == null ? '' : String(snapshot.totalContributionsUsd))
+  const [fractionalSymbols, setFractionalSymbols] = useState(snapshot?.fractionalPlanningSymbols?.join(', ') ?? '')
   const [holdings, setHoldings] = useState(() => snapshot?.holdings?.map((holding) => ({ symbol: holding.symbol, quantity: String(holding.quantity),
     averageCostUsd: holding.averageCostUsd == null ? '' : String(holding.averageCostUsd) })) ?? [])
   const [validationError, setValidationError] = useState(null)
@@ -56,6 +57,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
   const prepareReview = () => {
     const normalized = normalizeOwnerPortfolioInput({ decisionDomain, asOfDate, cashUsd: cashUsd === '' ? null : cashUsd,
       totalContributionsUsd: totalContributionsUsd === '' ? null : totalContributionsUsd,
+      fractionalPlanningSymbols: decisionDomain === 'LONG_TERM_INVESTMENT' ? fractionalSymbols.split(',').map((symbol) => symbol.trim()).filter(Boolean) : [],
       holdings: holdings.filter((holding) => holding.symbol || holding.quantity || holding.averageCostUsd) })
     if (!normalized.ok) {
       setValidationError(normalized.code.replaceAll('_', ' '))
@@ -74,6 +76,10 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
       <label>As-of date<input aria-label="Portfolio as-of date" type="date" value={asOfDate} onChange={(event) => setAsOfDate(event.target.value)} /></label>
       <label>Cash (USD)<input aria-label="Owner-reported cash" inputMode="decimal" value={cashUsd} onChange={(event) => setCashUsd(event.target.value)} placeholder="Not provided" /></label>
       <label>Total contributions (USD)<input aria-label="Owner-reported total contributions" inputMode="decimal" value={totalContributionsUsd} onChange={(event) => setTotalContributionsUsd(event.target.value)} placeholder="Not provided" /></label>
+      {decisionDomain === 'LONG_TERM_INVESTMENT' ? <label>Fractional-share symbols confirmed in Fidelity
+        <input value={fractionalSymbols} onChange={(event) => setFractionalSymbols(event.target.value)} placeholder="AAPL, MSFT" aria-describedby="fractional-planning-hint" />
+        <small id="fractional-planning-hint">Only include symbols you confirmed can be traded in fractions in this Roth IRA. Separate symbols with commas. <a href="https://www.fidelity.com/learning-center/trading-investing/fractional-shares" target="_blank" rel="noreferrer">Fidelity’s published rules</a></small>
+      </label> : null}
       <div className="owner-holdings" aria-label="Owner-reported holdings">
         <div><strong>Holdings</strong><button type="button" onClick={() => setHoldings((current) => [...current, { symbol: '', quantity: '', averageCostUsd: '' }])}>Add holding</button></div>
         {holdings.map((holding, index) => <div className="owner-holding-row" key={`${index}-${holding.symbol}`}>
@@ -89,6 +95,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
     {reviewedSnapshot ? <div className="owner-input-review" role="dialog" aria-modal="true" aria-labelledby="owner-input-review-title">
       <h3 id="owner-input-review-title">Confirm Human Save Review</h3>
       <p>{workflow.accountReference} · as of {reviewedSnapshot.asOfDate} · cash {reviewedSnapshot.cashUsd == null ? 'not provided' : `$${reviewedSnapshot.cashUsd}`} · contributions {reviewedSnapshot.totalContributionsUsd == null ? 'not provided' : `$${reviewedSnapshot.totalContributionsUsd}`} · {reviewedSnapshot.holdings.length} holdings.</p>
+      {reviewedSnapshot.fractionalPlanningSymbols ? <p>Fractional-share planning symbols: {reviewedSnapshot.fractionalPlanningSymbols.join(', ') || 'none confirmed'}.</p> : null}
       <p>This saves an immutable Owner-reported snapshot. It does not contact Fidelity, value positions, create a recommendation, or authorize a trade.</p>
       <div><button type="button" disabled={state.saving} onClick={async () => {
         try { await state.save(reviewedSnapshot); setReviewedSnapshot(null) } catch { setReviewedSnapshot(null) }

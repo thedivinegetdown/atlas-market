@@ -30,7 +30,7 @@ describe('Owner portfolio input presentation', () => {
     const save = vi.fn(async () => ({ savedRecord: { id: 'snapshot-v1' }, idempotent: false }))
     render({ loading: false, saving: false, error: null, saveResult: null, save,
       context: { latest: { id: 'snapshot-v0', payload: { snapshot: { decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-11-29', cashUsd: 200,
-        totalContributionsUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.5, averageCostUsd: 190 }] } } } } })
+        totalContributionsUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.5, averageCostUsd: 190 }], fractionalPlanningSymbols: ['AAPL'] } } } } })
     expect(container.textContent).toContain('OWNER REPORTED / UNVERIFIED')
     expect(container.textContent).toContain('not synchronized with Fidelity')
     expect(container.textContent).toContain('Latest saved snapshot: 2026-11-29')
@@ -38,9 +38,10 @@ describe('Owner portfolio input presentation', () => {
     act(() => button('Review Owner Inputs').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(save).not.toHaveBeenCalled()
     expect(container.querySelector('[role="dialog"]').textContent).toContain('does not contact Fidelity')
+    expect(container.querySelector('[role="dialog"]').textContent).toContain('Fractional-share planning symbols: AAPL')
     await act(async () => button('Confirm Save Review').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ accountId: 'fidelity-roth-ira', cashUsd: 200,
-      holdings: [expect.objectContaining({ symbol: 'AAPL', quantity: 0.5 })], evidenceClassification: 'OWNER_REPORTED_UNVERIFIED' }))
+      holdings: [expect.objectContaining({ symbol: 'AAPL', quantity: 0.5 })], fractionalPlanningSymbols: ['AAPL'], evidenceClassification: 'OWNER_REPORTED_UNVERIFIED' }))
     expect(container.textContent).toContain('LIVE_BROKER_EXECUTION=NEVER')
   })
 
