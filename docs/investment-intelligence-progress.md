@@ -269,6 +269,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The cards show the policy reason, quote source, listing and observation time. Proposed sale shares, estimated proceeds and any minimum sale price appear only when supported by the deterministic policy. A SELL with unavailable exact sizing shows the reason and a Research link. Research retains the existing Human Save Review and has the current decision controls.
 - Focused validation passed 61 tests across eight suites. The final three touched suites passed all 20 tests, including HOLD, REDUCE, scoped SELL, missing sizing, and expiry. Targeted lint and full `ci:verify` passed, with 23 warnings within the 26-warning baseline. Browser, live quote and production acceptance remain pending. The Dashboard holding-review checkpoint is the commit introducing this entry.
 
+## Phase 9 — SEC evidence gaps in holding checks
+
+- The existing Owner-triggered filing check now reports stale or unavailable SEC financial evidence independently of thesis invalidation or financial deterioration. It reuses the same SEC packet, exposes the check time and supported filing age when known, and performs no additional acquisitions. Incomplete individual metrics alone retain the prior limitations.
+- Eligible gap alerts use the existing preference-aware in-app path and atomically deduplicate by the scoped Roth snapshot, issuer and source. Cross-issuer packets, unheld symbols and invalid sessions cannot create a gap alert. There is no scheduler or external delivery.
+- Focused validation passed 73 tests across seven suites. The final monitoring and Portfolio rerun passed 26 tests. Full `ci:verify`, targeted lint and whitespace checks passed. Lint reported 23 warnings within the 26-warning baseline. Recorded evidence is offline only. The SEC evidence-gap checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -277,7 +283,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Add an SEC evidence-gap result to the existing holding check for stale or missing company filings. Reuse the current packet and in-app alerts, keep it distinct from deterioration or thesis invalidation, and deduplicate by scoped snapshot, issuer and source. Keep scheduling for a later checkpoint.
+1. Reuse the reserved VTI quote slot in the bounded Dashboard scan to price an existing VTI position for otherwise eligible company proposals when the independent fund decision abstains before requesting a quote. Preserve the existing acquisition cap and avoid retries when VTI was already requested.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

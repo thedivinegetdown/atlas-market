@@ -92,6 +92,21 @@ describe('Owner portfolio input presentation', () => {
     expect(container.textContent).toContain('Quote 400 USD from test-feed')
   })
 
+  it('shows a stale filing as missing evidence rather than a change in fundamentals', async () => {
+    vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ notificationStatus: 'created',
+      monitoring: { symbol: 'AAPL', status: 'EVIDENCE_UNAVAILABLE', limitations: [], event: null, asOf: '2026-11-30T18:00:00.000Z',
+        evidenceGap: { status: 'STALE', filingAgeDays: 142, reasons: ['The latest SEC filings fall outside the current evidence window.'] } } })
+    container = document.createElement('div')
+    root = createRoot(container)
+    act(() => root.render(<LongTermHoldingChecks holdings={[{ symbol: 'AAPL' }]} />))
+    await act(async () => button('Check filing changes').click())
+    const result = container.querySelector('[aria-label="Fundamental check result"]')
+    expect(result.textContent).toContain('The latest SEC filings fall outside the current evidence window.')
+    expect(result.textContent).toContain('Atlas could not assess financial changes from this evidence.')
+    expect(result.textContent).toContain('Latest supported filing age 142 days.')
+    expect(result.querySelector('time').dateTime).toBe('2026-11-30T18:00:00.000Z')
+  })
+
   it('runs a separate company concentration check on request', async () => {
     const check = vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ notificationStatus: 'created',
       monitoring: { symbol: 'AAPL', checkType: 'concentration', status: 'ABOVE_LIMIT', allocation: { currentPercent: 50, limitPercent: 25 }, limitations: [],

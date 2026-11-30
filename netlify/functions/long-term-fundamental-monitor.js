@@ -10,7 +10,8 @@ import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceR
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createInvestmentThesisRepository } from '../../lib/research/investmentThesisRepository.js'
-import { buildCompanyConcentrationMonitor, buildCompanyValuationMonitor, buildLongTermFundamentalMonitor, buildVtiAllocationMonitor } from '../../lib/research/longTermFundamentalMonitor.js'
+import { buildCompanyConcentrationMonitor, buildCompanyValuationMonitor, buildFundamentalEvidenceGap,
+  buildLongTermFundamentalMonitor, buildVtiAllocationMonitor } from '../../lib/research/longTermFundamentalMonitor.js'
 import { getValuationAssumptions } from '../../lib/research/valuationAssumptions.js'
 import { buildValuationAnalysis } from '../../lib/research/valuationEngine.js'
 import { createInAppNotification, createInAppNotificationRepository } from '../../lib/system/inAppNotificationService.js'
@@ -91,15 +92,19 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
         : { fundamentalEvidence: await fundamentalService.read(symbol), filingDocumentEvidence: null }
       const packet = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
       monitoring = buildLongTermFundamentalMonitor({ packet, filingEvidence: research.filingDocumentEvidence, reviewedVersion, generatedAt: clock() })
+      const evidenceGap = !monitoring.event && buildFundamentalEvidenceGap(packet, issuer)
+      if (evidenceGap) monitoring = { ...monitoring, symbol, evidenceGap }
     }
-    const event = monitoring.event
+    const evidenceGap = monitoring.evidenceGap
+    const event = monitoring.event ?? (typeof record.id === 'string' && record.id ? evidenceGap : null)
     if (!event) return { monitoring, notificationStatus: 'NO_NOTIFICATION', manualCheck: true }
     const notifications = notificationRepository ?? createInAppNotificationRepository({ database: repository })
     const preferences = preferenceRepository ?? createNotificationPreferenceRepository({ database: repository })
-    const sourceId = allocationCheck ? record.id : event.accessionNumber
-    const reference = allocationCheck ? { snapshotId: sourceId }
-      : valuationCheck ? { snapshotId: record.id, accessionNumber: sourceId, model: monitoring.valuationReview.assumptionProfileVersion }
-        : { accessionNumber: sourceId }
+    const sourceId = allocationCheck || evidenceGap ? record.id : event.accessionNumber
+    const reference = evidenceGap ? { snapshotId: sourceId, source: evidenceGap.source }
+      : allocationCheck ? { snapshotId: sourceId }
+        : valuationCheck ? { snapshotId: record.id, accessionNumber: sourceId, model: monitoring.valuationReview.assumptionProfileVersion }
+          : { accessionNumber: sourceId }
     const digest = createHash('sha256').update(JSON.stringify({ ...scope, symbol, eventType: event.kind, ...reference })).digest('hex')
     const prefix = allocationCheck ? LONG_TERM_HOLDING_ALERT_PREFIXES.allocation : LONG_TERM_HOLDING_ALERT_PREFIXES.fundamental
     const quoteMessage = allocationCheck || valuationCheck
@@ -111,7 +116,8 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
       id: prefix + digest.slice(0, 32), tenantContext, userId: user.id, category: 'strategy research',
       severity: event.severity, title: concentrationCheck ? symbol + ' concentration above limit'
         : valuationCheck ? symbol + ' modeled valuation range needs review'
-          : vtiCheck ? 'VTI allocation above target' : symbol + ' fundamental evidence needs review', message,
+          : vtiCheck ? 'VTI allocation above target'
+            : evidenceGap ? symbol + ' SEC evidence gap' : symbol + ' fundamental evidence needs review', message,
       sourceEventReference: { eventType: event.kind, id: sourceId }, createdAt: monitoring.asOf,
     }, preferences: await preferences.getPreferences(user.id) }, { repository: notifications, emitEvent: false, now: new Date(monitoring.asOf) })
     return { monitoring, notificationStatus: notification.status, manualCheck: true }

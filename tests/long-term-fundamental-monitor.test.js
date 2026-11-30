@@ -113,6 +113,49 @@ describe('long-term fundamental monitoring', () => {
     expect(noPosition.fundamentalService.read).not.toHaveBeenCalled()
   })
 
+  it('distinguishes SEC outages and stale filings from investment deterioration and deduplicates by snapshot', async () => {
+    const configured = companyOptions()
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const request = event()
+    const unavailable = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, generatedAt: ALLOCATION_TIME,
+      acquisition: { submissions: { ok: false, code: 'sec_rate_limited' }, companyFacts: { ok: false, code: 'sec_rate_limited_without_retry' } } })
+    const stale = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, generatedAt: ALLOCATION_TIME, acquisition: appleAcquisitionFixture() })
+    configured.fundamentalService.read.mockResolvedValue(unavailable)
+    const first = JSON.parse((await handler(request)).body).data
+    expect(first).toMatchObject({ notificationStatus: 'created', monitoring: { status: 'EVIDENCE_UNAVAILABLE', event: null,
+      evidenceGap: { kind: 'SEC_FUNDAMENTAL_EVIDENCE_GAP', status: 'UNAVAILABLE', source: 'SEC EDGAR' } } })
+    configured.fundamentalService.read.mockResolvedValue(stale)
+    expect(JSON.parse((await handler(request)).body).data).toMatchObject({ notificationStatus: 'duplicate',
+      monitoring: { status: 'EVIDENCE_UNAVAILABLE', event: null, evidenceGap: { status: 'STALE', filingAgeDays: stale.freshness.ageDays } } })
+    const oldRecord = await configured.accountContextRepository.getLatest.mock.results[0].value
+    configured.accountContextRepository.getLatest.mockResolvedValue({ ...oldRecord, id: 'new-roth-snapshot' })
+    expect(JSON.parse((await handler(request)).body).data.notificationStatus).toBe('created')
+    const alerts = configured.notificationRepository.create.mock.calls.map(([alert]) => alert)
+    expect(alerts[0]).toMatchObject({ title: 'AAPL SEC evidence gap', sourceEventReference: {
+      eventType: 'SEC_FUNDAMENTAL_EVIDENCE_GAP', id: 'reviewed-roth-snapshot',
+    }, tenantScope: { organizationId: 'org-a', userId: user.id }, brokerExecution: false, externalDelivery: false })
+    expect(alerts[1].id).toBe(alerts[0].id)
+    expect(alerts[2].id).not.toBe(alerts[0].id)
+    expect(configured.fundamentalService.read).toHaveBeenCalledTimes(3)
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+  })
+
+  it('withholds SEC gap notifications for another issuer, incomplete metrics alone and disabled preferences', async () => {
+    const configured = companyOptions()
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const packet = makePacket()
+    const unavailable = { ...packet, status: 'UNAVAILABLE', identity: { valid: false } }
+    configured.fundamentalService.read.mockResolvedValue({ ...unavailable, issuer: { cik: '0000789019' } })
+    expect(JSON.parse((await handler(event())).body).data.notificationStatus).toBe('NO_NOTIFICATION')
+    configured.fundamentalService.read.mockResolvedValue({ ...packet, status: 'DEGRADED', issues: ['missing_revenue'] })
+    expect(JSON.parse((await handler(event())).body).data.notificationStatus).toBe('NO_NOTIFICATION')
+    configured.fundamentalService.read.mockResolvedValue(unavailable)
+    configured.preferenceRepository.getPreferences.mockResolvedValue({ categories: { 'strategy research': { enabled: false } } })
+    expect(JSON.parse((await handler(event())).body).data).toMatchObject({ notificationStatus: 'suppressed',
+      monitoring: { event: null, evidenceGap: { status: 'UNAVAILABLE' } } })
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
   it('uses the scoped snapshot and one identity-bound quote per VTI check, deduplicating across quotes', async () => {
     const configured = allocationOptions()
     const handler = createLongTermFundamentalMonitorHandler(configured)

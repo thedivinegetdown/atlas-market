@@ -166,6 +166,9 @@ export function LongTermHoldingChecks({ holdings = [] }) {
         {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.
         {' '}<a href={evidence.valuationReview.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a></p> : null}
       {evidence.event ? <ul>{evidence.event.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
+      {evidence.evidenceGap ? <p>{evidence.evidenceGap.reasons[0]} Atlas could not assess financial changes from this evidence.
+        {evidence.evidenceGap.filingAgeDays != null ? <> Latest supported filing age {evidence.evidenceGap.filingAgeDays} days.</> : null}
+        {' '}Checked <time dateTime={evidence.asOf}>{new Date(evidence.asOf).toLocaleString()}</time>.</p> : null}
       {evidence.event?.sourceUrl ? <a href={evidence.event.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a> : null}
       {evidence.limitations.length ? <ul>{evidence.limitations.map((item) => <li key={item}>{item}</li>)}</ul> : null}
     </div> : null}
