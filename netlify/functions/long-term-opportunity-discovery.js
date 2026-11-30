@@ -6,18 +6,17 @@ import { acquireLongTermVtiMark } from '../../lib/intelligence/longTermRecommend
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
-import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS } from '../../lib/market/longTermWatchlist.js'
+import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../lib/market/longTermWatchlist.js'
 import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 const ACCOUNT_ID = 'fidelity-roth-ira'
 const DECISION_DOMAIN = 'LONG_TERM_INVESTMENT'
-const MAX_CANDIDATES = 3
 const MINIMUM_OBSERVED_VOLUME = 100_000
 
 function requestedSymbols(value) {
   const symbols = value == null || value === '' ? DEFAULT_LONG_TERM_RESEARCH_SYMBOLS : String(value).split(',').map((item) => item.trim().toUpperCase()).filter(Boolean)
-  if (!symbols.length || symbols.length > MAX_CANDIDATES || new Set(symbols).size !== symbols.length) return null
+  if (!symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS || new Set(symbols).size !== symbols.length) return null
   return symbols.every((symbol) => /^[A-Z]{1,5}$/.test(symbol)) ? symbols : null
 }
 
@@ -49,7 +48,7 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
       return { ok: false, statusCode: 400, error: { code: 'unsupported_discovery_parameters', message: 'custom scores, policies and recommendations are not accepted' } }
     }
     const symbols = requestedSymbols(query.symbols)
-    if (!symbols) return { ok: false, statusCode: 400, error: { code: 'invalid_discovery_universe', message: `provide one to ${MAX_CANDIDATES} unique ticker symbols` } }
+    if (!symbols) return { ok: false, statusCode: 400, error: { code: 'invalid_discovery_universe', message: `provide one to ${MAX_LONG_TERM_RESEARCH_SYMBOLS} unique ticker symbols` } }
     const unsupported = symbols.find((symbol) => !supportsLongTermFundAllocation(symbol)
       && getFundamentalIssuerRecord(symbol)?.supportState !== FUNDAMENTAL_SUPPORT_STATES.SUPPORTED)
     if (unsupported) return { ok: false, statusCode: 400, error: { code: 'unsupported_discovery_issuer', message: `${unsupported} is not enabled for long-term discovery` } }
@@ -85,7 +84,7 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
         && Number.isFinite(holding.quantity) && holding.quantity > 0),
     })) })
     return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity }, requestedSymbols: symbols,
-      readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_CANDIDATES,
+      readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_LONG_TERM_RESEARCH_SYMBOLS,
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
   }, { allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-opportunity-discovery', env, ...options })
 }

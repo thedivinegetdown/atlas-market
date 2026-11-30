@@ -293,6 +293,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The next suggested review is 90 days after the immutable Owner review timestamp. Legacy stored versions use their persisted record creation time when available. A draft date never starts the clock. The planning cadence creates no notifications, writes or recommendation eligibility and does not alter the timestamp used by thesis invalidation.
 - Focused validation passed 77 tests across nine suites. The final thesis engine and presentation rerun passed eight tests covering due-date boundaries, legacy history, evidence gaps and read-only behavior. Full `ci:verify` passed every stage with 23 lint warnings within baseline. The historical thesis checkpoint is the commit introducing this entry.
 
+## Phases 8 and 11 — Owner selection in bounded discovery
+
+- The Dashboard lets the Owner choose up to three symbols from existing supported company issuer records and VTI. VTI, AAPL and MSFT remain the defaults. The read-only endpoint enforces the same maximum and rejects unsupported or duplicate requests before acquisition. QQQ remains available in Research and SPCX remains research-only.
+- Selection alone does not request data. Changing symbols clears the previous result. Issuers without a qualified valuation, reviewed thesis and required context remain subject to the same abstention rules.
+- Focused validation passed 43 tests across six suites, including selection bounds, no automatic fetch, tenant scope, plan eligibility and quote reuse. Targeted lint and full `ci:verify` passed, with 23 warnings within baseline. The discovery-selector checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -301,7 +307,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Let the Owner choose the bounded set of verified securities from the existing Dashboard evaluation. Keep the three-symbol cap, default to VTI/AAPL/MSFT, and maintain the current eligibility and rate boundaries.
+1. Extend valuation evidence for the next supported company only after grounding a suitable model in authoritative filings. Start with a research-only NVDA scenario, keep versioned assumptions explicit and preserve the existing recommendation eligibility gates.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

@@ -39,6 +39,29 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).not.toContain('qualified ·')
   })
 
+  it('lets the Owner swap verified research symbols without exceeding the cap or starting an automatic request', async () => {
+    const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue({
+      evaluatedCount: 2, qualified: [], watch: [], blocked: [],
+    })
+    const view = render(<LongTermOpportunityPanel />)
+    const option = (symbol) => view.querySelector(`input[value="${symbol}"]`)
+    expect(option('SPCX')).toBeNull()
+    expect(option('QQQ')).toBeNull()
+    expect(option('VTI').checked).toBe(true)
+    expect(option('NVDA').disabled).toBe(true)
+    act(() => option('MSFT').click())
+    expect(option('NVDA').disabled).toBe(false)
+    act(() => option('NVDA').click())
+    expect(option('MSFT').disabled).toBe(true)
+    expect(request).not.toHaveBeenCalled()
+    await act(async () => view.querySelector('button').click())
+    expect(request).toHaveBeenCalledExactlyOnceWith(['VTI', 'AAPL', 'NVDA'])
+    expect(view.textContent).toContain('2 company candidates')
+    act(() => option('NVDA').click())
+    expect(view.textContent).not.toContain('2 company candidates')
+    expect(request).toHaveBeenCalledOnce()
+  })
+
   it('uses an authenticated GET request with only the bounded symbol universe', async () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true,
       data: { longTermOpportunityDiscovery: { evaluatedCount: 0, qualified: [], watch: [], blocked: [] } } }) }))

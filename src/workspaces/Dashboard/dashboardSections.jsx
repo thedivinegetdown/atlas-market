@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
+import { FUNDAMENTAL_ISSUERS, FUNDAMENTAL_SUPPORT_STATES } from '../../../lib/research/fundamentalIssuerRegistry.js'
+import { VTI_IDENTITY } from '../../../lib/research/fundEvidenceRegistry.js'
 import { AlertsPanel, DiagnosticsPanel, MarketOverviewPanel, PortfolioSummaryPanel, WatchlistPanel } from '../../components/panels.jsx'
 import { MetricCard, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useDailyBriefing } from '../../hooks/useDailyBriefing.js'
@@ -7,6 +10,7 @@ import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const DISCOVERY_SYMBOLS = [VTI_IDENTITY, ...FUNDAMENTAL_ISSUERS.filter(({ supportState }) => supportState === FUNDAMENTAL_SUPPORT_STATES.SUPPORTED)]
 
 function useOpportunityClock(discovery) {
   const [now, setNow] = useState(Date.now)
@@ -76,12 +80,17 @@ function LongTermHoldingReviews({ reviews, now }) {
 
 export function LongTermOpportunityPanel({ state } = {}) {
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
+  const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const resolved = state ?? liveState
+  function changeSymbol(symbol, selected) {
+    setSymbols((current) => selected ? [...current, symbol] : current.filter((entry) => entry !== symbol))
+    setLiveState({ isLoading: false, discovery: null, error: null })
+  }
   async function discover() {
-    if (resolved.isLoading) return
+    if (resolved.isLoading || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
     setLiveState({ isLoading: true, discovery: null, error: null })
     try {
-      const discovery = await workspaceApiClient.getLongTermOpportunityDiscovery()
+      const discovery = await workspaceApiClient.getLongTermOpportunityDiscovery(symbols)
       setLiveState({ isLoading: false, discovery, error: null, receivedAt: Date.now() })
     } catch (error) {
       setLiveState({ isLoading: false, discovery: null, error: error instanceof Error ? error.message : 'Long-term opportunity research is unavailable' })
@@ -91,7 +100,16 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
     <p>Atlas evaluates a bounded verified issuer set only when requested. Missing evidence blocks ranking; this does not scan the market continuously.</p>
-    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
+    {!state ? <details><summary>Choose research symbols ({symbols.length} of {MAX_LONG_TERM_RESEARCH_SYMBOLS})</summary>
+      <fieldset disabled={resolved.isLoading}><legend>Choose up to {MAX_LONG_TERM_RESEARCH_SYMBOLS} verified symbols</legend><ul>
+        {DISCOVERY_SYMBOLS.map(({ symbol, issuer }) => <li key={symbol}><label>
+          <input type="checkbox" value={symbol} checked={symbols.includes(symbol)}
+            disabled={!symbols.includes(symbol) && symbols.length >= MAX_LONG_TERM_RESEARCH_SYMBOLS}
+            onChange={(event) => changeSymbol(symbol, event.target.checked)} /> {symbol} · {issuer}
+        </label></li>)}
+      </ul></fieldset>
+    </details> : null}
+    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} />
