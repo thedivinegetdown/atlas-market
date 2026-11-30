@@ -263,6 +263,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Company forward observation requests the same verified listing and requires both marks to agree on provider, MIC and currency. Older records remain readable. A record lacking decision-time MIC or USD evidence cannot append a performance observation. The default adapter requires a configured identity-capable quote source for this path. Provider entitlements and production configuration were not changed or tested.
 - Focused validation passed 79 tests. A final 12-test authenticated-composer rerun passed with a specific regression that Save Review refuses the mismatched listing before persistence. Targeted lint passed. Full `ci:verify` passed configuration, API inventory, the full suite, lint, build, performance and safety scans. Lint reported 23 warnings within the 26-warning baseline. The quote-identity checkpoint is the commit introducing this entry.
 
+## Phases 6, 8 and 11 — Dashboard reviews for held companies
+
+- The existing Owner-triggered Dashboard check surfaces review-eligible HOLD, REDUCE and SELL for evaluated positions in the current Owner-reported Roth snapshot. The existing scoped GET reads the account once, uses the same three-symbol maximum and adds no quote or SEC acquisitions. Holding reviews remain separate from the purchase ranking. A quote that expires before the combined response cannot produce a holding review.
+- The cards show the policy reason, quote source, listing and observation time. Proposed sale shares, estimated proceeds and any minimum sale price appear only when supported by the deterministic policy. A SELL with unavailable exact sizing shows the reason and a Research link. Research retains the existing Human Save Review and has the current decision controls.
+- Focused validation passed 61 tests across eight suites. The final three touched suites passed all 20 tests, including HOLD, REDUCE, scoped SELL, missing sizing, and expiry. Targeted lint and full `ci:verify` passed, with 23 warnings within the 26-warning baseline. Browser, live quote and production acceptance remain pending. The Dashboard holding-review checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -271,9 +277,8 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Surface review-eligible HOLD, REDUCE and SELL for scoped held companies in the existing Owner Dashboard after the same bounded evaluation. Keep purchase ranking and holding reviews distinct, show proposed shares and estimated proceeds only when the policy supplies them, and expire stale results before display.
-2. Add a bounded check of explicitly reported missing or stale evidence for saved long-term holdings. Reuse the existing monitor, separate provider unavailability from a change in investment quality, and deduplicate by scoped snapshot and evidence source. Keep scheduling for a later checkpoint.
+1. Add an SEC evidence-gap result to the existing holding check for stale or missing company filings. Reuse the current packet and in-app alerts, keep it distinct from deterioration or thesis invalidation, and deduplicate by scoped snapshot, issuer and source. Keep scheduling for a later checkpoint.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
-3. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
-4. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.
-5. Add refreshed authoritative fund holdings, aligned complete holdings overlap, and a qualified ETF decision policy.
+2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
+3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.
+4. Add refreshed authoritative fund holdings, aligned complete holdings overlap, and a qualified ETF decision policy.

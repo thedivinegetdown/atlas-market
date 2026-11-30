@@ -130,4 +130,32 @@ describe('long-term opportunity discovery API', () => {
     expect(discovery.blocked[0]).toMatchObject({ symbol: 'AAPL', rankingScore: null })
     expect(discovery.blocked[0].blockers.map((item) => item.stage)).toEqual(['riskLiquidity', 'portfolioCompatibility'])
   })
+
+  it('includes a scoped held-company sale review without treating it as a ranked purchase', async () => {
+    const snapshot = { ...composed('AAPL').accountContext, holdings: [{ symbol: 'AAPL', quantity: 1 }],
+      asOfDate: '2026-11-29', evidenceClassification: 'OWNER_REPORTED_UNVERIFIED', boundaries: { brokerageConnected: false, liveBrokerExecution: 'NEVER' } }
+    const decisionComposer = vi.fn(async ({ symbol }) => {
+      const candidate = composed(symbol, 'SELL')
+      return { ...candidate, valuation: null, intelligence: { ...candidate.intelligence,
+        price: { ...candidate.intelligence.price, value: 140, currency: 'USD', mic: 'XNAS', dataStatus: 'LIVE', source: 'fixture-provider' },
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', side: 'SELL', proposedShareQuantity: 1, proposedAmountUsd: 140 },
+        actionReasons: ['The reviewed annual operating-distress rule triggered.'] } }
+    })
+    const configured = options({ decisionComposer })
+    configured.accountContextRepository.getLatest.mockResolvedValue({ id: 'scoped-portfolio', payload: { snapshot } })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const request = event({ symbols: 'AAPL,MSFT' })
+    const combined = JSON.parse((await handler(request)).body).data.longTermOpportunityDiscovery
+    expect(combined.holdingReviews).toMatchObject([{ symbol: 'AAPL', recommendation: 'SELL',
+      plannedSale: { proposedShareQuantity: 1, estimatedGrossProceedsUsd: 140, minimumPriceUsd: null },
+      reasons: ['The reviewed annual operating-distress rule triggered.'] }])
+    expect(combined.blocked.map(({ symbol }) => symbol)).toEqual(['MSFT'])
+    expect(combined.qualified).toEqual([])
+    expect(combined.evaluatedCount).toBe(2)
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
+    expect(decisionComposer).toHaveBeenCalledTimes(2)
+
+    const expiredHandler = createLongTermOpportunityDiscoveryHandler({ ...configured, clock: () => '2026-11-29T12:02:00Z' })
+    expect(JSON.parse((await expiredHandler(request)).body).data.longTermOpportunityDiscovery.holdingReviews).toEqual([])
+  })
 })

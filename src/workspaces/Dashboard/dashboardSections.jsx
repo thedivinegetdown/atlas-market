@@ -38,6 +38,21 @@ function FundAllocationOpportunity({ decision }) {
   </section>
 }
 
+function LongTermHoldingReviews({ reviews }) {
+  if (!reviews?.length) return null
+  return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, plannedSale, reasons, sizingLimitation }) => <li key={symbol}>
+    <strong>{symbol} · {display(recommendation)}</strong>
+    {reasons[0] ? <p>{reasons[0]}</p> : null}
+    {plannedSale ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
+      {plannedSale.minimumPriceUsd ? <> Minimum price {usd.format(plannedSale.minimumPriceUsd)}.</> : null}
+      {plannedSale.afterIssuerAllocationPercent != null ? <> Estimated direct allocation {plannedSale.afterIssuerAllocationPercent}% after the proposed reduction.</> : null}
+    </p> : sizingLimitation ? <p>{sizingLimitation}</p> : null}
+    <p>Quote {usd.format(price.value)} from {price.source} on {price.mic} at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.
+      {' '}Expires <time dateTime={price.expiresAt}>{new Date(price.expiresAt).toLocaleTimeString()}</time>.</p>
+    <a href={`/research/${symbol}`}>Open {symbol} Research</a>
+  </li>)}</ul></section>
+}
+
 export function LongTermOpportunityPanel({ state } = {}) {
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
   const resolved = state ?? liveState
@@ -57,14 +72,16 @@ export function LongTermOpportunityPanel({ state } = {}) {
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} />
-      <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked</strong> from {discovery.evaluatedCount} company candidates.</p>
+      <LongTermHoldingReviews reviews={discovery.holdingReviews} />
+      <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked
+        {discovery.holdingReviews?.length ? ` · ${discovery.holdingReviews.length} holding reviews` : ''}</strong> from {discovery.evaluatedCount} company candidates.</p>
       <div className="analytics-columns">
         <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} />
         <LongTermCandidateList title="Watch" candidates={discovery.watch} />
         <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} blocked />
       </div>
     </> : <p>Long-term discovery has not been run from this Dashboard session.</p>}
-    <p><strong>Authority boundary:</strong> research ranking only; human review required; no recommendation authority, broker connection, order submission, or automatic execution; live broker execution NEVER.</p>
+    <p>Review proposals in Research before deciding whether to act manually in Fidelity. Atlas keeps live broker execution disabled.</p>
   </WorkspacePanel>
 }
 

@@ -36,6 +36,29 @@ describe('bounded long-term opportunity discovery', () => {
     expect(result.watch.every((item) => item.rankingScore !== null)).toBe(true)
   })
 
+  it('keeps verified held-company HOLD and REDUCE reviews outside the purchase ranking', () => {
+    function holding(symbol, action, sizing) {
+      const entry = candidate(symbol, action)
+      return { ...entry, ownerHoldingPresent: true, fundamentalEvidence: { ...entry.fundamentalEvidence, identity: { valid: true } },
+        decision: { ...entry.decision, symbol, sizing,
+          price: { ...entry.decision.price, value: 400, mic: 'XNAS', currency: 'USD', source: 'fixture-provider', dataStatus: 'LIVE' } } }
+    }
+    const hold = holding('AAPL', 'HOLD', { status: 'WITHHELD', reason: 'No current trim or add aligns with the policy.' })
+    const reduce = holding('MSFT', 'REDUCE', { status: 'OWNER_REPORTED_CONTEXT', side: 'SELL', limitPriceUsd: 375,
+      proposedAmountUsd: 100, proposedShareQuantity: 0.25, afterIssuerAllocationPercent: 23 })
+    const result = screen({ candidates: [hold, reduce] })
+    expect(result.qualified).toEqual([])
+    expect(result.watch).toEqual([])
+    expect(result.holdingReviews).toMatchObject([
+      { symbol: 'AAPL', recommendation: 'HOLD', plannedSale: null, sizingLimitation: 'No current trim or add aligns with the policy.' },
+      { symbol: 'MSFT', recommendation: 'REDUCE', plannedSale: { proposedShareQuantity: 0.25, estimatedGrossProceedsUsd: 100,
+        minimumPriceUsd: 375, afterIssuerAllocationPercent: 23 } },
+    ])
+    const unauthorized = screen({ candidates: [{ ...reduce, ownerHoldingPresent: false },
+      { ...hold, fundamentalEvidence: { ...hold.fundamentalEvidence, identity: { valid: false } } }] })
+    expect(unauthorized.holdingReviews).toEqual([])
+  })
+
   it('blocks missing evidence and never assigns it a ranking score', () => {
     const missing = candidate('MSFT', 'BUY', { valuation: { status: 'INSUFFICIENT_EVIDENCE' }, liquidityEvidence: null })
     const result = screen({ candidates: [missing, candidate('SPCX', 'BUY')] })

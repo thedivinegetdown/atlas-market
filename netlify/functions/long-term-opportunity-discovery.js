@@ -1,7 +1,7 @@
 import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermOpportunityDiscovery.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
-import { buildLongTermFundDecision } from '../../lib/intelligence/longTermDecisionIntelligence.js'
+import { buildLongTermFundDecision, validateAccountContext } from '../../lib/intelligence/longTermDecisionIntelligence.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
@@ -56,6 +56,7 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
       accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
     const accounts = accountContextRepository ?? createInvestmentAccountContextRepository({ database: repository })
     const accountRecord = await accounts.getLatest({ scope })
+    const snapshot = accountRecord?.payload?.snapshot
     const candidates = []
     const fundSymbol = symbols.find(supportsLongTermFundAllocation)
     const fundEvaluation = fundSymbol ? await composeLongTermDecision({ symbol: fundSymbol, scope, repository, accountRecord }) : null
@@ -73,7 +74,11 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
       && !(Date.parse(fundDecision.price?.expiresAt) >= Date.parse(generatedAt))
       ? buildLongTermFundDecision({ fundEvidence: fundEvaluation.fundEvidence, mark: fundDecision.price,
         accountContext: fundEvaluation.accountContext, generatedAt }) : fundDecision
-    const discovery = buildLongTermOpportunityDiscovery({ candidates, generatedAt })
+    const ownerHoldings = validateAccountContext(snapshot, generatedAt) ? snapshot.holdings : []
+    const discovery = buildLongTermOpportunityDiscovery({ generatedAt, candidates: candidates.map((candidate) => ({
+      ...candidate, ownerHoldingPresent: ownerHoldings.some((holding) => holding?.symbol === candidate.symbol
+        && Number.isFinite(holding.quantity) && holding.quantity > 0),
+    })) })
     return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity }, requestedSymbols: symbols,
       readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_CANDIDATES,
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }

@@ -28,7 +28,7 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).toContain('MSFT · WAIT')
     expect(view.textContent).toContain('Blocked: riskLiquidity')
     expect(view.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
-    expect(view.textContent).toContain('live broker execution NEVER')
+    expect(view.textContent).toContain('live broker execution disabled')
   })
 
   it('shows an explicit unavailable state without fabricating candidates', async () => {
@@ -66,5 +66,21 @@ describe('Owner long-term opportunity presentation', () => {
     expect(allocation.querySelector('a[href="/research/VTI"]')).not.toBeNull()
     expect(view.textContent).toContain('$45.00 proposed · 0.3 shares · limit $150.00')
     expect(view.textContent).toContain('2 company candidates')
+  })
+
+  it('shows the held-company reason, sale terms and source inside the existing opportunity workflow', () => {
+    const price = { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' }
+    const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2, qualified: [], watch: [], blocked: [],
+      holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', price, reasons: ['Allocation exceeds the reviewed limit.'],
+        plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370, afterIssuerAllocationPercent: 25 } },
+      { symbol: 'MSFT', recommendation: 'SELL', price, reasons: ['The reviewed thesis no longer holds.'], plannedSale: null,
+        sizingLimitation: 'Review the reported share quantity in Fidelity.' }] } }} />)
+    expect(view.textContent).toContain('AAPL · REDUCE')
+    expect(view.textContent).toContain('0.25 shares · estimated gross proceeds $100.00')
+    expect(view.textContent).toContain('Minimum price $370.00')
+    expect(view.textContent).toContain('MSFT · SELL')
+    expect(view.textContent).toContain('Review the reported share quantity in Fidelity.')
+    expect(view.querySelectorAll('time')).toHaveLength(4)
+    expect(view.querySelectorAll('a[href="/research/MSFT"]')).toHaveLength(1)
   })
 })
