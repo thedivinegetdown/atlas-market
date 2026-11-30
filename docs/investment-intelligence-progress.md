@@ -287,6 +287,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Expiry uses the server deadline and a local timer. It initiates no data acquisition. Timer callbacks are cleaned up when results change or the view is unmounted. Server-side decision eligibility and Human Save Review remain the authority.
 - Focused validation passed 42 tests across six suites. The final six Dashboard tests passed with a simulated clock, including staggered expiry, absent expiry and no automatic fetch. Full `ci:verify` passed all stages with 23 warnings against the 26-warning baseline. The Dashboard expiry checkpoint is the commit introducing this entry.
 
+## Phases 4 and 11 — Historical thesis and planning review date
+
+- Symbol Research keeps a previously reviewed thesis timestamp and saved invalidation criteria available if the current financial or valuation evidence is insufficient. This is historical display from the existing scoped history, with current evidence still required for Human Save Review.
+- The next suggested review is 90 days after the immutable Owner review timestamp. Legacy stored versions use their persisted record creation time when available. A draft date never starts the clock. The planning cadence creates no notifications, writes or recommendation eligibility and does not alter the timestamp used by thesis invalidation.
+- Focused validation passed 77 tests across nine suites. The final thesis engine and presentation rerun passed eight tests covering due-date boundaries, legacy history, evidence gaps and read-only behavior. Full `ci:verify` passed every stage with 23 lint warnings within baseline. The historical thesis checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -295,7 +301,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Keep the historical reviewed investment thesis visible when current research evidence is unavailable. Show the next planning review date from the immutable review timestamp. Preserve current evidence requirements, original decision dates and the existing Save Review rules.
+1. Let the Owner choose the bounded set of verified securities from the existing Dashboard evaluation. Keep the three-symbol cap, default to VTI/AAPL/MSFT, and maintain the current eligibility and rate boundaries.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

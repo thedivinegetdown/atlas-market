@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
-import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesisEngine.js'
+import { buildStructuredInvestmentThesis, getInvestmentThesisReviewSchedule } from '../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
@@ -16,6 +16,16 @@ const filingEvidence = () => buildFilingDocumentEvidence({ identity: { ...APPLE_
   documentResult: { ok: true, text: appleAnnualFilingHtmlFixture(), sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm', retrievedAt: RETRIEVED_AT } })
 
 describe('structured investment thesis', () => {
+  it('anchors the planning cadence to the actual saved review across legacy records', () => {
+    const reviewedAt = '2026-11-29T20:00:00.000Z'
+    const dueAt = '2027-02-27T20:00:00.000Z'
+    const reviewed = { payload: { reviewedAt, thesis: { createdAt: '2026-11-24T20:00:00.000Z' } } }
+    expect(getInvestmentThesisReviewSchedule(reviewed, Date.parse(dueAt) - 1)).toEqual({ reviewedAt, dueAt, intervalDays: 90, due: false })
+    expect(getInvestmentThesisReviewSchedule({ created_at: reviewedAt }, Date.parse(dueAt))).toEqual({ reviewedAt, dueAt, intervalDays: 90, due: true })
+    expect(getInvestmentThesisReviewSchedule(reviewed, Date.parse(reviewedAt) - 1)).toBeNull()
+    expect(getInvestmentThesisReviewSchedule({ payload: { thesis: { createdAt: reviewedAt } } }, Date.parse(dueAt))).toBeNull()
+  })
+
   it('separates verified facts, deterministic interpretations, risks and research gaps', () => {
     const thesis = buildStructuredInvestmentThesis(inputs())
     expect(thesis).toMatchObject({ status: 'DRAFT_EVIDENCE_ONLY', thesisType: 'LONG_TERM_INVESTMENT',

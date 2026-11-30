@@ -30,6 +30,7 @@ afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('Investment thesis Human Save Review', () => {
@@ -65,7 +66,7 @@ describe('Investment thesis Human Save Review', () => {
     renderWorkspace({ initialInvestmentThesisHistory: [{ id: 'prior-version', payload: { symbol: 'AAPL', reviewedAt: '2026-11-28T18:00:00.000Z' } }] })
 
     expect(container.querySelector('#investment-thesis').textContent).toContain('1 immutable reviewed version')
-    expect(container.querySelector('#investment-thesis').textContent).toContain('Latest reviewed version:')
+    expect(container.querySelector('#investment-thesis').textContent).toContain('Latest reviewed version')
     expect(save).not.toHaveBeenCalled()
     act(() => button('Save Review').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     await act(async () => button('Confirm Save Review').dispatchEvent(new MouseEvent('click', { bubbles: true })))
@@ -73,6 +74,24 @@ describe('Investment thesis Human Save Review', () => {
     expect(save).toHaveBeenCalledTimes(1)
     expect(container.querySelector('#investment-thesis [role="alert"]').textContent).toContain('evidence changed')
     expect(container.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('keeps the saved review date and invalidation criteria visible when current evidence is unavailable', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-01T20:00:00Z'))
+    const save = vi.spyOn(workspaceApiClient, 'saveReviewedInvestmentThesis').mockResolvedValue(null)
+    renderWorkspace({ initialFundamentalEvidence: null, initialInvestmentThesisHistory: [{ id: 'reviewed-version', payload: {
+      symbol: 'AAPL', reviewedAt: '2026-11-29T20:00:00.000Z', thesis: { invalidationCriteria: [
+        { key: 'losses', condition: 'Combined operating losses and negative cash flow require review.' },
+      ] },
+    } }] })
+    const panel = container.querySelector('#investment-thesis')
+    expect(panel.textContent).toContain('INSUFFICIENT EVIDENCE')
+    expect(panel.textContent).toContain('Review due since')
+    expect(panel.querySelector('time[datetime="2027-02-27T20:00:00.000Z"]')).not.toBeNull()
+    expect(panel.textContent).toContain('Combined operating losses and negative cash flow require review.')
+    expect(button('Save Review')).toBeUndefined()
+    expect(save).not.toHaveBeenCalled()
   })
 
   it('loads current-symbol version history while keeping other-symbol rows out of the presentation', async () => {

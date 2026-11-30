@@ -3,7 +3,7 @@ import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
-import { buildStructuredInvestmentThesis } from '../../../lib/research/investmentThesisEngine.js'
+import { buildStructuredInvestmentThesis, getInvestmentThesisReviewSchedule } from '../../../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
 import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
@@ -317,14 +317,35 @@ function FundEvidencePanel({ fund }) {
 }
 
 function versionTimestamp(version) {
-  return version?.payload?.reviewedAt ?? version?.payload?.thesis?.createdAt ?? version?.created_at ?? version?.createdAt ?? null
+  return version?.payload?.reviewedAt ?? version?.created_at ?? version?.createdAt ?? null
+}
+
+function SavedThesisReview({ version, now, showSavedCriteria = false }) {
+  if (!version) return null
+  const schedule = getInvestmentThesisReviewSchedule(version, now)
+  const criteria = version.payload?.thesis?.invalidationCriteria ?? []
+  return <>
+    <p>Latest reviewed version <time dateTime={versionTimestamp(version) ?? undefined}>{timestamp(versionTimestamp(version))}</time>.</p>
+    {schedule ? <p>{schedule.due ? 'Review due since' : 'Review by'} <time dateTime={schedule.dueAt}>{timestamp(schedule.dueAt)}</time>
+      {' '}under the {schedule.intervalDays}-day planning cadence.</p> : null}
+    {showSavedCriteria && Array.isArray(criteria) && criteria.length ? <details><summary>Saved thesis invalidation criteria</summary>
+      <ul>{criteria.map(({ key, condition }) => <li key={key ?? condition}>{condition}</li>)}</ul>
+    </details> : null}
+  </>
 }
 
 function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, saveError, saveResult, saving, onSaveReview }) {
   const [confirming, setConfirming] = useState(false)
+  const [now] = useState(Date.now)
+  const latestReviewed = history[0]
   if (!thesis || thesis.status !== 'DRAFT_EVIDENCE_ONLY') {
     return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
       <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — an identity-bound fundamental packet and suitable valuation are required for {symbol}.</p>
+      {latestReviewed ? <section aria-label="Saved thesis"><h3>Saved thesis</h3>
+        <p>The following review reflects previously saved evidence.</p>
+        <SavedThesisReview version={latestReviewed} now={now} showSavedCriteria />
+      </section> : null}
+      {historyError ? <p className="research-insufficient" role="alert">Reviewed-version history unavailable — {historyError}</p> : null}
     </WorkspacePanel>
   }
   return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
@@ -353,7 +374,7 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
       <div>
         <strong>Human Save Review</strong>
         <p>Saving records an immutable, tenant-scoped evidence snapshot. It does not approve an investment, create a recommendation, or authorize a trade.</p>
-        {history.length ? <small>Latest reviewed version: {timestamp(versionTimestamp(history[0]))}</small> : null}
+        <SavedThesisReview version={latestReviewed} now={now} />
       </div>
       <button type="button" disabled={saving} onClick={() => setConfirming(true)}>Save Review</button>
     </section>
