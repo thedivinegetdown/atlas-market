@@ -17,16 +17,19 @@ const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/1045810/0001045810260
 const assumptions = getValuationAssumptions('NVDA')
 
 function packet() {
-  // Both GAAP diluted EPS amounts are from Note 4 of the FY2026 10-K.
+  // Figures come from the income and cash flow statements in the FY2026 10-K.
+  const duration = (unit, latest, prior) => ({ units: { [unit]: [
+    { ...annual, start: '2025-01-27', end: '2026-01-25', val: latest },
+    { ...annual, start: '2024-01-29', end: '2025-01-26', val: prior },
+  ] } })
   const acquisition = {
     submissions: { ok: true, retrievedAt: now, data: { cik: '0001045810', name: 'NVIDIA CORP', tickers: ['NVDA'],
       filings: { recent: { form: [annual.form], accessionNumber: [annual.accn], filingDate: [annual.filed],
         reportDate: ['2026-01-25'], primaryDocument: ['nvda-20260125.htm'] } } } },
     companyFacts: { ok: true, retrievedAt: now, data: { cik: 1045810, entityName: 'NVIDIA CORP', facts: { 'us-gaap': {
-      EarningsPerShareDiluted: { units: { 'USD/shares': [
-        { ...annual, start: '2025-01-27', end: '2026-01-25', val: 4.90 },
-        { ...annual, start: '2024-01-29', end: '2025-01-26', val: 2.94 },
-      ] } },
+      EarningsPerShareDiluted: duration('USD/shares', 4.90, 2.94),
+      NetIncomeLoss: duration('USD', 120_067_000_000, 72_880_000_000),
+      NetCashProvidedByUsedInOperatingActivities: duration('USD', 102_718_000_000, 64_089_000_000),
     } } } },
   }
   return buildFundamentalEvidencePacket({ symbol: 'NVDA', identity: getSupportedFundamentalIdentity('NVDA'), acquisition, generatedAt: now })
@@ -41,6 +44,12 @@ describe('NVIDIA historical earnings scenarios', () => {
       intrinsicValueRange: { low: 44.1, base: 58.8, high: 73.5, unit: 'USD/share' },
       issues: ['historical_scenario_research_only'],
       boundaries: { decisionEligible: false, researchOnly: true, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' } })
+    expect(result.basis.operatingCashConversion.map(({ end, percent, operatingCashFlow, netIncome }) => ({
+      end, percent: Number(percent.toFixed(2)), operatingCashFlow: operatingCashFlow.value, netIncome: netIncome.value,
+    }))).toEqual([
+      { end: '2026-01-25', percent: 85.55, operatingCashFlow: 102_718_000_000, netIncome: 120_067_000_000 },
+      { end: '2025-01-26', percent: 87.94, operatingCashFlow: 64_089_000_000, netIncome: 72_880_000_000 },
+    ])
     expect(Object.values(result.scenarios).every(({ priceAssessment }) => !priceAssessment.available)).toBe(true)
   })
 
@@ -56,6 +65,19 @@ describe('NVIDIA historical earnings scenarios', () => {
     mixed.metrics.dilutedEps.history.annual[1].unit = 'USD/shares'
     mixed.metrics.dilutedEps.history.annual[1].end = '2025-02-02'
     expect(buildValuationAnalysis({ packet: mixed, assumptions }).status).toBe('INSUFFICIENT_EVIDENCE')
+  })
+
+  it('requires a common comparative filing and withholds unaligned or uninterpretable cash conversion', () => {
+    const mixed = structuredClone(packet())
+    mixed.metrics.dilutedEps.history.annual[1].accessionNumber = '0001045810-25-000023'
+    expect(buildValuationAnalysis({ packet: mixed, assumptions }).status).toBe('INSUFFICIENT_EVIDENCE')
+
+    const cash = structuredClone(packet())
+    cash.metrics.operatingCashFlow.history.annual[0].accessionNumber = '0001045810-25-000023'
+    cash.metrics.netIncome.history.annual[1].value = 0
+    const valuation = buildValuationAnalysis({ packet: cash, assumptions })
+    expect(valuation).toMatchObject({ status: 'AVAILABLE', basis: { operatingCashConversion: [] },
+      intrinsicValueRange: { base: 58.8 }, boundaries: { decisionEligible: false } })
   })
 
   it('withholds SELL even with hypothetical observations that satisfy the independent thesis exit rule', () => {
@@ -92,6 +114,7 @@ describe('NVIDIA historical earnings scenarios', () => {
       expect(valuation.textContent).toContain('Bear, base and bull historical earnings scenarios')
       expect(valuation.textContent).toContain('Research only')
       expect(valuation.textContent).toContain('customer concentration and export restrictions')
+      expect(valuation.textContent).toContain('Annual operating cash conversion')
       expect(valuation.querySelector(`a[href="${sourceUrl}"]`)).not.toBeNull()
     } finally {
       act(() => root.unmount())

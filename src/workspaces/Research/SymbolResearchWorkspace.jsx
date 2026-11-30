@@ -233,6 +233,16 @@ function ValuationPanel({ valuation, symbol }) {
       <ul>{[valuation.basis.currentEps, valuation.basis.priorEps].map((observation) => <li key={observation.end}>
         Fiscal year ended {observation.end} · {currency(observation.value)} · <a href={observation.sourceUrl} target="_blank" rel="noreferrer">{observation.form} evidence</a>
       </li>)}</ul>
+      {valuation.basis.operatingCashConversion?.length ? <div className="fundamental-table-wrap"><table className="fundamental-table">
+        <caption>Annual operating cash conversion</caption>
+        <thead><tr><th>Fiscal year ended</th><th>Operating cash flow</th><th>Net income</th><th>Operating cash flow ÷ net income</th></tr></thead>
+        <tbody>{valuation.basis.operatingCashConversion.map((period) => <tr key={period.end}>
+          <th><a href={period.sourceUrl} target="_blank" rel="noreferrer">{period.end}</a></th>
+          <td>{financialValue(period.operatingCashFlow)}</td><td>{financialValue(period.netIncome)}</td><td>{percent(period.percent)}</td>
+        </tr>)}</tbody>
+      </table></div> : null}
+      {valuation.basis.operatingCashConversion && valuation.basis.operatingCashConversion.length < 2
+        ? <p className="research-evidence-note">Operating cash conversion is unavailable for {valuation.basis.operatingCashConversion.length ? 'one of the two fiscal years' : 'both fiscal years'}.</p> : null}
       {valuation.basis.leasePeriods.length ? <div className="fundamental-table-wrap"><table className="fundamental-table">
         <caption>Annual cash spending and finance leases</caption>
         <thead><tr><th>Fiscal year ended</th><th>After cash capital spending</th><th>After lease principal</th><th>After new leased assets</th><th>Filing</th></tr></thead>
