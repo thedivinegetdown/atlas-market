@@ -127,6 +127,26 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(thesisHistory).not.toHaveBeenCalled()
   })
 
+  it('integrates a VTI allocation plan on the fund route without company valuation', async () => {
+    const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({
+      recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', evidenceQuality: { completeness: '5/5', consistency: 'CONSISTENT', freshness: 'AGING' },
+      fundAllocation: { targetPercent: 60, currentPercent: 0, indexName: 'Morningstar US Total Market Index', indexSourceUrl: 'https://www.sec.gov/index',
+        expensePercent: 0.03, feeSourceUrl: 'https://investor.vanguard.com/fund-fees', holdingsAsOfDate: '2026-08-31', holdingsSourceUrl: 'https://advisors.vanguard.com/fund-holdings' },
+      missingEvidence: [], sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1 },
+    })
+    vi.spyOn(workspaceApiClient, 'getLongTermRecommendationRecords').mockResolvedValue([])
+    render(<SymbolResearchWorkspace symbol="VTI" autoLoad={false} />)
+    const panel = container.querySelector('#long-term-decision-intelligence')
+    expect(request).not.toHaveBeenCalled()
+    await act(async () => panel.querySelector('button').click())
+    expect(request).toHaveBeenCalledExactlyOnceWith('VTI')
+    expect(panel.textContent).toContain('Reviewed VTI target 60.00%')
+    expect(panel.textContent).toContain('$40.00 proposed')
+    expect(panel.textContent).toContain('0.1 fractional shares')
+    expect(panel.querySelector('a[href="https://www.sec.gov/index"]')).not.toBeNull()
+    expect(container.querySelector('#valuation-evidence')).toBeNull()
+  })
+
   it('shows Sea annual facts and interim metadata on the existing Research route', async () => {
     vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue({})
     vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({})

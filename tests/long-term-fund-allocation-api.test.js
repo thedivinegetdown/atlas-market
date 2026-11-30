@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createLongTermDecisionIntelligenceHandler } from '../netlify/functions/long-term-decision-intelligence.js'
+import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
+import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
+import { issueCsrfToken } from '../lib/security/csrfProtection.js'
+
+const NOW = '2026-11-29T19:00:00Z'
+const user = { id: 'test-owner', status: 'active' }
+const session = { id: 'test-session', userId: user.id, status: 'active', expiresAt: '2099-01-01T00:00:00Z' }
+const quote = (changes = {}) => ({
+  symbol: 'VTI', price: 400, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+  provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: NOW, fallbackUsed: false },
+  ...changes,
+})
+const request = (query = {}) => ({ httpMethod: 'GET', headers: { authorization: 'Bearer fixture-token' },
+  queryStringParameters: { organizationId: 'org-test', symbol: 'VTI', ...query } })
+
+function configuration({ target = 70, holdings = [], cashUsd = 200, fractionals = ['VTI'], marketQuote, now = NOW } = {}) {
+  const data = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: now.slice(0, 10), cashUsd, holdings,
+    vtiTargetAllocationPercent: target, fractionalPlanningSymbols: fractionals }, { now }).data
+  return {
+    authProvider: { authenticate: async () => ({ ok: true, user, session }) },
+    authorizationService: { assert: () => ({ allowed: true }) },
+    organizationMembershipRepository: { getMembership: async () => ({ organizationId: 'org-test', userId: user.id, role: 'owner', status: 'active' }) },
+    repositoryFactory: () => ({ end: vi.fn() }), logger: { info: vi.fn(), error: vi.fn() }, env: { NODE_ENV: 'test' }, clock: () => now,
+    accountContextRepository: { getLatest: vi.fn(async () => ({ id: 'snapshot1', payload: { snapshot: data, contentFingerprint: 'owner-fingerprint' } })) },
+    fundamentalService: { readResearchEvidence: vi.fn() }, thesisRepository: { listVersionHistory: vi.fn() },
+    marketDataService: { getQuote: vi.fn(async () => marketQuote ?? quote()) },
+  }
+}
+
+const body = (response) => JSON.parse(response.body).data
+
+describe('long-term VTI allocation over the existing recommendation boundary', () => {
+  it('enforces authentication, tenant membership and controlled read before portfolio records or quotes', async () => {
+    const configured = configuration()
+    const handler = createLongTermDecisionIntelligenceHandler(configured)
+    expect((await handler({ ...request(), headers: {} })).statusCode).toBe(401)
+    expect((await handler(request({ organizationId: 'wrong-org' }))).statusCode).toBe(403)
+    expect((await handler(request({ vtiTargetAllocationPercent: '99' }))).statusCode).toBe(400)
+    expect((await handler({ ...request(), httpMethod: 'POST' })).statusCode).toBe(405)
+    expect((await handler(request({ symbol: 'QQQ' }))).statusCode).toBe(400)
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+  })
+
+  it('sizes a capped allocation from scoped reported cash, an owner target and an identified quote', async () => {
+    const configured = configuration()
+    const response = await createLongTermDecisionIntelligenceHandler(configured)(request())
+    expect(response.statusCode).toBe(200)
+    expect(body(response)).toMatchObject({ readOnly: true, serverOwnedEvidence: true, liveBrokerExecution: 'NEVER',
+      longTermDecisionIntelligence: { recommendation: 'BUY', valuation: null, actionPolicy: { version: 'vti-owner-allocation-policy-v1' },
+        fundAllocation: { targetPercent: 70, currentPercent: 0 }, price: { symbol: 'VTI', mic: 'ARCX', currency: 'USD', value: 400 },
+        sizing: { proposedAmountUsd: 50, proposedShareQuantity: 0.125, limitPriceUsd: 400, afterIssuerAllocationPercent: 25 },
+      }, recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String) } })
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({
+      organizationId: 'org-test', userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT',
+    }) })
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('VTI', expect.objectContaining({ providerIdentity: expect.objectContaining({ compatibleMics: ['ARCX'] }) }))
+    expect(configured.fundamentalService.readResearchEvidence).not.toHaveBeenCalled()
+    expect(configured.thesisRepository.listVersionHistory).not.toHaveBeenCalled()
+  })
+
+  it('withholds unsupported sizes and skips acquisition when required portfolio or dated fund evidence is absent', async () => {
+    const decide = async (overrides) => {
+      const configured = configuration(overrides)
+      const { longTermDecisionIntelligence } = body(await createLongTermDecisionIntelligenceHandler(configured)(request()))
+      return [longTermDecisionIntelligence, configured.marketDataService.getQuote]
+    }
+    for (const [settings, key] of [
+      [{ target: null }, 'ownerFundTarget'],
+      [{ holdings: [{ symbol: 'AAPL', quantity: 1 }] }, 'pricedPortfolio'],
+      [{ now: '2027-06-01T19:00:00Z' }, 'fundEvidence'],
+    ]) {
+      const [decision, acquire] = await decide(settings)
+      expect(decision).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', missingEvidence: expect.arrayContaining([expect.objectContaining({ key })]) })
+      expect(acquire).not.toHaveBeenCalled()
+    }
+    expect((await decide({ marketQuote: quote({ instrumentIdentity: { mic: 'XNAS', currency: 'USD' } }) }))[0])
+      .toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
+    expect((await decide({ marketQuote: quote({ provenance: { ...quote().provenance, observedAt: '2026-11-29T18:58:29Z' } }) }))[0])
+      .toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
+    expect((await decide({ fractionals: [] }))[0]).toMatchObject({ recommendation: 'WAIT', sizing: { proposedShareQuantity: null } })
+    expect((await decide({ holdings: [{ symbol: 'VTI', quantity: 1 }], target: 40 }))[0])
+      .toMatchObject({ recommendation: 'HOLD', sizing: { proposedAmountUsd: null } })
+    expect((await decide({ holdings: [{ symbol: 'VTI', quantity: 0.25 }], target: 45 }))[0])
+      .toMatchObject({ recommendation: 'ADD', sizing: { proposedAmountUsd: 34.8, proposedShareQuantity: 0.087, afterIssuerAllocationPercent: 44.93 } })
+  })
+
+  it('regenerates fund review under CSRF and exact evidence, with a single quote and no VTI self-comparison', async () => {
+    const configured = configuration()
+    const evaluation = body(await createLongTermDecisionIntelligenceHandler(configured)(request()))
+    const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-vti-fixture' } })) }
+    const handler = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository })
+    const save = { httpMethod: 'POST', headers: { authorization: 'Bearer fixture-token', 'content-type': 'application/json',
+      'x-csrf-token': issueCsrfToken({ bearerToken: 'fixture-token', user, session }).token },
+    body: JSON.stringify({ organizationId: 'org-test', symbol: 'VTI', reviewConfirmed: true,
+      expectedReviewFingerprint: evaluation.recommendationReview.reviewFingerprint }) }
+    expect((await handler({ ...save, headers: { ...save.headers, 'x-csrf-token': 'invalid' } })).statusCode).toBe(403)
+    expect(recommendationRepository.saveReviewed).not.toHaveBeenCalled()
+    expect((await handler(save)).statusCode).toBe(200)
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledTimes(2)
+    expect(recommendationRepository.saveReviewed).toHaveBeenCalledWith(expect.objectContaining({
+      evidence: expect.objectContaining({
+        issuer: expect.objectContaining({ cik: '0000036405', mic: 'ARCX' }),
+        sources: expect.objectContaining({ fund: expect.objectContaining({ contentFingerprint: expect.any(String) }) }),
+        benchmark: expect.objectContaining({ status: 'NOT_APPLICABLE_SELF_COMPARISON' }),
+        decision: expect.objectContaining({ fundAllocation: expect.objectContaining({ targetPercent: 70 }) }),
+      }),
+    }))
+    configured.marketDataService.getQuote.mockResolvedValueOnce(quote({ price: 401 }))
+    expect((await handler(save)).statusCode).toBe(409)
+    expect(recommendationRepository.saveReviewed).toHaveBeenCalledOnce()
+    const recordId = 'long-term-recommendation-1234567890abcdef1234567890abcdef'
+    const savedEvidence = recommendationRepository.saveReviewed.mock.calls[0][0].evidence
+    const later = '2026-11-30T19:00:10Z'
+    const laterConfigured = configuration({ now: later, marketQuote: quote({ price: 420, provenance: { ...quote().provenance, observedAt: later } }) })
+    const laterRepository = { findReviewed: vi.fn(async () => ({ id: recordId, payload: { evidence: savedEvidence } })),
+      saveObservation: vi.fn(async ({ observation }) => ({ record: { payload: { observation } } })) }
+    const observe = createLongTermRecommendationRecordsHandler({ ...laterConfigured, recommendationRepository: laterRepository })
+    const result = await observe({ ...save, body: JSON.stringify({ organizationId: 'org-test', symbol: 'VTI', operation: 'observe', recordId, observationConfirmed: true }) })
+    expect(result.statusCode).toBe(200)
+    expect(body(result).observation).toMatchObject({ status: 'TARGET_ONLY', reason: 'self_comparison_not_applicable', benchmarkReturnPercent: null })
+    expect(body(result).observation.targetReturnPercent).toBeCloseTo(5)
+    expect(laterConfigured.marketDataService.getQuote).toHaveBeenCalledOnce()
+  })
+})

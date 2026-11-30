@@ -5,7 +5,7 @@ import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
 import { buildStructuredInvestmentThesis } from '../../../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
-import { getFundResearchEvidence } from '../../../lib/research/fundEvidenceRegistry.js'
+import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
@@ -410,7 +410,8 @@ function ForwardPriceObservations({ symbol, record }) {
   }
 
   return <details><summary>Forward price observations</summary>
-    <p>{benchmark?.mark ? `VTI baseline: ${currency(benchmark.mark.value)} at ${timestamp(benchmark.mark.asOf)}.` : 'VTI baseline unavailable for this review.'}
+    <p>{benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? 'This review tracks absolute VTI price movement.'
+      : benchmark?.mark ? `VTI baseline: ${currency(benchmark.mark.value)} at ${timestamp(benchmark.mark.asOf)}.` : 'VTI baseline unavailable for this review.'}
       {' '}Price comparisons exclude distributions, corporate actions and execution costs.</p>
     <button type="button" disabled={pending} onClick={() => requestObservation(false)}>Load observations</button>{' '}
     <button type="button" disabled={pending} onClick={() => requestObservation(true)}>Capture price observation</button>
@@ -419,7 +420,8 @@ function ForwardPriceObservations({ symbol, record }) {
     {observations?.length ? <ul>{observations.map((item) => {
       const observation = item.payload.observation
       return <li key={item.id}>{timestamp(observation.marks.target.asOf)} · {symbol} {percent(observation.targetReturnPercent)}
-        {observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable' : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}</li>
+        {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable'
+          : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}</li>
     })}</ul> : null}
   </details>
 }
@@ -485,6 +487,11 @@ export function LongTermDecisionPanel({ symbol }) {
         {' · '}{currency(decision.portfolioPricing.marketValueUsd)} at {currency(decision.portfolioPricing.mark.value)} per share · {decision.portfolioPricing.mark.source}
         {' · '}{timestamp(decision.portfolioPricing.mark.asOf)}. Fund holdings and indirect issuer exposure are unavailable in this calculation.</p> : null}
       {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
+      {decision.fundAllocation ? <p>Reviewed VTI target <strong>{percent(decision.fundAllocation.targetPercent)}</strong> · direct allocation{' '}
+        <strong>{decision.fundAllocation.currentPercent == null ? 'unavailable' : percent(decision.fundAllocation.currentPercent)}</strong>.
+        {' '}<a href={decision.fundAllocation.indexSourceUrl} target="_blank" rel="noreferrer">{decision.fundAllocation.indexName}</a>
+        {' · '}<a href={decision.fundAllocation.feeSourceUrl} target="_blank" rel="noreferrer">{percent(decision.fundAllocation.expensePercent)} annual expense ratio</a>
+        {' · '}<a href={decision.fundAllocation.holdingsSourceUrl} target="_blank" rel="noreferrer">Holdings as of {decision.fundAllocation.holdingsAsOfDate}</a>.</p> : null}
       {decision.marginOfSafetyPercent != null ? <p>Base-value margin of safety: <strong>{percent(decision.marginOfSafetyPercent)}</strong> · policy {decision.actionPolicy?.version ?? 'unavailable'}.</p> : null}
       {decision.actionReasons?.length ? <div className="decision-blockers"><strong>Deterministic action reasons</strong><ul>{decision.actionReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div> : null}
       {decision.thesisExit ? <details open><summary>Reviewed thesis exit evidence</summary>
@@ -525,7 +532,7 @@ export function LongTermDecisionPanel({ symbol }) {
       {saveStatus ? <p role="status">{saveStatus}</p> : null}
       {confirming ? <div className="thesis-review-dialog" role="dialog" aria-modal="true" aria-labelledby="recommendation-review-title">
         <h3 id="recommendation-review-title">Confirm Recommendation Save Review</h3>
-        <p>You reviewed the current price, valuation, evidence quality, proposed amount/shares, risks and missing evidence. Atlas will regenerate and reject changed evidence.</p>
+        <p>You reviewed the current price, {decision.fundAllocation ? 'target allocation' : 'valuation'}, evidence quality, proposed amount and shares, risks and missing evidence. Atlas will regenerate and reject changed evidence.</p>
         <p><strong>This does not place an order or record an actual Owner investment.</strong></p>
         <div><button type="button" onClick={saveReview}>Confirm Save Review</button><button type="button" onClick={() => setConfirming(false)}>Cancel</button></div>
       </div> : null}
@@ -618,7 +625,9 @@ export default function SymbolResearchWorkspace({
       {research.overviewError ? <p className="research-insufficient" role="alert">Quote evidence unavailable — {research.overviewError}</p> : null}
     </WorkspacePanel>
 
-    {fund ? <FundEvidencePanel fund={fund} /> : <>
+    {fund ? <><FundEvidencePanel fund={fund} />
+      {supportsLongTermFundAllocation(symbol) ? <LongTermDecisionPanel key={symbol} symbol={symbol} /> : null}
+    </> : <>
     <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
 
     {!annualResearchOnly ? <>

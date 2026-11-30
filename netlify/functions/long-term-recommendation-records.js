@@ -3,9 +3,10 @@ import { createInvestmentAccountContextRepository } from '../../lib/investment/i
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
-import { buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
+import { acquireLongTermVtiMark, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
+import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
 import { requireSymbol } from '../../lib/workspace/validators.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
@@ -30,7 +31,8 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     }
     const validation = requireSymbol(input.symbol)
     if (!validation.ok) return validation
-    if (!getSupportedFundamentalIdentity(validation.symbol)) {
+    const fundAllocation = supportsLongTermFundAllocation(validation.symbol)
+    if (!getSupportedFundamentalIdentity(validation.symbol) && !fundAllocation) {
       return { ok: false, statusCode: 400, error: { code: 'long_term_issuer_unsupported', message: 'long-term recommendation evidence is unavailable for this issuer' } }
     }
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
@@ -47,9 +49,10 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       if (!record) return { ok: false, statusCode: 404, error: { code: 'long_term_recommendation_not_found', message: 'reviewed recommendation unavailable' } }
       if (!observe) return { observations: await records.listObservations({ recordId: record.id, symbol: validation.symbol, scope }), readOnly: true }
 
-      const quote = await marketDataService.getQuote(validation.symbol)
-      const targetMark = { symbol: quote?.symbol, value: quote?.price, source: quote?.provenance?.provider,
-        dataStatus: quote?.provenance?.dataStatus, asOf: quote?.provenance?.observedAt }
+      const quote = fundAllocation ? null : await marketDataService.getQuote(validation.symbol)
+      const targetMark = fundAllocation ? await acquireLongTermVtiMark({ marketDataService, clock })
+        : { symbol: quote?.symbol, value: quote?.price, source: quote?.provenance?.provider,
+          dataStatus: quote?.provenance?.dataStatus, asOf: quote?.provenance?.observedAt }
       const evidence = record.payload?.evidence
       const beforeBenchmark = buildLongTermForwardObservation({ evidence, targetMark, observedAt: clock() })
       if (beforeBenchmark.status === 'INSUFFICIENT_EVIDENCE') return { observation: beforeBenchmark, savedObservation: null }
@@ -78,7 +81,7 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     if (String(body.expectedReviewFingerprint ?? '') !== evidence.reviewFingerprint) return { ok: false, statusCode: 409,
       error: { code: 'long_term_recommendation_review_stale', message: 'recommendation evidence changed; review the current decision before saving' } }
     const portfolioMark = evidence.sources.portfolioPricing?.mark
-    const benchmarkMark = portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
+    const benchmarkMark = fundAllocation ? null : portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
     const reviewedAt = clock()
     const expired = [evidence.sources.price.expiresAt, evidence.sources.portfolioPricing?.expiresAt]
       .some((expiresAt) => expiresAt && Date.parse(expiresAt) < Date.parse(reviewedAt))

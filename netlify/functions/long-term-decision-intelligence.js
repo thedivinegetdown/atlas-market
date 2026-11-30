@@ -3,6 +3,7 @@ import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/long
 import { getFundamentalIdentity } from '../../lib/market/longTermWatchlist.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
+import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
 import { requireSymbol } from '../../lib/workspace/validators.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
@@ -20,7 +21,8 @@ export function createLongTermDecisionIntelligenceHandler({ fundamentalService: 
     }
     const validation = requireSymbol(query.symbol)
     if (!validation.ok) return validation
-    if (!getFundamentalIdentity(validation.symbol)) return { ok: false, statusCode: 400, error: { code: 'long_term_issuer_unsupported', message: 'long-term decision evidence is unavailable for this issuer' } }
+    if (!getFundamentalIdentity(validation.symbol) && !supportsLongTermFundAllocation(validation.symbol)) return { ok: false, statusCode: 400,
+      error: { code: 'long_term_issuer_unsupported', message: 'long-term decision evidence is unavailable for this issuer' } }
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId, userId: tenantContext.userId ?? user.id,
       accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
     const composed = await composeLongTermDecision({ symbol: validation.symbol, scope, repository, includePortfolioPricing: true })
