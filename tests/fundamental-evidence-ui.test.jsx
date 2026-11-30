@@ -12,6 +12,7 @@ import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilin
 import { researchOverview } from './helpers/provisionalResearchFixtures.js'
 import { microsoftEarningsPacket } from './fixtures/secMicrosoftEarningsFixture.js'
 import { seaAnnualPacket } from './fixtures/secSeaAnnualFixture.js'
+import { checkPointAnnualPacket } from './fixtures/secCheckPointAnnualFixture.js'
 
 let root
 let container
@@ -171,6 +172,18 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(container.querySelector('#valuation-evidence')).toBeNull()
     expect(companyResearch).toHaveBeenCalledExactlyOnceWith('SE')
     expect(thesisHistory).not.toHaveBeenCalled()
+  })
+
+  it('shows the Check Point annual research profile without opening decision or valuation workflows', () => {
+    render(<SymbolResearchWorkspace symbol="CHKP" initialFundamentalEvidence={checkPointAnnualPacket()} autoLoad={false} />)
+    const panel = container.querySelector('#fundamental-evidence')
+    expect(panel.textContent).toContain('The Nasdaq listing trades ordinary shares directly.')
+    expect(panel.textContent).toContain('Latest supported 20-F')
+    expect(panel.textContent).toContain('Latest 6-K metadata')
+    expect(panel.textContent).not.toContain('Quarterly')
+    expect(panel.querySelector('a[href*="000117891326001932/zk2634942.htm"]')).not.toBeNull()
+    expect(container.querySelector('#long-term-decision-intelligence')).toBeNull()
+    expect(container.querySelector('#valuation-evidence')).toBeNull()
   })
 
   it('retains holdings dates, limits overlap to disclosed symbols and rejects fund research as governed evidence', () => {

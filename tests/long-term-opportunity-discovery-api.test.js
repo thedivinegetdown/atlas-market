@@ -79,6 +79,7 @@ describe('long-term opportunity discovery API', () => {
     expect((await handler(event({ symbols: 'AAPL,AAPL' }))).statusCode).toBe(400)
     expect((await handler(event({ symbols: 'SPCX' }))).statusCode).toBe(400)
     expect((await handler(event({ symbols: 'NU' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbols: 'CHKP' }))).statusCode).toBe(400)
     expect((await handler(event({ symbols: 'QQQ' }))).statusCode).toBe(400)
     expect(configured.decisionComposer).not.toHaveBeenCalled()
   })

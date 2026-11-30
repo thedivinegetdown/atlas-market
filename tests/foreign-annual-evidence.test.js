@@ -6,8 +6,9 @@ import { createFundamentalEvidenceService } from '../lib/research/fundamentalEvi
 import { getFundamentalResearchIdentity, getSupportedFundamentalIdentity } from '../lib/research/fundamentalIssuerRegistry.js'
 import { assertNotProvisionalEvidence } from '../lib/research/rejectProvisionalEvidence.js'
 import { seaAcquisitionFixture, seaAnnualPacket, SEA_EVALUATED_AT } from './fixtures/secSeaAnnualFixture.js'
+import { checkPointAcquisitionFixture, checkPointAnnualPacket, CHECK_POINT_EVALUATED_AT } from './fixtures/secCheckPointAnnualFixture.js'
 
-describe('Sea Limited annual SEC evidence', () => {
+describe('foreign-issuer annual SEC evidence', () => {
   it('normalizes only USD annual 20-F and instant facts, with a separate 6-K disclosure link', () => {
     const packet = seaAnnualPacket()
     expect(packet).toMatchObject({ status: 'DEGRADED', identity: { valid: true }, issuer: { cik: '0001703399', symbol: 'SE', mic: 'XNYS' },
@@ -47,14 +48,31 @@ describe('Sea Limited annual SEC evidence', () => {
     expect(seaAnnualPacket(acquisition)).toMatchObject({ status: 'UNAVAILABLE', identity: { valid: false }, metrics: {} })
   })
 
-  it('protects the dedicated research read with existing auth and keeps thesis writes and recommendations outside the profile', async () => {
-    const secClient = { readIssuer: vi.fn(async () => seaAcquisitionFixture()), readFilingDocument: vi.fn() }
-    const service = createFundamentalEvidenceService({ secClient, clock: () => SEA_EVALUATED_AT })
+  it('keeps Check Point USD annual facts and its 6-K on separate evidence paths', () => {
+    const packet = checkPointAnnualPacket()
+    expect(packet).toMatchObject({ status: 'DEGRADED', identity: { valid: true }, issuer: { cik: '0001015922', symbol: 'CHKP', mic: 'XNAS' },
+      reportingBasis: { currency: 'USD', taxonomy: 'us-gaap', listedSecurity: 'Nasdaq-listed ordinary shares', interimDisclosures: 'METADATA_ONLY' },
+      filings: { latest20F: { accessionNumber: '0001178913-26-001932', form: '20-F' },
+        latest6K: { accessionNumber: '0001178913-26-004953', filed: '2026-11-02', form: '6-K' } } })
+    expect(packet.metrics.revenue.periods).toEqual({ annual: expect.objectContaining({ value: 2_725_400_000, unit: 'USD',
+      sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1015922/000117891326001932/zk2634942.htm' }) })
+    expect(packet.metrics.dilutedEps.periods.annual).toMatchObject({ value: 9.62, unit: 'USD/shares' })
+    expect(packet.metrics.freeCashFlow.periods.annual.value).toBe(1_172_800_000)
+    expect(packet.metrics.sharesOutstanding).toBeUndefined()
+    expect(checkPointAnnualPacket(checkPointAcquisitionFixture(), '2027-06-01T17:00:00.000Z').freshness.status).toBe('AGING')
+  })
+
+  it.each([
+    ['SE', seaAcquisitionFixture, SEA_EVALUATED_AT],
+    ['CHKP', checkPointAcquisitionFixture, CHECK_POINT_EVALUATED_AT],
+  ])('protects %s research by tenant and keeps recommendations and thesis writes outside the profile', async (symbol, fixture, evaluatedAt) => {
+    const secClient = { readIssuer: vi.fn(async () => fixture()), readFilingDocument: vi.fn() }
+    const service = createFundamentalEvidenceService({ secClient, clock: () => evaluatedAt })
     const options = {
       organizationMembershipRepository: { getMembership: async (_organization, userId) => ({ organizationId: 'org-atlas-local', userId, role: 'owner', status: 'active' }) },
       repositoryFactory: () => ({ end: vi.fn() }), logger: { info: vi.fn(), error: vi.fn() }, env: { NODE_ENV: 'test' },
     }
-    const event = { httpMethod: 'GET', headers: { authorization: 'Bearer test-session' }, queryStringParameters: { symbol: 'SE', organizationId: 'org-atlas-local' } }
+    const event = { httpMethod: 'GET', headers: { authorization: 'Bearer test-session' }, queryStringParameters: { symbol, organizationId: 'org-atlas-local' } }
     const read = createFundamentalEvidenceHandler({ ...options, serviceFactory: () => service })
     expect((await read({ ...event, headers: {} })).statusCode).toBe(401)
     expect((await read({ ...event, queryStringParameters: { ...event.queryStringParameters, organizationId: 'wrong-org' } })).statusCode).toBe(403)
@@ -63,15 +81,15 @@ describe('Sea Limited annual SEC evidence', () => {
     const response = await read(event)
     expect(response.statusCode).toBe(200)
     expect(JSON.parse(response.body).data).toMatchObject({ readOnly: true, governedTradingAuthority: false, filingDocumentEvidence: null,
-      fundamentalEvidence: { symbol: 'SE', filings: { latest20F: { form: '20-F' } } } })
-    expect(secClient.readIssuer).toHaveBeenCalledExactlyOnceWith(getFundamentalResearchIdentity('SE'))
+      fundamentalEvidence: { symbol, filings: { latest20F: { form: '20-F' } } } })
+    expect(secClient.readIssuer).toHaveBeenCalledExactlyOnceWith(getFundamentalResearchIdentity(symbol))
     expect(secClient.readFilingDocument).not.toHaveBeenCalled()
-    expect(getSupportedFundamentalIdentity('SE')).toBeNull()
+    expect(getSupportedFundamentalIdentity(symbol)).toBeNull()
     const decision = createLongTermDecisionIntelligenceHandler({ ...options, fundamentalService: service, marketDataService: { getQuote: vi.fn() } })
     expect((await decision(event)).statusCode).toBe(400)
     const thesis = createInvestmentThesesHandler({ ...options, thesisRepository: { saveReviewedVersion: vi.fn() }, fundamentalServiceFactory: () => service })
     const rejected = await thesis({ httpMethod: 'POST', headers: { ...event.headers, 'content-type': 'application/json', 'x-csrf-token': 'test-csrf' },
-      body: JSON.stringify({ symbol: 'SE', accountId: 'fidelity-roth-ira', organizationId: 'org-atlas-local', reviewConfirmed: true }) })
+      body: JSON.stringify({ symbol, accountId: 'fidelity-roth-ira', organizationId: 'org-atlas-local', reviewConfirmed: true }) })
     expect(rejected.statusCode).toBe(400)
     expect(JSON.parse(rejected.body).error.code).toBe('investment_thesis_issuer_unsupported')
     expect(secClient.readIssuer).toHaveBeenCalledTimes(1)

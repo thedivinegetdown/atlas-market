@@ -317,6 +317,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - An open Research review closes when the decision evidence expires. The view retains the previous evaluation and its reasons, withdraws proposed terms, and requires an explicit refresh to open a new review. Timers trigger no provider requests. The server independently checks validity before optional benchmark acquisition and again before saving.
 - Focused validation passed 58 tests across eight suites. The three API suites passed 26 tests after adding the early deadline check, and the final records suite passed all 10 tests. After updating an older VTI UI fixture to include the quote deadline, all 21 presentation tests and full `ci:verify` passed. Lint reported 23 warnings within baseline. The shared quote deadline checkpoint is the commit introducing this entry. Live quote and authenticated application acceptance remain pending.
 
+## Phase 2 — Check Point annual foreign-issuer research
+
+- The existing authenticated Research read supports CHKP under SEC CIK `0001015922`, its Nasdaq-listed ordinary-share identity, and the audited USD U.S. GAAP 20-F reporting basis. The existing annual normalizer preserves aligned periods and source accessions. A 6-K remains disclosure metadata and cannot refresh annual evidence. [SEC cover](https://www.sec.gov/Archives/edgar/data/1015922/000117891326001932/R1.htm) · [FY2025 Form 20-F](https://www.sec.gov/Archives/edgar/data/1015922/000117891326001932/zk2634942.htm) · [6-K filing detail](https://www.sec.gov/Archives/edgar/data/1015922/000117891326004953/0001178913-26-004953-index.htm)
+- CHKP stays outside the decision, discovery and thesis-write routes. The research profile retains the existing restrictions on generic ratios and share-class totals. Source-shaped fixture values cover revenue, diluted EPS and derived operating cash flow less capital expenditure. The public filing review and offline fixtures do not qualify a live Company Facts packet.
+- Focused validation passed 56 tests across seven suites. Targeted lint, whitespace checks and full `ci:verify` passed. The Check Point research checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -325,7 +331,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Verify the accounting basis and listed-security form of another Owner-requested foreign issuer. If the filing evidence fits the existing USD U.S. GAAP annual research boundary, enable only that issuer's 20-F evidence and 6-K metadata, with no decision eligibility.
+1. Accept the latest candidate in a supported authenticated Owner environment and verify live quote identity on the bounded recommendation path. This session's development shell has no configured identity endpoint or identity-capable quote key. For independent offline work, qualify the next foreign issuer against its official 20-F or improve company valuation with aligned capital-allocation evidence.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance pending until a supported authenticated environment serves the candidate. Keep NVDA research-only until capital commitments and updated issuer evidence are addressed.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.
