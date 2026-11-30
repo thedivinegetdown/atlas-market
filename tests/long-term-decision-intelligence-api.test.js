@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { createLongTermDecisionComposer } from '../lib/intelligence/longTermDecisionComposer.js'
 import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
 import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
@@ -167,5 +168,22 @@ describe('long-term Decision Intelligence API', () => {
     getQuote.mockClear()
     expect(await decision()).toMatchObject({ recommendation: 'WAIT', portfolioPricing: null })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL'])
+  })
+
+  it('sizes against an already verified VTI portfolio mark without another quote request', async () => {
+    const provenance = { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT, fallbackUsed: false }
+    const getQuote = vi.fn(async (symbol) => ({ symbol, price: valuation.intrinsicValueRange.base * 0.7, provenance }))
+    const configured = options({ marketDataService: { getQuote } })
+    const compose = createLongTermDecisionComposer(configured)
+    const input = { symbol: 'AAPL', scope: { organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' },
+      accountRecord: { id: 'account-vti', payload: { snapshot: { ...snapshot, holdings: [{ symbol: 'VTI', quantity: 0.5 }] } } },
+      portfolioMark: { symbol: 'VTI', value: 200, asOf: RETRIEVED_AT, source: 'fixture-provider', mic: 'ARCX', currency: 'USD', dataStatus: 'LIVE' } }
+    expect((await compose(input)).intelligence).toMatchObject({
+      recommendation: 'BUY', portfolioPricing: { marketValueUsd: 100, fundLookthroughIncluded: false },
+    })
+    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect((await compose({ ...input, portfolioMark: { ...input.portfolioMark, mic: 'XNAS' } })).intelligence)
+      .toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { status: 'WITHHELD' } })
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'AAPL'])
   })
 })

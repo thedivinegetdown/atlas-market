@@ -1,19 +1,21 @@
 import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermOpportunityDiscovery.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
+import { buildLongTermFundDecision } from '../../lib/intelligence/longTermDecisionIntelligence.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
+import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS } from '../../lib/market/longTermWatchlist.js'
+import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 const ACCOUNT_ID = 'fidelity-roth-ira'
 const DECISION_DOMAIN = 'LONG_TERM_INVESTMENT'
-const DEFAULT_SYMBOLS = Object.freeze(['AAPL', 'MSFT', 'NVDA'])
 const MAX_CANDIDATES = 3
 const MINIMUM_OBSERVED_VOLUME = 100_000
 
 function requestedSymbols(value) {
-  const symbols = value == null || value === '' ? DEFAULT_SYMBOLS : String(value).split(',').map((item) => item.trim().toUpperCase()).filter(Boolean)
+  const symbols = value == null || value === '' ? DEFAULT_LONG_TERM_RESEARCH_SYMBOLS : String(value).split(',').map((item) => item.trim().toUpperCase()).filter(Boolean)
   if (!symbols.length || symbols.length > MAX_CANDIDATES || new Set(symbols).size !== symbols.length) return null
   return symbols.every((symbol) => /^[A-Z]{1,5}$/.test(symbol)) ? symbols : null
 }
@@ -29,7 +31,8 @@ function suppliedLiquidityEvidence(quote) {
 
 function portfolioCompatibility(accountContext, decision) {
   const available = accountContext?.decisionDomain === DECISION_DOMAIN && accountContext?.accountId === ACCOUNT_ID && Array.isArray(accountContext?.holdings)
-  const compatible = available && (accountContext.holdings.length === 0 || (decision?.recommendation === 'ADD'
+  const supportsPosition = decision?.recommendation === 'ADD' || (decision?.recommendation === 'BUY' && !!decision.portfolioPricing)
+  const compatible = available && (accountContext.holdings.length === 0 || (supportsPosition
     && decision.sizing?.status === 'OWNER_REPORTED_CONTEXT' && Number.isFinite(decision.sizing.afterIssuerAllocationPercent)))
   return Object.freeze({ status: available ? 'AVAILABLE' : 'UNAVAILABLE', compatible,
     reason: compatible ? 'the approved decision policy has sufficient allocation evidence' : 'current holding values and Roth IRA context are required' })
@@ -46,21 +49,32 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
     }
     const symbols = requestedSymbols(query.symbols)
     if (!symbols) return { ok: false, statusCode: 400, error: { code: 'invalid_discovery_universe', message: `provide one to ${MAX_CANDIDATES} unique ticker symbols` } }
-    const unsupported = symbols.find((symbol) => getFundamentalIssuerRecord(symbol)?.supportState !== FUNDAMENTAL_SUPPORT_STATES.SUPPORTED)
-    if (unsupported) return { ok: false, statusCode: 400, error: { code: 'unsupported_discovery_issuer', message: `${unsupported} is not enabled for company-fundamental discovery` } }
+    const unsupported = symbols.find((symbol) => !supportsLongTermFundAllocation(symbol)
+      && getFundamentalIssuerRecord(symbol)?.supportState !== FUNDAMENTAL_SUPPORT_STATES.SUPPORTED)
+    if (unsupported) return { ok: false, statusCode: 400, error: { code: 'unsupported_discovery_issuer', message: `${unsupported} is not enabled for long-term discovery` } }
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId, userId: tenantContext.userId ?? user.id,
       accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
     const accounts = accountContextRepository ?? createInvestmentAccountContextRepository({ database: repository })
     const accountRecord = await accounts.getLatest({ scope })
     const candidates = []
-    for (const symbol of symbols) {
-      const composed = await composeLongTermDecision({ symbol, scope, repository, accountRecord })
+    const fundSymbol = symbols.find(supportsLongTermFundAllocation)
+    const fundEvaluation = fundSymbol ? await composeLongTermDecision({ symbol: fundSymbol, scope, repository, accountRecord }) : null
+    const fundDecision = fundEvaluation?.intelligence ?? null
+    for (const symbol of symbols.filter((item) => item !== fundSymbol)) {
+      const composed = await composeLongTermDecision({ symbol, scope, repository, accountRecord,
+        ...(fundDecision?.price ? { portfolioMark: fundDecision.price } : {}) })
       candidates.push({ symbol, fundamentalEvidence: composed.fundamentalEvidence, filingDocumentEvidence: composed.filingDocumentEvidence,
         valuation: composed.valuation, priceEvidence: composed.priceEvidence, thesis: composed.thesis, thesisReview: composed.thesisReview,
         decision: composed.intelligence, liquidityEvidence: suppliedLiquidityEvidence(composed.quote),
         portfolioCompatibility: portfolioCompatibility(composed.accountContext, composed.intelligence) })
     }
-    return { longTermOpportunityDiscovery: buildLongTermOpportunityDiscovery({ candidates, generatedAt: clock() }), requestedSymbols: symbols,
+    const generatedAt = clock()
+    const fundAllocationOpportunity = fundDecision?.sizing?.status === 'OWNER_REPORTED_CONTEXT'
+      && !(Date.parse(fundDecision.price?.expiresAt) >= Date.parse(generatedAt))
+      ? buildLongTermFundDecision({ fundEvidence: fundEvaluation.fundEvidence, mark: fundDecision.price,
+        accountContext: fundEvaluation.accountContext, generatedAt }) : fundDecision
+    const discovery = buildLongTermOpportunityDiscovery({ candidates, generatedAt })
+    return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity }, requestedSymbols: symbols,
       readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_CANDIDATES,
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
   }, { allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-opportunity-discovery', env, ...options })

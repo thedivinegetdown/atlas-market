@@ -3,6 +3,9 @@ import { buildLongTermOpportunityDiscovery } from '../lib/discovery/longTermOppo
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
+const NOW = '2026-11-29T12:00:00Z'
+const screen = (input) => buildLongTermOpportunityDiscovery({ generatedAt: NOW, ...input })
+
 function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const identities = { AAPL: ['0000320193', 'Apple Inc.'], MSFT: ['0000789019', 'MICROSOFT CORP'], NVDA: ['0001045810', 'NVIDIA CORP'] }
   const [cik, name] = identities[symbol] ?? ['0000000000', 'Unknown']
@@ -12,12 +15,13 @@ function candidate(symbol, recommendation = 'BUY', overrides = {}) {
     growth: { revenue: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
     valuation: { status: 'AVAILABLE', intrinsicValueRange: { base: 200 } }, priceEvidence: { price: 140, provenance: { dataStatus: 'LIVE' } },
     liquidityEvidence: { status: 'AVAILABLE', eligible: true }, portfolioCompatibility: { status: 'AVAILABLE', compatible: true }, thesis,
-    thesisReview: { status: 'REVIEWED', reviewFingerprint: thesis.reviewFingerprint }, decision: { recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW' }, ...overrides }
+    thesisReview: { status: 'REVIEWED', reviewFingerprint: thesis.reviewFingerprint }, decision: { recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      price: { asOf: NOW, expiresAt: '2026-11-29T12:01:30Z' } }, ...overrides }
 }
 
 describe('bounded long-term opportunity discovery', () => {
   it('ranks only fully evidenced BUY/ADD opportunities using transparent components', () => {
-    const result = buildLongTermOpportunityDiscovery({ candidates: [candidate('MSFT', 'ADD'), candidate('AAPL', 'BUY')], generatedAt: '2026-11-29T12:00:00Z' })
+    const result = screen({ candidates: [candidate('MSFT', 'ADD'), candidate('AAPL', 'BUY')] })
     expect(result.qualified.map((item) => item.symbol)).toEqual(['AAPL', 'MSFT'])
     expect(result.qualified[0]).toMatchObject({ classification: 'QUALIFIED', recommendation: 'BUY', rankingScore: 100,
       scoreComponents: { financialQuality: 50, valuation: 30, decision: 20, marginOfSafetyPercent: 30 }, blockers: [] })
@@ -26,7 +30,7 @@ describe('bounded long-term opportunity discovery', () => {
   })
 
   it('classifies complete HOLD/WAIT decisions as watch rather than qualified', () => {
-    const result = buildLongTermOpportunityDiscovery({ candidates: [candidate('AAPL', 'WAIT'), candidate('NVDA', 'HOLD')] })
+    const result = screen({ candidates: [candidate('AAPL', 'WAIT'), candidate('NVDA', 'HOLD')] })
     expect(result.qualified).toEqual([])
     expect(result.watch.map((item) => item.symbol)).toEqual(['NVDA', 'AAPL'])
     expect(result.watch.every((item) => item.rankingScore !== null)).toBe(true)
@@ -34,7 +38,7 @@ describe('bounded long-term opportunity discovery', () => {
 
   it('blocks missing evidence and never assigns it a ranking score', () => {
     const missing = candidate('MSFT', 'BUY', { valuation: { status: 'INSUFFICIENT_EVIDENCE' }, liquidityEvidence: null })
-    const result = buildLongTermOpportunityDiscovery({ candidates: [missing, candidate('SPCX', 'BUY')] })
+    const result = screen({ candidates: [missing, candidate('SPCX', 'BUY')] })
     expect(result.qualified).toEqual([])
     expect(result.blocked).toHaveLength(2)
     expect(result.blocked[0].rankingScore).toBeNull()
@@ -43,7 +47,7 @@ describe('bounded long-term opportunity discovery', () => {
   })
 
   it('fails closed for non-positive valuation inputs', () => {
-    const result = buildLongTermOpportunityDiscovery({
+    const result = screen({
       candidates: [
         candidate('AAPL', 'BUY', { priceEvidence: { price: -1, provenance: { dataStatus: 'LIVE' } } }),
         candidate('MSFT', 'BUY', { valuation: { status: 'AVAILABLE', intrinsicValueRange: { base: 0 } } }),
@@ -57,7 +61,7 @@ describe('bounded long-term opportunity discovery', () => {
   it('uses the real Fundamental Evidence Packet growth contract', () => {
     const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY,
       acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
-    const result = buildLongTermOpportunityDiscovery({ candidates: [candidate('AAPL', 'BUY', { fundamentalEvidence: packet })] })
+    const result = screen({ candidates: [candidate('AAPL', 'BUY', { fundamentalEvidence: packet })] })
     expect(packet.growth.revenue).toBeDefined()
     expect(result.blocked).toEqual([])
     expect(result.qualified[0]).toMatchObject({ symbol: 'AAPL', scoreComponents: { financialQuality: 50 } })
@@ -66,7 +70,7 @@ describe('bounded long-term opportunity discovery', () => {
   it('bounds supplied candidates without performing acquisition or mutating inputs', () => {
     const candidates = Array.from({ length: 30 }, (_item, index) => candidate(index % 2 ? 'AAPL' : 'MSFT'))
     const before = JSON.stringify(candidates)
-    const result = buildLongTermOpportunityDiscovery({ candidates })
+    const result = screen({ candidates })
     expect(result.evaluatedCount).toBe(25)
     expect(JSON.stringify(candidates)).toBe(before)
     expect(Object.isFrozen(result)).toBe(true)

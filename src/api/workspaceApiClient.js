@@ -1,5 +1,6 @@
 import { clientLogger } from '../utils/clientLogger.js'
 import { notifySessionExpired, readIdentityAccessToken } from '../auth/identitySession.js'
+import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS } from '../../lib/market/longTermWatchlist.js'
 
 const defaultBasePath = '/.netlify/functions'
 const diagnosticListeners = new Set()
@@ -229,7 +230,7 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return (response.notifications ?? []).filter((item) => item.id?.startsWith('long-term-fundamental-'))
     },
 
-    async getLongTermOpportunityDiscovery(symbols = ['AAPL', 'MSFT', 'NVDA']) {
+    async getLongTermOpportunityDiscovery(symbols = DEFAULT_LONG_TERM_RESEARCH_SYMBOLS) {
       const response = await request('long-term-opportunity-discovery', { symbols: symbols.join(','), organizationId: 'org-atlas-local' }, 'Unable to load long-term opportunity research')
       return response.longTermOpportunityDiscovery
     },

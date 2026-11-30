@@ -20,7 +20,8 @@ function composed(symbol, recommendation = 'BUY') {
   quote: { symbol, price: 140, volume: 1_000_000, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: '2026-11-29T12:00:00Z' } },
   thesis: { symbol, reviewFingerprint }, thesisReview: { status: 'REVIEWED', reviewFingerprint, reviewedAt: '2026-11-29T12:00:00Z' },
   accountContext: { decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira', holdings: [] },
-  intelligence: { symbol, recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW' } }
+  intelligence: { symbol, recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+    price: { asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' } } }
 }
 
 function options(overrides = {}) {
@@ -78,7 +79,46 @@ describe('long-term opportunity discovery API', () => {
     expect((await handler(event({ symbols: 'AAPL,AAPL' }))).statusCode).toBe(400)
     expect((await handler(event({ symbols: 'SPCX' }))).statusCode).toBe(400)
     expect((await handler(event({ symbols: 'NU' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbols: 'QQQ' }))).statusCode).toBe(400)
     expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
+
+  it('includes a separate fund allocation in the bounded default and shares its mark across company evaluations', async () => {
+    const mark = { symbol: 'VTI', value: 400, mic: 'ARCX', currency: 'USD', asOf: '2026-11-29T12:00:00Z', source: 'fixture-provider', dataStatus: 'LIVE' }
+    const accountContext = { ...composed('AAPL').accountContext, holdings: [{ symbol: 'VTI', quantity: 0.5 }] }
+    const equitySizing = { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
+      afterIssuerAllocationPercent: 20 }
+    const decisionComposer = vi.fn(async ({ symbol, portfolioMark }) => {
+      if (symbol === 'VTI') return { intelligence: { symbol, recommendation: 'ADD', price: mark, fundAllocation: { targetPercent: 60 } } }
+      const candidate = composed(symbol, symbol === 'AAPL' ? 'BUY' : 'WAIT')
+      return { ...candidate, accountContext, intelligence: { ...candidate.intelligence, sizing: equitySizing,
+        portfolioPricing: portfolioMark ? { mark: portfolioMark } : null } }
+    })
+    const configured = options({ decisionComposer })
+    const response = await createLongTermOpportunityDiscoveryHandler(configured)(event({ symbols: undefined }))
+    expect(response.statusCode).toBe(200)
+    const data = JSON.parse(response.body).data
+    expect(data).toMatchObject({ requestedSymbols: ['VTI', 'AAPL', 'MSFT'], candidateLimit: 3, readOnly: true,
+      longTermOpportunityDiscovery: { evaluatedCount: 2, fundAllocationOpportunity: { symbol: 'VTI', recommendation: 'ADD', fundAllocation: { targetPercent: 60 } } } })
+    expect(data.longTermOpportunityDiscovery.qualified).toMatchObject([{ symbol: 'AAPL', proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150 } }])
+    expect(decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['VTI', 'AAPL', 'MSFT'])
+    expect(decisionComposer.mock.calls.slice(1).every(([input]) => input.portfolioMark === mark && !input.includePortfolioPricing)).toBe(true)
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
+  })
+
+  it('removes expired propositions when the combined scan completes', async () => {
+    const configured = options({ clock: () => '2026-11-29T12:02:00Z', decisionComposer: vi.fn(async ({ symbol }) => symbol === 'VTI'
+      ? { intelligence: { recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', price: { expiresAt: '2026-11-29T12:01:30Z' },
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.125, limitPriceUsd: 400 } } }
+      : composed(symbol)) })
+    const response = await createLongTermOpportunityDiscoveryHandler(configured)(event({ symbols: 'VTI,AAPL' }))
+    const discovery = JSON.parse(response.body).data.longTermOpportunityDiscovery
+    expect(discovery.fundAllocationOpportunity).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
+      sizing: { proposedAmountUsd: null, proposedShareQuantity: null },
+      missingEvidence: expect.arrayContaining([expect.objectContaining({ key: 'currentPrice' })]) })
+    expect(discovery.qualified).toEqual([])
+    expect(discovery.blocked[0]).toMatchObject({ symbol: 'AAPL', proposedPlan: null,
+      blockers: expect.arrayContaining([expect.objectContaining({ stage: 'dataFreshness' })]) })
   })
 
   it('blocks ranking when observed liquidity or portfolio compatibility is incomplete', async () => {

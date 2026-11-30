@@ -6,15 +6,36 @@ import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+function OpportunitySizing({ plan }) {
+  return plan ? <p>{usd.format(plan.proposedAmountUsd)} proposed · {plan.proposedShareQuantity} shares · limit {usd.format(plan.limitPriceUsd)}.
+    {plan.quoteExpiresAt ? <> Quote expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p> : null
+}
 
 function LongTermCandidateList({ title, candidates, blocked = false }) {
   if (!candidates?.length) return null
   return <section><h3>{title}</h3><ol>{candidates.map((candidate) => <li key={candidate.symbol}>
     <strong>{candidate.symbol} · {display(candidate.recommendation)}</strong>
     <p>{blocked ? 'Not ranked — required evidence is incomplete.' : `Transparent score ${candidate.rankingScore} · base-value margin of safety ${candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.`}</p>
+    <OpportunitySizing plan={candidate.proposedPlan} />
     {candidate.blockers?.length ? <p>Blocked: {candidate.blockers.map((item) => display(item.stage)).join(' · ')}</p> : null}
     <a href={`/research/${candidate.symbol}`}>Open {candidate.symbol} Research</a>
   </li>)}</ol></section>
+}
+
+function FundAllocationOpportunity({ decision }) {
+  if (!decision) return null
+  const sizing = decision.sizing
+  const allocation = decision.fundAllocation
+  return <section aria-label="VTI allocation check"><h3>VTI allocation check</h3>
+    <strong>{display(decision.recommendation)}</strong>
+    {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
+    <OpportunitySizing plan={sizing?.status === 'OWNER_REPORTED_CONTEXT' ? { ...sizing, quoteExpiresAt: decision.price?.expiresAt } : null} />
+    {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
+      : decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
+    <a href="/research/VTI">Open VTI Research</a>
+  </section>
 }
 
 export function LongTermOpportunityPanel({ state } = {}) {
@@ -35,7 +56,8 @@ export function LongTermOpportunityPanel({ state } = {}) {
     <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
-      <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked</strong> from {discovery.evaluatedCount} bounded candidates.</p>
+      <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} />
+      <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked</strong> from {discovery.evaluatedCount} company candidates.</p>
       <div className="analytics-columns">
         <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} />
         <LongTermCandidateList title="Watch" candidates={discovery.watch} />

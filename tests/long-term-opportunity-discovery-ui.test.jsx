@@ -47,8 +47,24 @@ describe('Owner long-term opportunity presentation', () => {
     expect(fetchImpl).toHaveBeenCalledOnce()
     const [url, options] = fetchImpl.mock.calls[0]
     expect(url).toContain('/long-term-opportunity-discovery?')
-    expect(url).toContain('symbols=AAPL%2CMSFT%2CNVDA')
+    expect(url).toContain('symbols=VTI%2CAAPL%2CMSFT')
     expect(options).toMatchObject({ method: 'GET', headers: { authorization: 'Bearer access-token' } })
     expect(options.body).toBeUndefined()
+  })
+
+  it('presents a reviewed fund allocation and qualified company plans from the same Owner-triggered scan', async () => {
+    const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue({ evaluatedCount: 2,
+      qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150 } }],
+      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', fundAllocation: { targetPercent: 60, currentPercent: 51 },
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } } })
+    const view = render(<LongTermOpportunityPanel />)
+    expect(request).not.toHaveBeenCalled()
+    await act(async () => view.querySelector('button').click())
+    const allocation = view.querySelector('[aria-label="VTI allocation check"]')
+    expect(allocation.textContent).toContain('Reviewed target 60%')
+    expect(allocation.textContent).toContain('$40.00 proposed · 0.1 shares · limit $400.00')
+    expect(allocation.querySelector('a[href="/research/VTI"]')).not.toBeNull()
+    expect(view.textContent).toContain('$45.00 proposed · 0.3 shares · limit $150.00')
+    expect(view.textContent).toContain('2 company candidates')
   })
 })
