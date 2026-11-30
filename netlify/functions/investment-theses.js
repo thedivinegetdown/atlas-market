@@ -1,6 +1,7 @@
 import { AppError } from '../../lib/errors/appError.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { buildStructuredInvestmentThesis } from '../../lib/research/investmentThesisEngine.js'
+import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createInvestmentThesisRepository } from '../../lib/research/investmentThesisRepository.js'
 import { buildValuationAnalysis } from '../../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../../lib/research/valuationAssumptions.js'
@@ -24,6 +25,8 @@ export function createInvestmentThesesHandler({ fundamentalServiceFactory = crea
     }
     if (!['owner', 'admin'].includes(membership.role)) throw new AppError('investment_thesis_save_forbidden', 'Investment thesis Save Review requires Owner authority.', { statusCode: 403, publicMessage: 'forbidden' })
     if (body.reviewConfirmed !== true) return { ok: false, statusCode: 400, error: { code: 'human_save_review_required', message: 'explicit human Save Review is required' } }
+    if (!getSupportedFundamentalIdentity(symbol)) return { ok: false, statusCode: 400,
+      error: { code: 'investment_thesis_issuer_unsupported', message: 'thesis review is unavailable for this issuer' } }
     const fundamentalService = fundamentalServiceFactory()
     const researchEvidence = typeof fundamentalService.readResearchEvidence === 'function'
       ? await fundamentalService.readResearchEvidence(symbol)

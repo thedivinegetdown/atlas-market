@@ -81,6 +81,8 @@ describe('SEC EDGAR bounded acquisition', () => {
   it('rejects arbitrary paths, cross-issuer accessions and unsupported forms without transport', async () => {
     const fetchImpl = vi.fn()
     const client = createSecEdgarClient({ userAgent: USER_AGENT, fetchImpl, pacingMs: 0 })
+    expect(buildSecFilingDocumentUrl(null, null)).toBeNull()
+    expect((await client.readFilingDocument(APPLE_IDENTITY, null)).code).toBe('sec_filing_identity_invalid')
     expect(buildSecFilingDocumentUrl(APPLE_IDENTITY, { accessionNumber: '0000789019-24-000123', form: '10-K', primaryDocument: 'aapl.htm' })).toBeNull()
     expect((await client.readFilingDocument(APPLE_IDENTITY, { accessionNumber: '0000320193-24-000123', form: '10-K', primaryDocument: '../secret.htm' })).code).toBe('sec_filing_identity_invalid')
     expect((await client.readFilingDocument(APPLE_IDENTITY, { accessionNumber: '0000320193-24-000123', form: '8-K', primaryDocument: 'aapl.htm' })).code).toBe('sec_filing_identity_invalid')

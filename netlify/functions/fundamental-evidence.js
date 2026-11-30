@@ -1,4 +1,4 @@
-import { getFundamentalIdentity } from '../../lib/market/longTermWatchlist.js'
+import { getFundamentalResearchIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { requireSymbol } from '../../lib/workspace/validators.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
@@ -12,7 +12,7 @@ export function createFundamentalEvidenceHandler({ serviceFactory = () => (servi
     }
     const validation = requireSymbol(query.symbol)
     if (!validation.ok) return validation
-    if (!getFundamentalIdentity(validation.symbol)) {
+    if (!getFundamentalResearchIdentity(validation.symbol)) {
       return { ok: false, statusCode: 400, error: { code: 'fundamental_issuer_unsupported', message: 'fundamental evidence is not available for this issuer' } }
     }
     const evidenceService = serviceFactory()

@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createFundamentalEvidenceHandler } from '../netlify/functions/fundamental-evidence.js'
+import { createInvestmentThesesHandler } from '../netlify/functions/investment-theses.js'
+import { createLongTermDecisionIntelligenceHandler } from '../netlify/functions/long-term-decision-intelligence.js'
+import { createFundamentalEvidenceService } from '../lib/research/fundamentalEvidenceService.js'
+import { getFundamentalResearchIdentity, getSupportedFundamentalIdentity } from '../lib/research/fundamentalIssuerRegistry.js'
+import { assertNotProvisionalEvidence } from '../lib/research/rejectProvisionalEvidence.js'
+import { seaAcquisitionFixture, seaAnnualPacket, SEA_EVALUATED_AT } from './fixtures/secSeaAnnualFixture.js'
+
+describe('Sea Limited annual SEC evidence', () => {
+  it('normalizes only USD annual 20-F and instant facts, with a separate 6-K disclosure link', () => {
+    const packet = seaAnnualPacket()
+    expect(packet).toMatchObject({ status: 'DEGRADED', identity: { valid: true }, issuer: { cik: '0001703399', symbol: 'SE', mic: 'XNYS' },
+      reportingBasis: { taxonomy: 'us-gaap', currency: 'USD', financialPeriods: 'ANNUAL_20F_AND_INSTANT', interimDisclosures: 'METADATA_ONLY' },
+      freshness: { status: 'FRESH' }, filings: { latest20F: { form: '20-F', accessionNumber: '0001140361-26-015366' }, latest6K: { form: '6-K' } } })
+    expect(packet.metrics.revenue.periods).toEqual({ annual: expect.objectContaining({ value: 22_500_000_000,
+      start: '2025-01-01', end: '2025-12-31', form: '20-F', unit: 'USD', sourceUrl: expect.stringContaining('/1703399/') }) })
+    expect(packet.metrics.freeCashFlow.periods).toEqual({ annual: expect.objectContaining({ value: 2_400_000_000, derivation: {
+      formula: 'operatingCashFlow - capitalExpenditure', inputs: {
+        operatingCashFlow: expect.objectContaining({ value: 3_000_000_000 }), capitalExpenditure: expect.objectContaining({ value: 600_000_000 }),
+      },
+    } }) })
+    expect(packet.metrics.cashAndCashEquivalents.periods.instant).toMatchObject({ value: 4_000_000_000, start: null, end: '2025-12-31' })
+    expect(packet.metrics.sharesOutstanding).toBeUndefined()
+    expect(packet.ratios).toEqual({})
+    expect(packet.growth.revenue).toMatchObject({ latestEnd: '2025-12-31', priorEnd: '2024-12-31' })
+    expect(() => assertNotProvisionalEvidence({ fundamentalEvidence: packet })).toThrow(/Fundamental Research/)
+  })
+
+  it('does not substitute incompatible units, invalid dates, a later 6-K or stale annual facts', () => {
+    const acquisition = seaAcquisitionFixture()
+    const facts = acquisition.companyFacts.data.facts['us-gaap']
+    const revenue = facts.RevenueFromContractWithCustomerExcludingAssessedTax.units
+    revenue.SGD = revenue.USD
+    delete revenue.USD
+    facts.OperatingIncomeLoss.units.USD[0].start = '2025-02-30'
+    acquisition.submissions.data.filings.recent.filingDate[1] = '2027-12-27'
+    const packet = seaAnnualPacket(acquisition, '2027-12-29T17:00:00Z')
+    expect(packet.metrics.revenue.periods.annual).toBeNull()
+    expect(packet.metrics.operatingIncome.periods.annual.end).toBe('2024-12-31')
+    expect(packet.issues).toContain('unit_mismatch:RevenueFromContractWithCustomerExcludingAssessedTax')
+    expect(packet.issues).toContain('annual_observation_not_from_latest_20f:operatingIncome')
+    expect(packet.freshness.status).toBe('STALE')
+    expect(packet.filings.latest6K.filed).toBe('2027-12-27')
+    expect(packet.retrievedAt).toBe(SEA_EVALUATED_AT)
+    acquisition.companyFacts.data.cik = 320193
+    expect(seaAnnualPacket(acquisition)).toMatchObject({ status: 'UNAVAILABLE', identity: { valid: false }, metrics: {} })
+  })
+
+  it('protects the dedicated research read with existing auth and keeps thesis writes and recommendations outside the profile', async () => {
+    const secClient = { readIssuer: vi.fn(async () => seaAcquisitionFixture()), readFilingDocument: vi.fn() }
+    const service = createFundamentalEvidenceService({ secClient, clock: () => SEA_EVALUATED_AT })
+    const options = {
+      organizationMembershipRepository: { getMembership: async (_organization, userId) => ({ organizationId: 'org-atlas-local', userId, role: 'owner', status: 'active' }) },
+      repositoryFactory: () => ({ end: vi.fn() }), logger: { info: vi.fn(), error: vi.fn() }, env: { NODE_ENV: 'test' },
+    }
+    const event = { httpMethod: 'GET', headers: { authorization: 'Bearer test-session' }, queryStringParameters: { symbol: 'SE', organizationId: 'org-atlas-local' } }
+    const read = createFundamentalEvidenceHandler({ ...options, serviceFactory: () => service })
+    expect((await read({ ...event, headers: {} })).statusCode).toBe(401)
+    expect((await read({ ...event, queryStringParameters: { ...event.queryStringParameters, organizationId: 'wrong-org' } })).statusCode).toBe(403)
+    expect((await read({ ...event, httpMethod: 'POST' })).statusCode).toBe(405)
+    expect(secClient.readIssuer).not.toHaveBeenCalled()
+    const response = await read(event)
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body).data).toMatchObject({ readOnly: true, governedTradingAuthority: false, filingDocumentEvidence: null,
+      fundamentalEvidence: { symbol: 'SE', filings: { latest20F: { form: '20-F' } } } })
+    expect(secClient.readIssuer).toHaveBeenCalledExactlyOnceWith(getFundamentalResearchIdentity('SE'))
+    expect(secClient.readFilingDocument).not.toHaveBeenCalled()
+    expect(getSupportedFundamentalIdentity('SE')).toBeNull()
+    const decision = createLongTermDecisionIntelligenceHandler({ ...options, fundamentalService: service, marketDataService: { getQuote: vi.fn() } })
+    expect((await decision(event)).statusCode).toBe(400)
+    const thesis = createInvestmentThesesHandler({ ...options, thesisRepository: { saveReviewedVersion: vi.fn() }, fundamentalServiceFactory: () => service })
+    const rejected = await thesis({ httpMethod: 'POST', headers: { ...event.headers, 'content-type': 'application/json', 'x-csrf-token': 'test-csrf' },
+      body: JSON.stringify({ symbol: 'SE', accountId: 'fidelity-roth-ira', organizationId: 'org-atlas-local', reviewConfirmed: true }) })
+    expect(rejected.statusCode).toBe(400)
+    expect(JSON.parse(rejected.body).error.code).toBe('investment_thesis_issuer_unsupported')
+    expect(secClient.readIssuer).toHaveBeenCalledTimes(1)
+  })
+})

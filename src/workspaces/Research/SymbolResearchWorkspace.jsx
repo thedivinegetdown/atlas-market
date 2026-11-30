@@ -6,6 +6,7 @@ import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js
 import { buildStructuredInvestmentThesis } from '../../../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
 import { getFundResearchEvidence } from '../../../lib/research/fundEvidenceRegistry.js'
+import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
@@ -152,6 +153,9 @@ function FundamentalObservation({ observation }) {
 function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
   if (error) return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only"><p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p></WorkspacePanel>
   if (!evidence) return <WorkspacePanel id="fundamental-evidence" className="symbol-research-panel" title="Fundamental evidence" subtitle="SEC EDGAR · read-only"><p className="research-insufficient" role="status">{loading ? 'Loading SEC fundamental evidence…' : `UNAVAILABLE — no fundamental evidence loaded for ${symbol}.`}</p></WorkspacePanel>
+  const annualOnly = evidence.reportingBasis?.financialPeriods === 'ANNUAL_20F_AND_INSTANT'
+  const filingEntries = annualOnly ? [['Latest supported 20-F', evidence.filings?.latest20F], ['Latest 6-K metadata', evidence.filings?.latest6K]]
+    : [['Latest supported 10-K', evidence.filings?.latest10K], ['Latest supported 10-Q', evidence.filings?.latest10Q]]
   const durationMetrics = ['revenue', 'operatingIncome', 'netIncome', 'dilutedEps', 'weightedAverageDilutedShares', 'operatingCashFlow', 'capitalExpenditure', 'freeCashFlow', 'shareRepurchases']
     .map((key) => evidence.metrics?.[key]).filter(Boolean)
   const instantMetrics = ['cashAndCashEquivalents', 'debt', 'assets', 'liabilities', 'shareholdersEquity', 'sharesOutstanding']
@@ -166,8 +170,9 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
       <div><strong>{evidence.status}</strong><span>{evidence.freshness?.status ?? 'UNKNOWN'} · completeness {Math.round(Number(evidence.completeness?.ratio ?? 0) * 100)}%</span></div>
     </section>
     <p className="research-evidence-note">Retrieved {timestamp(evidence.retrievedAt)}. Missing facts remain unavailable and are never replaced with zero. Fundamental research is separate from provisional technical and governed trading evidence.</p>
+    {annualOnly ? <p className="research-evidence-note">This profile covers USD U.S. GAAP annual and balance-sheet facts. {evidence.reportingBasis.listedSecurityRatio}. Diluted shares and EPS use the company reporting basis. Share-class totals, valuation and recommendations are unavailable. The 6-K link supplies disclosure metadata only.</p> : null}
     <div className="fundamental-filings">
-      {[['Latest supported 10-K', evidence.filings?.latest10K], ['Latest supported 10-Q', evidence.filings?.latest10Q]].map(([label, filing]) => <article key={label}>
+      {filingEntries.map(([label, filing]) => <article key={label}>
         <span>{label}</span><strong>{filing ? `${filing.form} · ${filing.reportDate ?? 'period unavailable'}` : 'Unavailable'}</strong>
         <small>{filing ? `Filed ${filing.filed} · ${filing.accessionNumber}` : 'No supported filing metadata'}</small>
         {filing?.sourceUrl ? <a href={filing.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a> : null}
@@ -175,8 +180,9 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
     </div>
     {durationMetrics.length ? <div className="fundamental-table-wrap"><table className="fundamental-table">
       <caption>Latest compatible duration facts by reporting-period type</caption>
-      <thead><tr><th>Metric</th><th>Annual</th><th>Quarterly</th><th>Year to date</th></tr></thead>
-      <tbody>{durationMetrics.map((metric) => <tr key={metric.key}><th>{metric.label}</th><td><FundamentalObservation observation={metric.periods?.annual} /></td><td><FundamentalObservation observation={metric.periods?.quarterly} /></td><td><FundamentalObservation observation={metric.periods?.yearToDate} /></td></tr>)}</tbody>
+      <thead><tr><th>Metric</th><th>Annual</th>{!annualOnly ? <><th>Quarterly</th><th>Year to date</th></> : null}</tr></thead>
+      <tbody>{durationMetrics.map((metric) => <tr key={metric.key}><th>{metric.label}</th><td><FundamentalObservation observation={metric.periods?.annual} /></td>
+        {!annualOnly ? <><td><FundamentalObservation observation={metric.periods?.quarterly} /></td><td><FundamentalObservation observation={metric.periods?.yearToDate} /></td></> : null}</tr>)}</tbody>
     </table></div> : <p className="research-insufficient" role="status">No compatible duration facts are available.</p>}
     {instantMetrics.length ? <div className="fundamental-instant-grid">{instantMetrics.map((metric) => <article key={metric.key}><span>{metric.label}</span><FundamentalObservation observation={metric.periods?.instant} />{metric.definition ? <small>{metric.definition}</small> : null}</article>)}</div> : null}
     {ratios.length ? <div className="fundamental-instant-grid" aria-label="Derived financial ratios">{ratios.map((ratio) => <article key={ratio.key}><span>{ratio.label}</span><FundamentalObservation observation={ratio} /></article>)}</div> : null}
@@ -548,8 +554,9 @@ export default function SymbolResearchWorkspace({
 }) {
   const [timeframe, setTimeframe] = useState('3M')
   const fund = getFundResearchEvidence(symbol)
+  const annualResearchOnly = getFundamentalIssuerRecord(symbol)?.supportState === FUNDAMENTAL_SUPPORT_STATES.ANNUAL_RESEARCH_SUPPORTED
   const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialFilingDocumentEvidence, initialInvestmentThesisHistory, autoLoad,
-    includeCompanyResearch: !fund })
+    includeCompanyResearch: !fund, includeThesisHistory: !fund && !annualResearchOnly })
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const filingDocumentEvidence = research.filingDocumentEvidence?.issuer?.symbol === symbol ? research.filingDocumentEvidence : null
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
@@ -614,6 +621,7 @@ export default function SymbolResearchWorkspace({
     {fund ? <FundEvidencePanel fund={fund} /> : <>
     <FundamentalEvidencePanel evidence={fundamentalEvidence} error={research.fundamentalError} loading={research.loading} symbol={symbol} />
 
+    {!annualResearchOnly ? <>
     <FilingDocumentEvidencePanel evidence={filingDocumentEvidence} loading={research.loading} symbol={symbol} />
 
     <ValuationPanel valuation={valuation} symbol={symbol} />
@@ -624,6 +632,7 @@ export default function SymbolResearchWorkspace({
       onSaveReview={research.saveReviewedInvestmentThesis} />
 
     <LongTermDecisionPanel key={symbol} symbol={symbol} />
+    </> : null}
     </>}
 
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>

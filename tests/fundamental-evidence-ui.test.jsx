@@ -11,6 +11,7 @@ import { workspaceApiClient } from '../src/api/workspaceApiClient.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 import { researchOverview } from './helpers/provisionalResearchFixtures.js'
 import { microsoftEarningsPacket } from './fixtures/secMicrosoftEarningsFixture.js'
+import { seaAnnualPacket } from './fixtures/secSeaAnnualFixture.js'
 
 let root
 let container
@@ -123,6 +124,27 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(container.querySelector('#long-term-decision-intelligence')).toBeNull()
     expect(workspaceApiClient.getResearchHistory).toHaveBeenCalledOnce()
     expect(companyResearch).not.toHaveBeenCalled()
+    expect(thesisHistory).not.toHaveBeenCalled()
+  })
+
+  it('shows Sea annual facts and interim metadata on the existing Research route', async () => {
+    vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue({})
+    vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({})
+    const companyResearch = vi.spyOn(workspaceApiClient, 'getFundamentalResearchEvidence').mockResolvedValue({ fundamentalEvidence: seaAnnualPacket() })
+    const thesisHistory = vi.spyOn(workspaceApiClient, 'getInvestmentThesisVersions').mockResolvedValue({})
+    render(<SymbolResearchWorkspace symbol="SE" />)
+    await act(async () => { await new Promise((resolve) => globalThis.setTimeout(resolve, 10)) })
+    const panel = container.querySelector('#fundamental-evidence')
+    expect(panel.textContent).toContain('Latest supported 20-F')
+    expect(panel.textContent).toContain('Latest 6-K metadata')
+    expect(panel.textContent).toContain('1 ADS represents 1 Class A ordinary share')
+    expect(panel.textContent).toContain('USD U.S. GAAP annual and balance-sheet facts')
+    expect(panel.textContent).not.toContain('Quarterly')
+    expect(panel.textContent).not.toContain('Year to date')
+    expect(panel.querySelector('a[href*="000114036126015366/ef20067274_20f.htm"]')).not.toBeNull()
+    expect(container.querySelector('#long-term-decision-intelligence')).toBeNull()
+    expect(container.querySelector('#valuation-evidence')).toBeNull()
+    expect(companyResearch).toHaveBeenCalledExactlyOnceWith('SE')
     expect(thesisHistory).not.toHaveBeenCalled()
   })
 
