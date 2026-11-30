@@ -63,6 +63,7 @@ describe('long-term opportunity discovery API', () => {
     expect(data.longTermOpportunityDiscovery.watch.map((item) => item.symbol)).toEqual(['MSFT'])
     expect(configured.decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['AAPL', 'MSFT'])
     expect(configured.decisionComposer.mock.calls.every(([input]) => input.accountRecord?.id === 'account-v1')).toBe(true)
+    expect(configured.decisionComposer.mock.calls.every(([input]) => input.includePortfolioPricing === undefined)).toBe(true)
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledTimes(1)
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ organizationId: 'org-a',
       userId: 'user-a', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }) })

@@ -459,6 +459,9 @@ export function LongTermDecisionPanel({ symbol }) {
       </section>
       {decision.price ? <p>Identified price: <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.
         {decision.price.expiresAt ? ` Price evidence expires ${timestamp(decision.price.expiresAt)}.` : ''}</p> : null}
+      {decision.portfolioPricing ? <p>Other holding used for direct allocation: <strong>{decision.portfolioPricing.mark.symbol}</strong>
+        {' · '}{currency(decision.portfolioPricing.marketValueUsd)} at {currency(decision.portfolioPricing.mark.value)} per share · {decision.portfolioPricing.mark.source}
+        {' · '}{timestamp(decision.portfolioPricing.mark.asOf)}. Fund holdings and indirect issuer exposure are unavailable in this calculation.</p> : null}
       {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
       {decision.marginOfSafetyPercent != null ? <p>Base-value margin of safety: <strong>{percent(decision.marginOfSafetyPercent)}</strong> · policy {decision.actionPolicy?.version ?? 'unavailable'}.</p> : null}
       {decision.actionReasons?.length ? <div className="decision-blockers"><strong>Deterministic action reasons</strong><ul>{decision.actionReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div> : null}
@@ -484,7 +487,7 @@ export function LongTermDecisionPanel({ symbol }) {
       {decision.price && decision.sizing.proposedAmountUsd != null ? <p>
         {decision.recommendation === 'SELL' ? 'Proposed manual exit' : decision.sizing.side === 'SELL' ? 'Proposed manual reduction' : 'Proposed manual entry'} at the identified price of <strong>{currency(decision.price.value)}</strong>.
         {decision.sizing.limitPriceUsd != null ? ` ${decision.sizing.side === 'SELL' ? 'Minimum reduction price' : 'Maximum entry price'} ${currency(decision.sizing.limitPriceUsd)}.` : ''}
-        {decision.sizing.beforeIssuerAllocationPercent != null ? ` Estimated issuer allocation at the identified price: ${percent(decision.sizing.beforeIssuerAllocationPercent)} → ${percent(decision.sizing.afterIssuerAllocationPercent)}.` : ''}
+        {decision.sizing.beforeIssuerAllocationPercent != null ? ` Estimated direct issuer allocation at the identified price: ${percent(decision.sizing.beforeIssuerAllocationPercent)} → ${percent(decision.sizing.afterIssuerAllocationPercent)}.` : ''}
         {' Review and execute manually through Fidelity.'}</p> : null}
       <section className="thesis-review" aria-label="Recommendation Human Save Review"><div><strong>Recommendation Human Save Review</strong>
         <p>Save the immutable decision-time evidence for later simulated performance evaluation. This does not record an actual Fidelity investment.</p>

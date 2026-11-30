@@ -190,7 +190,16 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The Microsoft research valuation uses the lower of the two identity-bound, aligned annual diluted GAAP EPS observations with explicitly assumed bear, base and bull multiples. It exposes its methodology, finance-lease and earnings-quality limitations and cited fiscal periods. It remains ineligible for actionable decisions pending lease-adjusted cash-flow and earnings-quality qualification. [Microsoft annual filing](https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm)
 - VTI and QQQ now have dated fund research profiles on the existing symbol Research routes, with issuer identifiers, index methodology, expense ratios, select holdings, concentration and shared disclosed holdings. Their sources cover different reporting dates and partial holdings, so Atlas withholds full weighted overlap. Fund profiles are outside company valuation, company-thesis and governed-trading evidence. VTI identity is shared with the existing comparison benchmark.
 - Focused validation passed 87 tests across issuer identity, Microsoft scenarios, ETF presentation, missing evidence, valuation/regression checks, benchmark and governed evidence isolation. Fund facts were reviewed from public issuer and SEC documents; automated checks used local fixtures.
-- Full `ci:verify` passed all stages. The full Vitest result recorded 306 test files with no failures. Lint reported 23 warnings against the 26-warning baseline. The checkpoint is the commit introducing this progress entry.
+- Full `ci:verify` passed all stages. The full Vitest result recorded 306 test files with no failures. Lint reported 23 warnings against the 26-warning baseline.
+- Microsoft and ETF research checkpoint `0b2e50597b6be6e24a322adcf22d8a4a25a0be36`.
+
+## Phase 6 — Direct allocation with a VTI holding
+
+- The existing Owner evaluation and Save Review can size a candidate when the only other reported position is VTI. The server requests at most one additional ARCX USD quote through the identity-bound benchmark adapter. Admission requires the same source-observation freshness window as the candidate quote. Other unpriced holdings still withhold exact amounts and shares.
+- Policy v4 uses the market value of reported VTI shares in direct-issuer allocation and evaluates the proposed purchase at the limit price. Fund look-through exposure is explicitly excluded. The quote, timestamp and value are included in the immutable review fingerprint. Save Review reuses the validated VTI quote as the optional forward benchmark baseline and checks both quote expirations. Opportunity discovery keeps its existing request budget and requires no additional quotes.
+- Focused checks passed 62 tests across policy, authentication, scope, API controls, records, discovery and UI. A targeted rerun of 26 tests passed after adding strict rejection of a missing or unidentified candidate-quote source. Validation used offline fixtures and time-controlled isolated sessions. Production authentication and membership controls remain in force.
+- Full `ci:verify` passed all stages with 23 lint warnings against the 26-warning baseline. The VTI pricing checkpoint is the commit introducing this entry. Authenticated browser and production acceptance remain pending.
+- Release blocker for exact manual sizing. The inherited fractional plan uses six decimal places. Fidelity publishes a three-decimal quantity format and $1 fractional minimum, with eligibility dependent on the account and security. [Fidelity fractional-share rules](https://www.fidelity.com/learning-center/trading-investing/fractional-shares)
 
 ## Non-negotiable boundaries
 
@@ -200,8 +209,8 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend existing Owner recommendation sizing to a Roth IRA holding VTI alongside a candidate, using at most one additional identity-bound VTI quote and preserving Human Save Review. Then add an annual 20-F financial evidence profile for a verified foreign issuer.
+1. Align manual share sizing with Fidelity's published quantity and minimum rules and require Owner confirmation of account and symbol eligibility before fractional planning. Then qualify an additional company for the existing recommendation workflow. Confirm Microsoft finance-lease adjustments, share basis and earnings-quality evidence before using its current research scenarios in decisions.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
-3. Implement a separate foreign-private-issuer normalization profile before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
+3. Add an annual 20-F financial evidence profile for a verified foreign issuer before enabling NU, SE, MNDY, CHKP, STVN, WIX, KARO or IGIC.
 4. Add refreshed authoritative fund holdings, aligned complete holdings overlap, and a qualified ETF decision policy.

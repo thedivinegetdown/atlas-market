@@ -33,6 +33,25 @@ describe('deterministic long-term action policy', () => {
     expect(allocationAtLimit).toBeLessThanOrEqual(0.25)
   })
 
+  it('sizes ADD against the marked VTI holding and the target allocation at the proposed limit', () => {
+    const accountContext = { cashUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.2 }, { symbol: 'VTI', quantity: 0.5 }] }
+    const priced = { symbol: 'VTI', quantity: 0.5, marketValueUsd: 100 }
+    const result = evaluateLongTermActionPolicy(input({ accountContext, additionalHolding: priced }))
+    expect(result).toMatchObject({ recommendation: 'ADD', sizing: { limitPriceUsd: 150, proposedAmountUsd: 50,
+      beforeIssuerAllocationPercent: 8.54, afterIssuerAllocationPercent: 22.76 } })
+    expect((0.2 + result.sizing.proposedShareQuantity) * result.sizing.limitPriceUsd / 330).toBeLessThanOrEqual(0.25)
+    expect(evaluateLongTermActionPolicy(input({ accountContext, additionalHolding: { ...priced, quantity: 0.4 } })).recommendation).toBe('HOLD')
+  })
+
+  it('includes the marked holding when checking whether REDUCE is justified by concentration', () => {
+    const accountContext = { cashUsd: 100, holdings: [{ symbol: 'AAPL', quantity: 0.5 }, { symbol: 'VTI', quantity: 2 }] }
+    const params = { accountContext, valuation: { intrinsicValueRange: { base: 200, high: 240 } }, priceEvidence: { price: 300 } }
+    expect(evaluateLongTermActionPolicy(input({ ...params, additionalHolding: { symbol: 'VTI', quantity: 2, marketValueUsd: 400 } })))
+      .toMatchObject({ recommendation: 'HOLD', sizing: { status: 'WITHHELD' } })
+    expect(evaluateLongTermActionPolicy(input({ ...params, additionalHolding: { symbol: 'VTI', quantity: 2, marketValueUsd: 100 } })))
+      .toMatchObject({ recommendation: 'REDUCE', sizing: { beforeIssuerAllocationPercent: 42.86, proposedShareQuantity: 0.125 } })
+  })
+
   it('sizes a partial reduction only when overvaluation and concentration both qualify', () => {
     const params = { valuation: { intrinsicValueRange: { base: 200, high: 240 } }, priceEvidence: { price: 300 },
       accountContext: { cashUsd: 100, holdings: [{ symbol: 'AAPL', quantity: 1 }] } }

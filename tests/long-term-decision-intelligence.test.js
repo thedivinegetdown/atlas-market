@@ -63,6 +63,13 @@ describe('long-term Decision Intelligence foundation', () => {
     expect(result.missingEvidence.map(({ key }) => key)).toEqual(['currentPrice'])
   })
 
+  it('blocks a LIVE-labeled price when its source is unspecified', () => {
+    const inputs = evidence()
+    inputs.priceEvidence.provenance.provider = ' unknown '
+    expect(buildLongTermDecisionIntelligence({ ...inputs, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT }))
+      .toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
+  })
+
   it('applies the versioned action policy without granting execution authority', () => {
     const inputs = evidence()
     inputs.priceEvidence.price = inputs.valuation.intrinsicValueRange.base * 0.7
@@ -73,6 +80,19 @@ describe('long-term Decision Intelligence foundation', () => {
     expect(result).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50 }, nextAction: 'HUMAN_REVIEW_REQUIRED',
       boundaries: { recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' } })
+  })
+
+  it.each([
+    { asOf: '2025-05-10T11:58:29Z' }, { asOf: '2025-05-10T12:00:01Z' },
+    { currency: 'CAD' }, { mic: 'XNAS' }, { dataStatus: 'MOCK' },
+  ])('withholds exact sizing for an ineligible VTI mark (%j)', (invalid) => {
+    const inputs = evidence()
+    inputs.priceEvidence.price = inputs.valuation.intrinsicValueRange.base * 0.7
+    inputs.accountContext = { ...inputs.accountContext, holdings: [{ symbol: 'VTI', quantity: 1 }] }
+    const portfolioMark = { symbol: 'VTI', mic: 'ARCX', currency: 'USD', source: 'identified-test-provider',
+      asOf: RETRIEVED_AT, value: 200, dataStatus: 'LIVE', ...invalid }
+    expect(buildLongTermDecisionIntelligence({ ...inputs, generatedAt: RETRIEVED_AT, actionPolicy: LONG_TERM_ACTION_POLICY, portfolioMark }))
+      .toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
   })
 
   it('plans a manual SELL from reviewed thesis criteria and real normalized loss observations', () => {

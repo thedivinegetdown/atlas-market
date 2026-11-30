@@ -62,8 +62,9 @@ describe('long-term Decision Intelligence presentation', () => {
       valuation: { intrinsicValueRange: { low: 150, high: 240 } }, marginOfSafetyPercent: 30, actionPolicy: { version: 'long-term-action-policy-v1' },
       actionReasons: ['base-value margin of safety meets the 25% threshold'], missingEvidence: [],
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' },
+      portfolioPricing: { marketValueUsd: 100, mark: { symbol: 'VTI', source: 'fixture-provider', value: 200, asOf: '2026-11-29T12:00:00Z' } },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143, allocationImpactPercent: 25,
-        classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' } })
+        beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 16.67, classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' } })
     const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({ idempotent: false,
       savedRecord: { id: 'review-1', payload: { reviewedAt: '2026-11-29T12:00:00Z', evidence: {
         decision: { recommendation: 'BUY', sizing: { proposedAmountUsd: 50 } }, sources: { price: { value: 140 } },
@@ -76,6 +77,9 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('0.357143 fractional shares')
     expect(container.textContent).toContain('OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN')
     expect(container.textContent).toContain('Proposed manual entry')
+    expect(container.textContent).toContain('VTI · $100.00 at $200.00 per share')
+    expect(container.textContent).toContain('Estimated direct issuer allocation')
+    expect(container.textContent).toContain('indirect issuer exposure are unavailable')
     expect(save).not.toHaveBeenCalled()
     await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Save Recommendation Review').click())
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()

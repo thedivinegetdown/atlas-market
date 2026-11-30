@@ -47,7 +47,7 @@ describe('long-term Decision Intelligence API', () => {
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String), observedAt: RETRIEVED_AT },
       longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
-        actionPolicy: { version: 'long-term-action-policy-v3' } } })
+        actionPolicy: { version: 'long-term-action-policy-v4' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
@@ -72,7 +72,7 @@ describe('long-term Decision Intelligence API', () => {
       ]), risks: expect.any(Array), invalidationCriteria: expect.any(Array), gaps: expect.arrayContaining(['Competitive position and counterarguments']) },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, allocationImpactPercent: 25,
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' }, nextAction: 'HUMAN_REVIEW_REQUIRED',
-      actionPolicy: { version: 'long-term-action-policy-v3' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+      actionPolicy: { version: 'long-term-action-policy-v4' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
   })
 
   it('confirms an eligible plan across both endpoints with fresh SEC retrieval times and a session-bound CSRF token', async () => {
@@ -108,5 +108,61 @@ describe('long-term Decision Intelligence API', () => {
       provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: null } }) } })
     const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
     expect(JSON.parse(response.body).data.longTermDecisionIntelligence).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
+  })
+
+  it('prices one scoped VTI holding and binds its quote into Human Save Review without another benchmark request', async () => {
+    const provenance = { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT, fallbackUsed: false }
+    const quote = { symbol: 'VTI', price: 200, instrumentIdentity: { mic: 'ARCX', currency: 'USD' }, provenance }
+    const getQuote = vi.fn(async (symbol) => symbol === 'VTI' ? quote : { symbol, price: valuation.intrinsicValueRange.base * 0.7, provenance })
+    const configured = options({ marketDataService: { getQuote }, organizationMembershipRepository: { getMembership: async () => ({
+      organizationId: 'org-a', userId: 'user-a', role: 'owner', status: 'active',
+    }) }, accountContextRepository: { getLatest: vi.fn(async () => ({ id: 'account-vti', payload: {
+      snapshot: { ...snapshot, holdings: [{ symbol: 'VTI', quantity: 0.5 }] },
+    } })) } })
+    const handler = createLongTermDecisionIntelligenceHandler(configured)
+    expect((await handler({ ...event(), headers: {} })).statusCode).toBe(401)
+    expect((await handler(event({ organizationId: 'org-b' }))).statusCode).toBe(403)
+    expect((await handler({ ...event(), httpMethod: 'POST', body: '{}' })).statusCode).toBe(405)
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(getQuote).not.toHaveBeenCalled()
+    const evaluation = JSON.parse((await handler(event())).body).data
+    expect(evaluation).toMatchObject({ readOnly: true, longTermDecisionIntelligence: { recommendation: 'BUY',
+      portfolioPricing: { marketValueUsd: 100, allocationBasis: 'DIRECT_ISSUER_ALLOCATION', fundLookthroughIncluded: false,
+        mark: { symbol: 'VTI', asOf: RETRIEVED_AT, mic: 'ARCX', currency: 'USD', value: 200 } },
+      sizing: { proposedAmountUsd: 50, proposedShareQuantity: expect.any(Number) } } })
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
+    expect(getQuote.mock.calls[1][1]).toMatchObject({ providerIdentity: { compatibleMics: ['ARCX'] } })
+    const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-vti-review' } })) }
+    const save = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository })
+    const { user, session } = await authentication.authenticate()
+    const request = { httpMethod: 'POST', headers: { authorization: 'Bearer token', 'content-type': 'application/json',
+      'x-csrf-token': issueCsrfToken({ bearerToken: 'token', user, session }).token },
+    body: JSON.stringify({ organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true,
+      expectedReviewFingerprint: evaluation.recommendationReview.reviewFingerprint }) }
+    expect((await save(request)).statusCode).toBe(200)
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI', 'AAPL', 'VTI'])
+    const { evidence, scope } = recommendationRepository.saveReviewed.mock.calls[0][0]
+    expect(evidence.sources.portfolioPricing.mark).toEqual(evidence.benchmark.mark)
+    expect(scope).toMatchObject({ userId: 'user-a', organizationId: 'org-a', accountId: 'fidelity-roth-ira' })
+    quote.price = 201
+    expect((await save(request)).statusCode).toBe(409)
+    expect(recommendationRepository.saveReviewed).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps sizing withheld when the additional VTI quote is unbound, or the account holds more than one other symbol', async () => {
+    const provenance = { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT, fallbackUsed: false }
+    const getQuote = vi.fn(async (symbol) => ({ symbol, price: valuation.intrinsicValueRange.base * 0.7, provenance }))
+    const holdings = [{ symbol: 'VTI', quantity: 1 }]
+    const configured = options({ marketDataService: { getQuote }, accountContextRepository: { getLatest: async () => ({
+      payload: { snapshot: { ...snapshot, holdings } },
+    }) } })
+    const handler = createLongTermDecisionIntelligenceHandler(configured)
+    const decision = async () => JSON.parse((await handler(event())).body).data.longTermDecisionIntelligence
+    expect(await decision()).toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
+    holdings.push({ symbol: 'MSFT', quantity: 1 })
+    getQuote.mockClear()
+    expect(await decision()).toMatchObject({ recommendation: 'WAIT', portfolioPricing: null })
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL'])
   })
 })

@@ -22,7 +22,7 @@ describe('long-term recommendation-time evidence', () => {
   it('builds a deterministic immutable review artifact without claiming actual investment performance', () => {
     const first = buildLongTermRecommendationEvidence({ composed: composed(), accountRecord })
     const second = buildLongTermRecommendationEvidence({ composed: composed({ generatedAt: '2026-11-29T20:01:00Z' }), accountRecord })
-    expect(first).toMatchObject({ version: 'long-term-recommendation-evidence-v2', symbol: 'AAPL', eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
+    expect(first).toMatchObject({ version: 'long-term-recommendation-evidence-v3', symbol: 'AAPL', eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
       decision: { recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW' },
       sources: { ownerAccount: { recordId: 'account-v1', contentFingerprint: 'account-fingerprint' }, price: { value: 140 },
         reviewedThesis: { reviewFingerprint: 'thesis-review' } },

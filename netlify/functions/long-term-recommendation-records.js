@@ -71,15 +71,18 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       error: { code: 'human_save_review_required', message: 'explicit human Save Review is required' } }
     const accounts = accountContextRepository ?? createInvestmentAccountContextRepository({ database: repository })
     const accountRecord = await accounts.getLatest({ scope })
-    const composed = await composeLongTermDecision({ symbol: validation.symbol, scope, repository, accountRecord })
+    const composed = await composeLongTermDecision({ symbol: validation.symbol, scope, repository, accountRecord, includePortfolioPricing: true })
     const evidence = buildLongTermRecommendationEvidence({ composed, accountRecord })
     if (evidence.eligibility !== 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW') return { ok: false, statusCode: 422,
       error: { code: 'long_term_recommendation_ineligible', message: 'current long-term decision is not eligible for Save Review' } }
     if (String(body.expectedReviewFingerprint ?? '') !== evidence.reviewFingerprint) return { ok: false, statusCode: 409,
       error: { code: 'long_term_recommendation_review_stale', message: 'recommendation evidence changed; review the current decision before saving' } }
-    const benchmarkMark = await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
+    const portfolioMark = evidence.sources.portfolioPricing?.mark
+    const benchmarkMark = portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
     const reviewedAt = clock()
-    if (evidence.sources.price.expiresAt && Date.parse(evidence.sources.price.expiresAt) < Date.parse(reviewedAt)) {
+    const expired = [evidence.sources.price.expiresAt, evidence.sources.portfolioPricing?.expiresAt]
+      .some((expiresAt) => expiresAt && Date.parse(expiresAt) < Date.parse(reviewedAt))
+    if (expired) {
       return { ok: false, statusCode: 409, error: { code: 'long_term_recommendation_review_stale', message: 'the source quote expired during review; evaluate current evidence again' } }
     }
     const reviewedEvidence = benchmarkMark ? Object.freeze({ ...evidence, benchmark: Object.freeze({ ...LONG_TERM_INVESTMENT_BENCHMARK,
