@@ -79,7 +79,8 @@ describe('Microsoft historical earnings research valuation', () => {
     const filing = fundamentalEvidence.filings.latest10K
     const filingDocumentEvidence = buildFilingDocumentEvidence({ identity, filing, documentResult: { ok: true,
       text: appleAnnualFilingHtmlFixture(), retrievedAt: MICROSOFT_RETRIEVED_AT, sourceUrl: filing.sourceUrl } })
-    const priceEvidence = { symbol: 'MSFT', price: 70, provenance: { dataStatus: 'LIVE', provider: 'offline-fixture', asOf: MICROSOFT_RETRIEVED_AT } }
+    const priceEvidence = { symbol: 'MSFT', price: 70, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
+      provenance: { dataStatus: 'LIVE', provider: 'offline-fixture', asOf: MICROSOFT_RETRIEVED_AT, fallbackUsed: false } }
     const valuation = buildValuationAnalysis({ packet: fundamentalEvidence, assumptions, priceEvidence })
     const thesis = buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence })
     const accountContext = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2026-08-15',

@@ -257,6 +257,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - The focused suite passed 57 tests. After aligning fixture evaluation, filing and quote timestamps and adding a complete Microsoft case, all 17 monitor tests passed. Targeted lint passed. Live quotes and authenticated browser acceptance remain pending.
 - Full `ci:verify` passed configuration, API inventory, the full suite, lint, build, performance, and safety scans. Lint reported 23 warnings within the 26-warning baseline. The valuation-monitor checkpoint is the commit introducing this entry.
 
+## Phase 6 / 10 — Company quote identity across recommendations and observations
+
+- Company Decision Intelligence requests an explicit listing from the existing provider adapter. Recommendation eligibility, discovery, Save Review and holding checks require a current source-observed USD quote for a compatible listing MIC and fail closed on fallback, stale and unbound data. The normalized decision-time price preserves MIC and currency in the immutable evidence. Tests use the real Twelve Data adapter with an offline HTTP response fixture, including incorrect listing and currency.
+- Company forward observation requests the same verified listing and requires both marks to agree on provider, MIC and currency. Older records remain readable. A record lacking decision-time MIC or USD evidence cannot append a performance observation. The default adapter requires a configured identity-capable quote source for this path. Provider entitlements and production configuration were not changed or tested.
+- Focused validation passed 79 tests. A final 12-test authenticated-composer rerun passed with a specific regression that Save Review refuses the mismatched listing before persistence. Targeted lint passed. Full `ci:verify` passed configuration, API inventory, the full suite, lint, build, performance and safety scans. Lint reported 23 warnings within the 26-warning baseline. The quote-identity checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -265,7 +271,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Require the company recommendation and forward-observation paths to verify quote listing, USD currency and non-fallback provenance. The shared composer currently drops these fields, unlike the holding checks and VTI evaluation.
+1. Surface review-eligible HOLD, REDUCE and SELL for scoped held companies in the existing Owner Dashboard after the same bounded evaluation. Keep purchase ranking and holding reviews distinct, show proposed shares and estimated proceeds only when the policy supplies them, and expire stale results before display.
 2. Add a bounded check of explicitly reported missing or stale evidence for saved long-term holdings. Reuse the existing monitor, separate provider unavailability from a change in investment quality, and deduplicate by scoped snapshot and evidence source. Keep scheduling for a later checkpoint.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 3. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.

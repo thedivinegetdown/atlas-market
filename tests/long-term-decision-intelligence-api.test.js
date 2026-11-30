@@ -6,6 +6,7 @@ import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesi
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
+import { createMarketDataService } from '../lib/market/marketDataService.js'
 import { createLongTermDecisionIntelligenceHandler } from '../netlify/functions/long-term-decision-intelligence.js'
 import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
@@ -23,8 +24,11 @@ const snapshot = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVES
 const authentication = { authenticate: async () => ({ ok: true, user: { id: 'user-a', status: 'active' }, session: { id: 'session-a', userId: 'user-a', status: 'active', expiresAt: '2099-01-01T00:00:00.000Z' } }) }
 const membership = { getMembership: async () => ({ organizationId: 'org-a', userId: 'user-a', role: 'viewer', status: 'active' }) }
 const event = (query = {}) => ({ httpMethod: 'GET', headers: { authorization: 'Bearer token' }, queryStringParameters: { organizationId: 'org-a', symbol: 'AAPL', ...query } })
+const companyQuote = ({ symbol = 'AAPL', price = 180, observedAt = RETRIEVED_AT } = {}) => ({ symbol, price,
+  instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
+  provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt, fallbackUsed: false } })
 const options = (overrides = {}) => ({ fundamentalService: { readResearchEvidence: vi.fn(async () => ({ fundamentalEvidence, filingDocumentEvidence })) },
-  marketDataService: { getQuote: vi.fn(async () => ({ symbol: 'AAPL', price: 180, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT } })) },
+  marketDataService: { getQuote: vi.fn(async () => companyQuote()) },
   thesisRepository: { listVersionHistory: vi.fn(async () => [{ id: 'review-v1', created_at: RETRIEVED_AT, payload: { thesis, reviewedAt: RETRIEVED_AT } }]) },
   accountContextRepository: { getLatest: vi.fn(async () => ({ id: 'account-v1', payload: { snapshot } })) }, clock: () => RETRIEVED_AT,
   authProvider: authentication, authorizationService: { assert: () => ({ allowed: true }) }, organizationMembershipRepository: membership,
@@ -63,12 +67,11 @@ describe('long-term Decision Intelligence API', () => {
 
   it('applies the fixed policy to an eligible discounted fixture without accepting client thresholds', async () => {
     const eligiblePrice = valuation.intrinsicValueRange.base * 0.7
-    const configured = options({ marketDataService: { getQuote: vi.fn(async () => ({ symbol: 'AAPL', price: eligiblePrice,
-      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT } })) } })
+    const configured = options({ marketDataService: { getQuote: vi.fn(async () => companyQuote({ price: eligiblePrice })) } })
     const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
     const decision = JSON.parse(response.body).data.longTermDecisionIntelligence
     expect(decision).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', marginOfSafetyPercent: 30,
-      price: { expiresAt: '2025-05-10T12:01:30.000Z' }, researchContext: { facts: expect.arrayContaining([
+      price: { mic: 'XNAS', currency: 'USD', expiresAt: '2025-05-10T12:01:30.000Z' }, researchContext: { facts: expect.arrayContaining([
         expect.objectContaining({ label: 'Latest annual free cash flow', evidence: expect.objectContaining({ form: '10-K', sourceUrl: expect.stringContaining('sec.gov') }) }),
       ]), risks: expect.any(Array), invalidationCriteria: expect.any(Array), gaps: expect.arrayContaining(['Competitive position and counterarguments']) },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: expect.any(Number), proposedShareQuantity: expect.any(Number),
@@ -76,6 +79,46 @@ describe('long-term Decision Intelligence API', () => {
       actionPolicy: { version: 'long-term-action-policy-v5' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
     expect(decision.sizing.proposedAmountUsd).toBeLessThanOrEqual(50)
     expect(decision.sizing.proposedShareQuantity).toBe(Number(decision.sizing.proposedShareQuantity.toFixed(3)))
+  })
+
+  it('accepts binding from the real quote adapter and rejects currency and listing mismatches', async () => {
+    const quote = { symbol: 'AAPL', exchange: 'NASDAQ', mic_code: 'XNAS', currency: 'USD',
+      close: String(valuation.intrinsicValueRange.base * 0.7), timestamp: Date.parse(RETRIEVED_AT) / 1000 }
+    const fetch = vi.fn()
+      .mockImplementationOnce(async () => Response.json(quote))
+      .mockImplementationOnce(async () => Response.json({ ...quote, currency: 'CAD' }))
+      .mockImplementationOnce(async () => Response.json({ ...quote, mic_code: 'XNYS' }))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(RETRIEVED_AT))
+    vi.stubGlobal('fetch', fetch)
+    try {
+      const marketDataService = createMarketDataService({ twelveDataApiKey: 'fixture', finnhubApiKey: '', logger: { info: vi.fn(), warn: vi.fn() } })
+      const handler = createLongTermDecisionIntelligenceHandler(options({ marketDataService }))
+      const decision = async () => JSON.parse((await handler(event())).body).data.longTermDecisionIntelligence
+      expect(await decision()).toMatchObject({ recommendation: 'BUY', price: { currency: 'USD', mic: 'XNAS', source: 'twelvedata' } })
+      for (let index = 0; index < 2; index += 1) {
+        expect(await decision()).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
+          sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
+      }
+      expect(fetch).toHaveBeenCalledTimes(3)
+      const url = new URL(fetch.mock.calls[0][0])
+      expect([url.searchParams.get('exchange'), url.searchParams.get('mic_code')]).toEqual(['NASDAQ', 'XNAS'])
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    { instrumentIdentity: null },
+    { provenance: { ...companyQuote().provenance, fallbackUsed: true } },
+  ])('withholds manual proposals for a live-labeled quote with %j', async (override) => {
+    const configured = options()
+    configured.marketDataService.getQuote.mockResolvedValue({ ...companyQuote({ price: valuation.intrinsicValueRange.base * 0.7 }), ...override })
+    const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
+    expect(JSON.parse(response.body).data).toMatchObject({ recommendationReview: { eligibility: 'INELIGIBLE' },
+      longTermDecisionIntelligence: { recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
+        missingEvidence: [expect.objectContaining({ key: 'currentPrice' })], sizing: { proposedAmountUsd: null, proposedShareQuantity: null } } })
   })
 
   it('confirms an eligible plan across both endpoints with fresh SEC retrieval times and a session-bound CSRF token', async () => {
@@ -100,15 +143,15 @@ describe('long-term Decision Intelligence API', () => {
     expect((await save(request)).statusCode).toBe(200)
     expect(recommendationRepository.saveReviewed).toHaveBeenCalledWith(expect.objectContaining({ expectedReviewFingerprint: reviewFingerprint,
       scope: expect.objectContaining({ userId: 'user-a', organizationId: 'org-a', accountId: 'fidelity-roth-ira' }) }))
-    configured.marketDataService.getQuote.mockResolvedValueOnce({ symbol: 'AAPL', price: 181,
-      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: now } })
+    configured.marketDataService.getQuote.mockResolvedValueOnce(companyQuote({ price: 181, observedAt: now }))
     expect((await save(request)).statusCode).toBe(409)
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...companyQuote({ observedAt: now }), instrumentIdentity: { mic: 'XNYS', currency: 'USD' } })
+    expect((await save(request)).statusCode).toBe(422)
     expect(recommendationRepository.saveReviewed).toHaveBeenCalledTimes(1)
   })
 
   it('never substitutes quote receipt time for a missing source observation', async () => {
-    const configured = options({ marketDataService: { getQuote: async () => ({ symbol: 'AAPL', price: 150, updatedAt: RETRIEVED_AT,
-      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: null } }) } })
+    const configured = options({ marketDataService: { getQuote: async () => ({ ...companyQuote({ price: 150, observedAt: null }), updatedAt: RETRIEVED_AT }) } })
     const response = await createLongTermDecisionIntelligenceHandler(configured)(event())
     expect(JSON.parse(response.body).data.longTermDecisionIntelligence).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
   })
@@ -116,7 +159,7 @@ describe('long-term Decision Intelligence API', () => {
   it('prices one scoped VTI holding and binds its quote into Human Save Review without another benchmark request', async () => {
     const provenance = { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT, fallbackUsed: false }
     const quote = { symbol: 'VTI', price: 200, instrumentIdentity: { mic: 'ARCX', currency: 'USD' }, provenance }
-    const getQuote = vi.fn(async (symbol) => symbol === 'VTI' ? quote : { symbol, price: valuation.intrinsicValueRange.base * 0.7, provenance })
+    const getQuote = vi.fn(async (symbol) => symbol === 'VTI' ? quote : companyQuote({ symbol, price: valuation.intrinsicValueRange.base * 0.7 }))
     const configured = options({ marketDataService: { getQuote }, organizationMembershipRepository: { getMembership: async () => ({
       organizationId: 'org-a', userId: 'user-a', role: 'owner', status: 'active',
     }) }, accountContextRepository: { getLatest: vi.fn(async () => ({ id: 'account-vti', payload: {
@@ -154,8 +197,8 @@ describe('long-term Decision Intelligence API', () => {
   })
 
   it('keeps sizing withheld when the additional VTI quote is unbound, or the account holds more than one other symbol', async () => {
-    const provenance = { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT, fallbackUsed: false }
-    const getQuote = vi.fn(async (symbol) => ({ symbol, price: valuation.intrinsicValueRange.base * 0.7, provenance }))
+    const getQuote = vi.fn(async (symbol) => symbol === 'VTI' ? { ...companyQuote({ symbol }), instrumentIdentity: null }
+      : companyQuote({ symbol, price: valuation.intrinsicValueRange.base * 0.7 }))
     const holdings = [{ symbol: 'VTI', quantity: 1 }]
     const configured = options({ marketDataService: { getQuote }, accountContextRepository: { getLatest: async () => ({
       payload: { snapshot: { ...snapshot, holdings } },
@@ -171,8 +214,7 @@ describe('long-term Decision Intelligence API', () => {
   })
 
   it('sizes against an already verified VTI portfolio mark without another quote request', async () => {
-    const provenance = { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: RETRIEVED_AT, fallbackUsed: false }
-    const getQuote = vi.fn(async (symbol) => ({ symbol, price: valuation.intrinsicValueRange.base * 0.7, provenance }))
+    const getQuote = vi.fn(async (symbol) => companyQuote({ symbol, price: valuation.intrinsicValueRange.base * 0.7 }))
     const configured = options({ marketDataService: { getQuote } })
     const compose = createLongTermDecisionComposer(configured)
     const input = { symbol: 'AAPL', scope: { organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' },
@@ -181,7 +223,7 @@ describe('long-term Decision Intelligence API', () => {
     expect((await compose(input)).intelligence).toMatchObject({
       recommendation: 'BUY', portfolioPricing: { marketValueUsd: 100, fundLookthroughIncluded: false },
     })
-    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] } })
     expect((await compose({ ...input, portfolioMark: { ...input.portfolioMark, mic: 'XNAS' } })).intelligence)
       .toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { status: 'WITHHELD' } })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'AAPL'])

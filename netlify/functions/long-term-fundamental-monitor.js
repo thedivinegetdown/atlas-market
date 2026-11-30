@@ -3,9 +3,9 @@ import { AppError } from '../../lib/errors/appError.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { LONG_TERM_HOLDING_ALERT_PREFIXES } from '../../lib/investment/investmentWorkflow.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
+import { getLongTermCompanyProviderIdentity } from '../../lib/intelligence/longTermDecisionIntelligence.js'
 import { captureLongTermBenchmark } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
-import { getProviderIdentity } from '../../lib/market/longTermWatchlist.js'
 import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
@@ -61,8 +61,8 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
       const { intelligence } = await compose({ symbol, scope, repository, accountRecord: record })
       monitoring = buildVtiAllocationMonitor(intelligence)
     } else if (valuationCheck) {
-      const providerIdentity = getProviderIdentity(symbol) ?? { exchange: issuer.exchange.toUpperCase(), compatibleMics: [issuer.mic] }
-      const input = { symbol, snapshot, issuer, providerIdentity }
+      const providerIdentity = getLongTermCompanyProviderIdentity(symbol)
+      const input = { symbol, snapshot, issuer }
       monitoring = buildCompanyValuationMonitor({ ...input, generatedAt: clock() })
       if (monitoring.fundamentalsRequired) {
         const packet = await fundamentalService.read(symbol) ?? null
@@ -74,14 +74,14 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
         }
       }
     } else if (concentrationCheck) {
-      const providerIdentity = getProviderIdentity(symbol) ?? { exchange: issuer.exchange.toUpperCase(), compatibleMics: [issuer.mic] }
-      monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, providerIdentity, generatedAt: clock() })
+      const providerIdentity = getLongTermCompanyProviderIdentity(symbol)
+      monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, generatedAt: clock() })
       if (monitoring.quoteRequired) {
         const quote = await quotes.getQuote(symbol, { providerIdentity })
-        monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, providerIdentity, quote: quote ?? null, generatedAt: clock() })
+        monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, quote: quote ?? null, generatedAt: clock() })
         if (monitoring.portfolioQuoteRequired) {
           const portfolioMark = await captureLongTermBenchmark({ marketDataService: quotes, targetPrice: monitoring.price, clock })
-          monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, providerIdentity, quote, portfolioMark, generatedAt: clock() })
+          monitoring = buildCompanyConcentrationMonitor({ symbol, snapshot, quote, portfolioMark, generatedAt: clock() })
         }
       }
     } else {

@@ -15,7 +15,8 @@ function evidence() {
   const filingDocumentEvidence = buildFilingDocumentEvidence({ identity: { ...APPLE_IDENTITY, symbol: 'AAPL' },
     filing: { accessionNumber: '0000320193-24-000123', form: '10-K', filed: '2024-11-01', reportDate: '2024-09-28', primaryDocument: 'aapl-20240928.htm' },
     documentResult: { ok: true, text: appleAnnualFilingHtmlFixture(), sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm', retrievedAt: RETRIEVED_AT } })
-  const priceEvidence = { symbol: 'AAPL', price: 180, provenance: { dataStatus: 'LIVE', provider: 'identified-test-provider', asOf: RETRIEVED_AT } }
+  const priceEvidence = { symbol: 'AAPL', price: 180, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
+    provenance: { dataStatus: 'LIVE', provider: 'identified-test-provider', asOf: RETRIEVED_AT, fallbackUsed: false } }
   const valuation = buildValuationAnalysis({ packet: fundamentalEvidence, assumptions: getValuationAssumptions('AAPL'), priceEvidence })
   const thesis = buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence })
   const accountContext = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', asOfDate: '2025-05-10', cashUsd: 200,

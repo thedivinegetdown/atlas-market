@@ -3,7 +3,7 @@ import { buildLongTermForwardObservation, readBoundBenchmarkMark } from '../lib/
 import { createLongTermRecommendationRepository } from '../lib/intelligence/longTermRecommendationRepository.js'
 
 const now = '2026-11-30T15:01:00Z'
-const initialPrice = { value: 100, source: 'twelvedata', dataStatus: 'LIVE', asOf: '2026-11-27T15:00:00Z' }
+const initialPrice = { value: 100, source: 'twelvedata', dataStatus: 'LIVE', mic: 'XNAS', currency: 'USD', asOf: '2026-11-27T15:00:00Z' }
 const targetMark = { symbol: 'AAPL', ...initialPrice, value: 110, asOf: '2026-11-30T15:00:30Z' }
 const benchmarkMark = { symbol: 'VTI', mic: 'ARCX', currency: 'USD', value: 210, source: 'twelvedata', dataStatus: 'LIVE', asOf: '2026-11-30T15:00:35Z' }
 const evidence = { symbol: 'AAPL', decisionDomain: 'LONG_TERM_INVESTMENT', eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
@@ -26,11 +26,14 @@ describe('long-term forward price evidence', () => {
     expect(buildLongTermForwardObservation({ evidence: { ...evidence, benchmark: { status: 'NOT_CAPTURED' } },
       targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'TARGET_ONLY', benchmarkReturnPercent: null, relativeReturnPoints: null })
     for (const invalid of [{ ...targetMark, asOf: initialPrice.asOf }, { ...targetMark, asOf: '2026-11-30T15:01:01Z' },
-      { ...targetMark, source: 'alternate' }, { ...targetMark, symbol: 'MSFT' }, { ...targetMark, dataStatus: 'STALE' }]) {
+      { ...targetMark, source: 'alternate' }, { ...targetMark, symbol: 'MSFT' }, { ...targetMark, dataStatus: 'STALE' },
+      { ...targetMark, mic: 'XNYS' }, { ...targetMark, currency: 'CAD' }]) {
       expect(buildLongTermForwardObservation({ evidence, targetMark: invalid, benchmarkMark, observedAt: now })).toMatchObject({
         status: 'INSUFFICIENT_EVIDENCE', targetReturnPercent: null,
       })
     }
+    expect(buildLongTermForwardObservation({ evidence: { ...evidence, sources: { price: { ...initialPrice, mic: undefined } } },
+      targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE', reason: 'decision_time_quote_identity_required' })
   })
 
   it('requires a source-observed NYSE Arca USD quote with fresh, aligned provenance', () => {

@@ -1,6 +1,8 @@
 import { AppError } from '../../lib/errors/appError.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
+import { getLongTermCompanyProviderIdentity, toLongTermCompanyPriceEvidence,
+  validatePrice } from '../../lib/intelligence/longTermDecisionIntelligence.js'
 import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
 import { acquireLongTermVtiMark, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
@@ -49,11 +51,15 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       if (!record) return { ok: false, statusCode: 404, error: { code: 'long_term_recommendation_not_found', message: 'reviewed recommendation unavailable' } }
       if (!observe) return { observations: await records.listObservations({ recordId: record.id, symbol: validation.symbol, scope }), readOnly: true }
 
-      const quote = fundAllocation ? null : await marketDataService.getQuote(validation.symbol)
-      const targetMark = fundAllocation ? await acquireLongTermVtiMark({ marketDataService, clock })
-        : { symbol: quote?.symbol, value: quote?.price, source: quote?.provenance?.provider,
-          dataStatus: quote?.provenance?.dataStatus, asOf: quote?.provenance?.observedAt }
       const evidence = record.payload?.evidence
+      const initial = evidence?.sources?.price
+      const providerIdentity = fundAllocation ? null : getLongTermCompanyProviderIdentity(validation.symbol)
+      const quote = providerIdentity?.compatibleMics.includes(initial?.mic) && initial?.currency === 'USD'
+        ? toLongTermCompanyPriceEvidence(await marketDataService.getQuote(validation.symbol, { providerIdentity })) : null
+      const targetMark = fundAllocation ? await acquireLongTermVtiMark({ marketDataService, clock })
+        : validatePrice(validation.symbol, quote, clock()) ? { symbol: quote.symbol, value: quote.price, source: quote.provenance.provider,
+          dataStatus: quote.provenance.dataStatus, asOf: quote.provenance.asOf, mic: quote.instrumentIdentity.mic,
+          currency: quote.instrumentIdentity.currency } : null
       const beforeBenchmark = buildLongTermForwardObservation({ evidence, targetMark, observedAt: clock() })
       if (beforeBenchmark.status === 'INSUFFICIENT_EVIDENCE') return { observation: beforeBenchmark, savedObservation: null }
       const benchmarkMark = evidence.benchmark?.status === 'CAPTURED_AT_SAVE_REVIEW'
