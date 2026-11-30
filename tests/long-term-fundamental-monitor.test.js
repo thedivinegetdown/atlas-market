@@ -113,6 +113,14 @@ describe('long-term fundamental monitoring', () => {
     expect(noPosition.fundamentalService.read).not.toHaveBeenCalled()
   })
 
+  it('does not acquire evidence for a holding valuation alert on a research-only model', async () => {
+    const configured = companyOptions({ holdings: [{ symbol: 'NVDA', quantity: 1 }] })
+    const response = await createLongTermFundamentalMonitorHandler(configured)(event({ symbol: 'NVDA', checkType: 'valuation' }))
+    expect(response.statusCode).toBe(400)
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+  })
+
   it('distinguishes SEC outages and stale filings from investment deterioration and deduplicates by snapshot', async () => {
     const configured = companyOptions()
     const handler = createLongTermFundamentalMonitorHandler(configured)

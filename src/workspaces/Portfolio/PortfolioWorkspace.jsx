@@ -140,6 +140,7 @@ export function LongTermHoldingChecks({ holdings = [] }) {
 
   const evidence = result?.monitoring
   const allocationCheck = supportsLongTermFundAllocation(symbol)
+  const valuationAssumptions = getValuationAssumptions(symbol)
   return <>
     {supported.length ? <>
       <p>Check a saved Roth IRA holding for annual filing changes, company concentration or VTI allocation. Atlas uses your in-app notification preferences.</p>
@@ -148,7 +149,8 @@ export function LongTermHoldingChecks({ holdings = [] }) {
       </select></label>{' '}
       <button type="button" disabled={pending} onClick={() => runCheck(false)}>{allocationCheck ? 'Check VTI allocation' : 'Check filing changes'}</button>
       {!allocationCheck ? <>{' '}<button type="button" disabled={pending} onClick={() => runCheck(false, 'concentration')}>Check company concentration</button></> : null}
-      {getValuationAssumptions(symbol) ? <>{' '}<button type="button" disabled={pending} onClick={() => runCheck(false, 'valuation')}>Check valuation</button></> : null}
+      {valuationAssumptions && !valuationAssumptions.researchOnly
+        ? <>{' '}<button type="button" disabled={pending} onClick={() => runCheck(false, 'valuation')}>Check valuation</button></> : null}
     </> : <EmptyWorkspaceState>Add a supported holding to the saved Roth IRA snapshot to run a check.</EmptyWorkspaceState>}
     {' '}<button type="button" disabled={pending} onClick={() => runCheck(true)}>Load saved holding alerts</button>
     {pending ? <p role="status">Checking the requested evidence…</p> : null}

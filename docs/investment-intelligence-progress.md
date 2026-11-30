@@ -299,6 +299,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Selection alone does not request data. Changing symbols clears the previous result. Issuers without a qualified valuation, reviewed thesis and required context remain subject to the same abstention rules.
 - Focused validation passed 43 tests across six suites, including selection bounds, no automatic fetch, tenant scope, plan eligibility and quote reuse. Targeted lint and full `ci:verify` passed, with 23 warnings within baseline. The discovery-selector checkpoint is the commit introducing this entry.
 
+## Phase 3 — NVIDIA historical earnings research
+
+- Symbol Research uses the lower of two consecutive, issuer-bound annual GAAP diluted EPS observations as a historical anchor. The initial 15×, 20× and 25× scenario multiples are illustrative assumptions. The model treats the filed customer concentration and export risks as limitations and withholds a market-price comparison. Both actual EPS values in the SEC-shaped test fixture are from the annual comparative filing. [NVIDIA FY2026 Form 10-K](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm)
+- The profile is explicitly research-only. It abstains for stale or mismatched evidence, incompatible annual periods or units, and annual filings older than its 400-day policy. It cannot enable an actionable recommendation, create a reviewed thesis for the historical-only model, or run a holding valuation alert. A targeted hypothetical-loss test proves that the profile guard also blocks SELL when the independent distress rule would otherwise match.
+- Focused validation passed 55 tests across seven suites. The final NVIDIA, Microsoft and holding-monitor set passed 29 tests. Full `ci:verify` and targeted lint passed. Lint reported 23 warnings within the 26-warning baseline. The NVIDIA research checkpoint is the commit introducing this entry. SEC filing research is distinct from live packet or application verification.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -307,7 +313,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend valuation evidence for the next supported company only after grounding a suitable model in authoritative filings. Start with a research-only NVDA scenario, keep versioned assumptions explicit and preserve the existing recommendation eligibility gates.
+1. Use the current authenticated candidate to accept the integrated Owner workflow when the environment becomes available. For independent offline development, qualify additional valuation methods with aligned authoritative annual and interim evidence. Keep NVDA research-only until capital commitments, comparability and updated issuer evidence are addressed.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

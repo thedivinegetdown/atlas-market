@@ -218,8 +218,11 @@ function FilingDocumentEvidencePanel({ evidence, loading, symbol }) {
 
 function ValuationPanel({ valuation, symbol }) {
   if (!valuation || valuation.status !== 'AVAILABLE') {
+    const required = getValuationAssumptions(symbol)?.method === 'HISTORICAL_EARNINGS_MULTIPLE'
+      ? 'two aligned positive annual diluted EPS observations from current issuer-verified filings'
+      : 'aligned positive annual cash flow and diluted EPS from the latest annual filing, plus a current reported share count'
     return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
-      <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — {symbol} requires aligned positive annual cash flow and diluted EPS from the latest annual filing, plus a current reported share count.</p>
+      <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — {symbol} requires {required}.</p>
     </WorkspacePanel>
   }
   const usesLeaseModel = valuation.method === 'EARNINGS_AND_LEASE_ADJUSTED_CASH_FLOW'

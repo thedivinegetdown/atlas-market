@@ -43,7 +43,7 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
     const issuer = getSupportedFundamentalIdentity(symbol)
     const allocationCheck = vtiCheck || concentrationCheck
     const assumptions = valuationCheck ? getValuationAssumptions(symbol) : null
-    if ((!issuer && (!vtiCheck || concentrationCheck)) || (valuationCheck && (!issuer || !assumptions))) return { ok: false, statusCode: 400,
+    if ((!issuer && (!vtiCheck || concentrationCheck)) || (valuationCheck && (!issuer || !assumptions || assumptions.researchOnly))) return { ok: false, statusCode: 400,
       error: { code: 'unsupported_fundamental_monitor_issuer', message: 'this issuer is unavailable for the selected check' } }
     const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
       userId: tenantContext.userId ?? user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
