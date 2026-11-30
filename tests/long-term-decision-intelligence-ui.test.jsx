@@ -123,11 +123,17 @@ describe('long-term Decision Intelligence presentation', () => {
   it('captures price-only forward evidence for a saved recommendation on explicit request', async () => {
     vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' }, missingEvidence: [], sizing: { status: 'WITHHELD' } })
-    workspaceApiClient.getLongTermRecommendationRecords.mockResolvedValueOnce([{ id: 'saved-aapl', payload: { evidence: {
-      decision: { recommendation: 'WAIT' }, benchmark: { mark: { value: 200, asOf: '2026-11-27T15:00:00Z' } }, sources: { price: { value: 100 } },
-    } } }])
+    const account = { accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', symbol: 'AAPL' }
+    const source = { value: 100, source: 'fixture-feed', currency: 'USD', mic: 'XNAS', dataStatus: 'LIVE', asOf: '2026-11-27T15:00:00Z' }
+    const benchmark = { ...source, symbol: 'VTI', mic: 'ARCX', value: 200 }
+    const observedAt = '2026-11-30T15:00:00Z'
+    workspaceApiClient.getLongTermRecommendationRecords.mockResolvedValueOnce([{ id: 'saved-aapl', payload: { ...account,
+      reviewedAt: '2026-11-27T15:01:00Z', evidence: { ...account, eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
+        decision: { recommendation: 'WAIT' }, benchmark: { status: 'CAPTURED_AT_SAVE_REVIEW', mark: benchmark }, sources: { price: source } } } }])
     const capture = vi.spyOn(workspaceApiClient, 'captureLongTermForwardObservation').mockResolvedValue({ savedObservation: { id: 'capture-1',
-      payload: { observation: { marks: { target: { asOf: '2026-11-30T15:00:00Z' } }, targetReturnPercent: 10, benchmarkReturnPercent: 5, relativeReturnPoints: 5 } } } })
+      payload: { ...account, recordId: 'saved-aapl', observation: { classification: 'PRICE_ONLY_QUOTE_COMPARISON', observedAt,
+        marks: { target: { ...source, symbol: 'AAPL', value: 110, asOf: observedAt }, benchmark: { ...benchmark, value: 210, asOf: observedAt } },
+        targetReturnPercent: 10, benchmarkReturnPercent: 5, relativeReturnPoints: 5 } } } })
     render()
     await act(async () => container.querySelector('button').click())
     expect(capture).not.toHaveBeenCalled()
@@ -135,6 +141,7 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(capture).toHaveBeenCalledExactlyOnceWith({ symbol: 'AAPL', recordId: 'saved-aapl' })
     expect(container.textContent).toContain('VTI baseline: $200.00')
     expect(container.textContent).toContain('AAPL 10.00% · VTI 5.00% · difference 5.00 percentage points')
+    expect(container.querySelector('[aria-label="Sampled price performance"]').textContent).toContain('Qualified price observations 1 · aligned VTI comparisons 1')
     expect(container.textContent).toContain('Price comparisons exclude distributions, corporate actions and execution costs')
   })
 

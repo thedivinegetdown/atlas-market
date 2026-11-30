@@ -90,7 +90,8 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
       const [reviewedVersion] = await theses.listVersionHistory({ symbol, scope, limit: 1 })
       const research = reviewedVersion?.payload?.thesis?.exitRule ? await fundamentalService.readResearchEvidence(symbol)
         : { fundamentalEvidence: await fundamentalService.read(symbol), filingDocumentEvidence: null }
-      const packet = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
+      const evidence = research.fundamentalEvidence
+      const packet = evidence?.symbol === symbol && evidence?.issuer?.cik === issuer.cik ? evidence : null
       monitoring = buildLongTermFundamentalMonitor({ packet, filingEvidence: research.filingDocumentEvidence, reviewedVersion, generatedAt: clock() })
       const evidenceGap = !monitoring.event && buildFundamentalEvidenceGap(packet, issuer)
       if (evidenceGap) monitoring = { ...monitoring, symbol, evidenceGap }
@@ -117,7 +118,9 @@ export function createLongTermFundamentalMonitorHandler({ fundamentalService = c
       severity: event.severity, title: concentrationCheck ? symbol + ' concentration above limit'
         : valuationCheck ? symbol + ' modeled valuation range needs review'
           : vtiCheck ? 'VTI allocation above target'
-            : evidenceGap ? symbol + ' SEC evidence gap' : symbol + ' fundamental evidence needs review', message,
+            : evidenceGap ? symbol + ' SEC evidence gap'
+              : event.kind === 'ANNUAL_DILUTED_SHARE_COUNT_INCREASE' ? symbol + ' diluted share count needs review'
+                : symbol + ' fundamental evidence needs review', message,
       sourceEventReference: { eventType: event.kind, id: sourceId }, createdAt: monitoring.asOf,
     }, preferences: await preferences.getPreferences(user.id) }, { repository: notifications, emitEvent: false, now: new Date(monitoring.asOf) })
     return { monitoring, notificationStatus: notification.status, manualCheck: true }

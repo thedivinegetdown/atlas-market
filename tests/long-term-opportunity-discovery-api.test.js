@@ -94,6 +94,31 @@ describe('long-term opportunity discovery API', () => {
       && input.scope.userId === 'user-a' && input.scope.accountId === 'fidelity-roth-ira')).toBe(true)
   })
 
+  it('returns the scoped Roth IRA snapshot with existing quotes and no extra market request', async () => {
+    const now = '2026-11-29T12:00:00Z'
+    const snapshot = { ...composed('AAPL').accountContext, asOfDate: '2026-11-29', cashUsd: 100,
+      evidenceClassification: 'OWNER_REPORTED_UNVERIFIED', boundaries: { brokerageConnected: false, liveBrokerExecution: 'NEVER' },
+      holdings: [{ symbol: 'AAPL', quantity: 1 }] }
+    const accountContextRepository = { getLatest: vi.fn(async () => ({ payload: { snapshot } })) }
+    const marketDataService = { getQuote: vi.fn() }
+    const decisionComposer = vi.fn(async () => {
+      const candidate = composed('AAPL')
+      return { ...candidate, accountContext: snapshot, priceEvidence: { ...candidate.priceEvidence,
+        instrumentIdentity: { currency: 'USD', mic: 'XNAS' }, provenance: { ...candidate.priceEvidence.provenance, fallbackUsed: false, asOf: now } } }
+    })
+    const handler = createLongTermOpportunityDiscoveryHandler(options({ accountContextRepository, marketDataService, decisionComposer }))
+    expect((await handler(event({ organizationId: 'other-tenant' }))).statusCode).toBe(403)
+    expect(accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect((await handler(event({ accountId: 'fidelity-individual' }))).statusCode).toBe(400)
+    const result = JSON.parse((await handler(event())).body).data.longTermOpportunityDiscovery
+    expect(result.portfolioOverview).toMatchObject({ accountId: 'fidelity-roth-ira', status: 'MARKED', cashUsd: 100, totalMarkedValueUsd: 240,
+      holdings: [{ symbol: 'AAPL', valueUsd: 140, mark: { source: 'fixture-provider' } }] })
+    expect(decisionComposer).toHaveBeenCalledTimes(1)
+    expect(marketDataService.getQuote).not.toHaveBeenCalled()
+    expect(accountContextRepository.getLatest).toHaveBeenCalledExactlyOnceWith({ scope: expect.objectContaining({ organizationId: 'org-a',
+      userId: 'user-a', accountId: 'fidelity-roth-ira' }) })
+  })
+
   it('rejects oversized, duplicate and unsupported issuer universes without acquisition', async () => {
     const configured = options()
     const handler = createLongTermOpportunityDiscoveryHandler(configured)

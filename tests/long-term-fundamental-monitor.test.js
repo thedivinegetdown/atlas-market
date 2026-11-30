@@ -104,6 +104,28 @@ describe('long-term fundamental monitoring', () => {
     expect(alerts[0].id).toBe(alerts[1].id)
   })
 
+  it('flags a material share-count increase only from the same annual filing and deduplicates the alert', async () => {
+    const original = makePacket(391_000)
+    const acquisition = appleAcquisitionFixture()
+    const shares = acquisition.companyFacts.data.facts['us-gaap'].WeightedAverageNumberOfDilutedSharesOutstanding.units.shares
+    const [current, prior] = shares
+    current.val = 16_590
+    shares.push({ ...prior, accn: current.accn, filed: current.filed, fy: current.fy })
+    const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition, generatedAt: RETRIEVED_AT })
+    expect(buildLongTermFundamentalMonitor({ packet: original, generatedAt: RETRIEVED_AT }).shareCountReview).toBeNull()
+    const configured = options()
+    configured.fundamentalService.read.mockResolvedValue(packet)
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const first = JSON.parse((await handler(event())).body).data
+    const repeat = JSON.parse((await handler(event())).body).data
+    expect(first).toMatchObject({ manualCheck: true, notificationStatus: 'created',
+      monitoring: { shareCountReview: { thresholdPercent: 5, reviewSuggested: true, current: { unit: 'shares' }, previous: { unit: 'shares' } },
+        event: { kind: 'ANNUAL_DILUTED_SHARE_COUNT_INCREASE', sourceUrl: packet.filings.latest10K.sourceUrl } } })
+    expect(first.monitoring.shareCountReview.changePercent).toBeCloseTo(5)
+    expect(repeat.notificationStatus).toBe('duplicate')
+    expect(configured.notificationRepository.create.mock.calls[0][0].title).toBe('AAPL diluted share count needs review')
+  })
+
   it('rejects viewer checks and unheld issuers before acquiring filing data', async () => {
     const denied = options({ role: 'viewer' })
     const noPosition = options({ holdings: [] })

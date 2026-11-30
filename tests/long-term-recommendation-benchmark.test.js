@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildLongTermForwardObservation, readBoundBenchmarkMark } from '../lib/intelligence/longTermRecommendationBenchmark.js'
+import { buildLongTermForwardObservation, readBoundBenchmarkMark, summarizeLongTermForwardPrices } from '../lib/intelligence/longTermRecommendationBenchmark.js'
 import { createLongTermRecommendationRepository } from '../lib/intelligence/longTermRecommendationRepository.js'
 
 const now = '2026-11-30T15:01:00Z'
@@ -11,6 +11,25 @@ const evidence = { symbol: 'AAPL', decisionDomain: 'LONG_TERM_INVESTMENT', eligi
   benchmark: { status: 'CAPTURED_AT_SAVE_REVIEW', mark: { ...benchmarkMark, value: 200, asOf: '2026-11-27T15:00:05Z' } } }
 
 describe('long-term forward price evidence', () => {
+  it('reconstructs sampled drawdown and benchmark coverage from forward marks and excludes mismatched records', () => {
+    const review = { id: 'saved-a', payload: { accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', symbol: 'AAPL',
+      reviewedAt: '2026-11-27T15:00:30Z', evidence } }
+    function saved(day, value, benchmarkValue, recordId = 'saved-a') {
+      const asOf = `2026-11-${day}T15:00:00Z`
+      return { payload: { accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', symbol: 'AAPL', recordId,
+        observation: { classification: 'PRICE_ONLY_QUOTE_COMPARISON', observedAt: asOf, targetReturnPercent: 999,
+          marks: { target: { ...targetMark, asOf, value }, benchmark: benchmarkValue == null ? null : { ...benchmarkMark, asOf, value: benchmarkValue } } } } }
+    }
+    const result = summarizeLongTermForwardPrices(review, [saved(30, 99, null), saved(28, 110, 205), saved(29, 200, 220, 'other-id'),
+      saved(27, 98, 203), null])
+    expect(result).toMatchObject({ status: 'SAMPLED', targetCount: 2, comparisonCount: 1, excludedCount: 3,
+      latest: { asOf: '2026-11-30T15:00:00Z', relativeReturnPoints: null } })
+    expect(result.latest.targetReturnPercent).toBeCloseTo(-1)
+    expect(result.sampledDrawdownPercent).toBeCloseTo(-10)
+    const duplicate = summarizeLongTermForwardPrices(review, [saved(30, 99, 209), saved(30, 111, 210)])
+    expect(duplicate).toMatchObject({ status: 'INSUFFICIENT_OBSERVATIONS', excludedCount: 2 })
+  })
+
   it('calculates target and aligned benchmark moves for an immutable reviewed record', () => {
     const before = JSON.stringify(evidence)
     const result = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: now })

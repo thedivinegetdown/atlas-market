@@ -141,6 +141,8 @@ describe('Owner long-term opportunity presentation', () => {
     const expiresAt = '2026-11-29T12:00:02Z'
     const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2,
       qualified: [{ ...candidate('MSFT', 'QUALIFIED', 'BUY', 100),
+        summary: { reasons: ['The modeled price meets the review range.'], risks: ['Future margins are uncertain.'],
+          price: { value: 140, source: 'identified-fixture', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:00:01Z' } },
         proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:00:01Z' } }],
       watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', sizing: { status: 'OWNER_REPORTED_CONTEXT',
         proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } },
@@ -149,10 +151,13 @@ describe('Owner long-term opportunity presentation', () => {
         quoteExpiresAt: expiresAt,
         plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370 } }] } }} />)
     expect(view.textContent).toContain('$45.00 proposed')
+    expect(view.textContent).toContain('Quote $140.00 from identified-fixture')
+    expect(view.textContent).toContain('Future margins are uncertain.')
     expect(view.textContent).not.toContain('$40.00 proposed')
     expect(view.textContent).toContain('gross proceeds $100.00')
     act(() => vi.advanceTimersByTime(1001))
     expect(view.textContent).not.toContain('$45.00 proposed')
+    expect(view.textContent).not.toContain('Quote $140.00 from identified-fixture')
     expect(view.textContent).toContain('gross proceeds $100.00')
     act(() => vi.advanceTimersByTime(1000))
     expect(view.textContent).not.toContain('gross proceeds $100.00')
@@ -160,5 +165,25 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).toContain('Refresh the evaluation for current proposal terms.')
     expect(view.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it('keeps reported cash and quantities while withdrawing expired portfolio values and fund exposure', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
+    const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2, qualified: [], watch: [], blocked: [],
+      portfolioOverview: { status: 'MARKED', cashUsd: 100, asOfDate: '2026-11-29', totalMarkedValueUsd: 300,
+        holdings: [{ symbol: 'AAPL', quantity: 1, valueUsd: 100, directAllocationPercent: 33.33, mark: { source: 'fixture-feed', expiresAt: '2026-11-29T12:00:01Z' } },
+          { symbol: 'VTI', quantity: 0.25, valueUsd: 100, directAllocationPercent: 33.33, mark: { source: 'fixture-feed', expiresAt: '2026-11-29T12:01:00Z' } }],
+        vtiLookThrough: { sourceUrl: 'https://investor.vanguard.com/', asOfDate: '2026-08-31',
+          exposure: [{ symbol: 'AAPL', throughVtiPercent: 2.1, minimumCombinedPercent: 35.43 }] } } } }} />)
+    const portfolio = view.querySelector('[aria-label="Roth IRA portfolio overview"]')
+    expect(portfolio.textContent).toContain('$300.00')
+    expect(portfolio.textContent).toContain('35.43%')
+    act(() => vi.advanceTimersByTime(1001))
+    expect(portfolio.textContent).toContain('Owner-reported cash $100.00')
+    expect(portfolio.textContent).toContain('AAPL · 1 share')
+    expect(portfolio.textContent).not.toContain('$300.00')
+    expect(portfolio.textContent).not.toContain('35.43%')
+    expect(portfolio.textContent).not.toContain('33.33%')
   })
 })

@@ -10,6 +10,7 @@ import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../.
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
+import { summarizeLongTermForwardPrices } from '../../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
 
@@ -461,6 +462,7 @@ function ForwardPriceObservations({ symbol, record }) {
   const [notice, setNotice] = useState(null)
   const inFlight = useRef(false)
   const benchmark = record.payload?.evidence?.benchmark
+  const summary = useMemo(() => summarizeLongTermForwardPrices(record, observations), [record, observations])
 
   async function requestObservation(capture) {
     if (inFlight.current) return
@@ -492,7 +494,16 @@ function ForwardPriceObservations({ symbol, record }) {
     <button type="button" disabled={pending} onClick={() => requestObservation(true)}>Capture price observation</button>
     {notice ? <p role="status">{notice}</p> : null}
     {observations?.length === 0 ? <p>No forward observations are saved.</p> : null}
-    {observations?.length ? <ul>{observations.map((item) => {
+    {summary.status === 'SAMPLED' ? <div aria-label="Sampled price performance">
+      <p>Qualified price observations {summary.targetCount} · aligned VTI comparisons {summary.comparisonCount}.
+        {summary.excludedCount ? ` Excluded ${summary.excludedCount} unverifiable or duplicate observations.` : ''}</p>
+      <p>Latest {symbol} price move {percent(summary.latest.targetReturnPercent)} as of {timestamp(summary.latest.asOf)}.
+        {summary.latest.relativeReturnPoints == null ? ' VTI comparison unavailable for this observation.'
+          : ` Difference from VTI ${summary.latest.relativeReturnPoints.toFixed(2)} percentage points.`}</p>
+      <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
+        : `Sampled drawdown ${percent(summary.sampledDrawdownPercent)} across the saved prices used in this review.`}</p>
+    </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
+    {observations?.length ? <ul>{observations.filter((item) => item?.payload?.observation?.marks?.target?.asOf).map((item) => {
       const observation = item.payload.observation
       return <li key={item.id}>{timestamp(observation.marks.target.asOf)} · {symbol} {percent(observation.targetReturnPercent)}
         {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable'

@@ -38,6 +38,19 @@ describe('bounded long-term opportunity discovery', () => {
     expect(result.watch.every((item) => item.rankingScore !== null)).toBe(true)
   })
 
+  it('includes decision reasons and visible price provenance only after the discovery gates pass', () => {
+    const candidateWithExplanation = candidate('AAPL')
+    const filingSourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm'
+    candidateWithExplanation.filingDocumentEvidence.filing = { sourceUrl: filingSourceUrl }
+    candidateWithExplanation.decision.actionReasons = ['The valuation policy supports review.']
+    candidateWithExplanation.decision.researchContext = { risks: ['Report dates precede current conditions.'] }
+    Object.assign(candidateWithExplanation.decision.price, { value: 140, currency: 'USD', source: 'fixture-feed', dataStatus: 'LIVE' })
+    expect(screen({ candidates: [candidateWithExplanation] }).qualified[0].summary).toMatchObject({ filingSourceUrl,
+      reasons: ['The valuation policy supports review.'], risks: ['Report dates precede current conditions.'],
+      price: { value: 140, source: 'fixture-feed', asOf: NOW, expiresAt: '2026-11-29T12:01:30.000Z' } })
+    expect(screen({ candidates: [{ ...candidateWithExplanation, liquidityEvidence: null }] }).blocked[0].summary).toBeNull()
+  })
+
   it('keeps verified held-company HOLD and REDUCE reviews outside the purchase ranking', () => {
     function holding(symbol, action, sizing) {
       const entry = candidate(symbol, action)
@@ -79,6 +92,7 @@ describe('bounded long-term opportunity discovery', () => {
     expect(result.qualified).toEqual([])
     expect(result.blocked).toHaveLength(2)
     expect(result.blocked[0].rankingScore).toBeNull()
+    expect(result.blocked[0]).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', proposedPlan: null })
     expect(result.blocked[0].blockers.map((item) => item.stage)).toEqual(['valuation', 'riskLiquidity'])
     expect(result.blocked[1].blockers.map((item) => item.stage)).toContain('securityIdentity')
   })
