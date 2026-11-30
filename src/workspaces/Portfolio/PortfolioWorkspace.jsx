@@ -7,6 +7,7 @@ import { normalizeOwnerPortfolioInput } from '../../../lib/investment/ownerPortf
 import { useInvestmentAccountContext } from '../../hooks/useInvestmentAccountContext.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { getSupportedFundamentalIdentity } from '../../../lib/research/fundamentalIssuerRegistry.js'
+import { supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 
 function planningContribution(workflow) {
   const range = workflow.planningAssumptions.contributionRangeUsd
@@ -115,7 +116,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
 }
 
 export function LongTermHoldingChecks({ holdings = [] }) {
-  const supported = holdings.filter((holding) => getSupportedFundamentalIdentity(holding.symbol))
+  const supported = holdings.filter((holding) => supportsLongTermFundAllocation(holding.symbol) || getSupportedFundamentalIdentity(holding.symbol))
   const [symbol, setSymbol] = useState(supported[0]?.symbol ?? '')
   const [result, setResult] = useState(null)
   const [alerts, setAlerts] = useState(null)
@@ -129,31 +130,35 @@ export function LongTermHoldingChecks({ holdings = [] }) {
     setPending(true)
     setError(null)
     try {
-      if (loadAlerts) setAlerts(await workspaceApiClient.getLongTermFundamentalNotifications())
+      if (loadAlerts) setAlerts(await workspaceApiClient.getLongTermHoldingNotifications())
       else setResult(await workspaceApiClient.checkLongTermHolding(symbol))
     } catch (cause) { setError(cause?.message ?? 'The requested check is unavailable.') }
     finally { inFlight.current = false; setPending(false) }
   }
 
   const evidence = result?.monitoring
+  const allocationCheck = supportsLongTermFundAllocation(symbol)
   return <>
     {supported.length ? <>
-      <p>Check one saved Roth IRA holding for material changes in its annual SEC filings. Atlas uses your in-app notification preferences.</p>
+      <p>Check a saved Roth IRA holding for annual filing changes or compare VTI with your saved allocation target. Atlas uses your in-app notification preferences.</p>
       <label>Holding <select value={symbol} disabled={pending} onChange={(event) => { setSymbol(event.target.value); setResult(null); setError(null) }}>
         {supported.map((holding) => <option key={holding.symbol} value={holding.symbol}>{holding.symbol}</option>)}
       </select></label>{' '}
-      <button type="button" disabled={pending} onClick={() => runCheck(false)}>Check filing changes</button>
-    </> : <EmptyWorkspaceState>Add a supported holding to the saved Roth IRA snapshot to check filing changes.</EmptyWorkspaceState>}
-    {' '}<button type="button" disabled={pending} onClick={() => runCheck(true)}>Load saved fundamental alerts</button>
+      <button type="button" disabled={pending} onClick={() => runCheck(false)}>{allocationCheck ? 'Check VTI allocation' : 'Check filing changes'}</button>
+    </> : <EmptyWorkspaceState>Add a supported holding to the saved Roth IRA snapshot to run a check.</EmptyWorkspaceState>}
+    {' '}<button type="button" disabled={pending} onClick={() => runCheck(true)}>Load saved holding alerts</button>
     {pending ? <p role="status">Checking the requested evidence…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
-    {evidence ? <div aria-label="Fundamental check result">
+    {evidence ? <div aria-label={allocationCheck ? 'Allocation check result' : 'Fundamental check result'}>
       <p role="status">{evidence.symbol} · {evidence.status.replaceAll('_', ' ').toLowerCase()} · Notification {result.notificationStatus.replaceAll('_', ' ').toLowerCase()}.</p>
-      {evidence.event ? <><ul>{evidence.event.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul><a href={evidence.event.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a></> : null}
+      {evidence.allocation ? <p>Direct VTI allocation {evidence.allocation.currentPercent.toFixed(2)}% · reviewed target {evidence.allocation.targetPercent.toFixed(2)}%.
+        {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.</p> : null}
+      {evidence.event ? <ul>{evidence.event.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : null}
+      {evidence.event?.sourceUrl ? <a href={evidence.event.sourceUrl} target="_blank" rel="noreferrer">Open SEC filing</a> : null}
       {evidence.limitations.length ? <ul>{evidence.limitations.map((item) => <li key={item}>{item}</li>)}</ul> : null}
     </div> : null}
-    {alerts?.length === 0 ? <p>No saved fundamental alerts.</p> : null}
-    {alerts?.length ? <ul aria-label="Saved fundamental alerts">{alerts.map((alert) => <li key={alert.id}><strong>{alert.title}</strong> · {alert.status}<p>{alert.message}</p></li>)}</ul> : null}
+    {alerts?.length === 0 ? <p>No saved holding alerts.</p> : null}
+    {alerts?.length ? <ul aria-label="Saved holding alerts">{alerts.map((alert) => <li key={alert.id}><strong>{alert.title}</strong> · {alert.status}<p>{alert.message}</p></li>)}</ul> : null}
   </>
 }
 

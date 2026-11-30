@@ -1,6 +1,7 @@
 import { clientLogger } from '../utils/clientLogger.js'
 import { notifySessionExpired, readIdentityAccessToken } from '../auth/identitySession.js'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS } from '../../lib/market/longTermWatchlist.js'
+import { LONG_TERM_HOLDING_ALERT_PREFIXES } from '../../lib/investment/investmentWorkflow.js'
 
 const defaultBasePath = '/.netlify/functions'
 const diagnosticListeners = new Set()
@@ -225,9 +226,10 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', symbol, checkConfirmed: true } })
     },
 
-    async getLongTermFundamentalNotifications() {
+    async getLongTermHoldingNotifications() {
       const response = await request('in-app-notifications', { organizationId: 'org-atlas-local', limit: 50 }, 'Unable to load saved alerts')
-      return (response.notifications ?? []).filter((item) => item.id?.startsWith('long-term-fundamental-'))
+      return (response.notifications ?? []).filter((item) => Object.values(LONG_TERM_HOLDING_ALERT_PREFIXES)
+        .some((prefix) => item.id?.startsWith(prefix)))
     },
 
     async getLongTermOpportunityDiscovery(symbols = DEFAULT_LONG_TERM_RESEARCH_SYMBOLS) {

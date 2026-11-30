@@ -236,6 +236,13 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Focused validation passed 38 tests across the bounded read route, tenant isolation, guarded access, ranked and timed proposals, VTI mark reuse, responsive presentation and API inventory. Public source evidence remains dated and no live market or authenticated browser validation occurred.
 - Full `ci:verify` passed every stage. Vitest recorded 308 test files with no failures. Lint reported 23 warnings against the 26-warning baseline. The Dashboard checkpoint is the commit introducing this entry. The protected original remains at `f1c5faa1593b8ed9c9d1051b5d8ba2b46a3be6f0` with five tracked modifications and 65 untracked entries. Its porcelain inventory hash continued to match `656fa0bc587b7561050a042b587de5853abb1238b375dd9c880caf1619866cb1`.
 
+## Phase 9 — Manual VTI allocation check
+
+- Portfolio can compare a saved VTI holding with the Owner's reviewed Roth IRA target. The existing Owner/admin and CSRF-protected handler reuses the allocation evaluator, reads the scoped snapshot once and requests at most one identity-bound ARCX USD quote. Stale or incomplete evidence and unpriced holdings withhold a result. The check compares direct allocation at the same two-decimal percentage precision displayed to the Owner.
+- An above-target result can create one preference-aware in-app notification per scoped snapshot and event class. The dedicated ID prefix is reserved against generic client creation. The result shows target, measured allocation and quote provenance. The alert history includes filing and allocation notices. The workflow is manual and supplies no execution authority.
+- Focused validation covered both monitoring paths, VTI sizing, notification controls, API inventory and Portfolio. The final monitor rerun passed all 10 tests after the missing-bearer fixture preserved the JSON content type to isolate the authentication gate. The other four suites passed their 22 tests on the first run. Targeted lint passed. Live market and authenticated browser acceptance remain pending.
+- Full `ci:verify` passed configuration, API inventory, the full suite, lint, build and performance. Lint reported 23 warnings within the 26-warning baseline. The manual VTI alert checkpoint is the commit introducing this entry.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -244,7 +251,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Extend the existing Owner holding monitor with an explicit VTI above-target check. Use a single identity-bound ARCX USD quote, the existing fund allocation evaluator, and the scoped reviewed Roth snapshot. Reuse preference-aware in-app notifications, reserve the allocation-alert identifiers and deduplicate each event by snapshot and event class. Withhold alerts for stale data or unpriced holdings. Verify the existing Owner and CSRF controls with offline fixtures before extending review alerts to additional holdings. Keep scheduling for a later checkpoint.
+1. Extend the existing Owner holding monitor with a company direct-concentration check. Reuse the existing per-issuer ceiling and price provenance rules, start with a single reported holding plus cash, and add a deduplicated review alert only when that portfolio value is complete. Keep scheduling for a later checkpoint.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

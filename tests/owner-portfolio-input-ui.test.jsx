@@ -62,7 +62,7 @@ describe('Owner portfolio input presentation', () => {
   it('checks only explicitly selected supported holdings and loads scoped alerts on demand', async () => {
     const check = vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ monitoring: { symbol: 'AAPL', status: 'MATERIAL_CHANGE',
       limitations: [], event: { reasons: ['Revenue changed -21.7% year over year.'], sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/' } }, notificationStatus: 'created' })
-    const alerts = vi.spyOn(workspaceApiClient, 'getLongTermFundamentalNotifications').mockResolvedValue([{ id: 'alert-1', title: 'AAPL filing needs review', status: 'unread', message: 'Annual revenue declined.' }])
+    const alerts = vi.spyOn(workspaceApiClient, 'getLongTermHoldingNotifications').mockResolvedValue([{ id: 'alert-1', title: 'AAPL filing needs review', status: 'unread', message: 'Annual revenue declined.' }])
     container = document.createElement('div')
     root = createRoot(container)
     act(() => root.render(<LongTermHoldingChecks holdings={[{ symbol: 'AAPL' }, { symbol: 'SPCX' }]} />))
@@ -73,8 +73,22 @@ describe('Owner portfolio input presentation', () => {
     expect(check).toHaveBeenCalledExactlyOnceWith('AAPL')
     expect(container.textContent).toContain('Revenue changed -21.7% year over year.')
     expect(container.querySelector('a').href).toContain('sec.gov')
-    await act(async () => button('Load saved fundamental alerts').click())
+    await act(async () => button('Load saved holding alerts').click())
     expect(alerts).toHaveBeenCalledOnce()
     expect(container.textContent).toContain('AAPL filing needs review')
+  })
+
+  it('checks a saved VTI holding only on request and shows allocation and quote provenance', async () => {
+    const check = vi.spyOn(workspaceApiClient, 'checkLongTermHolding').mockResolvedValue({ notificationStatus: 'created',
+      monitoring: { symbol: 'VTI', status: 'ABOVE_TARGET', allocation: { currentPercent: 80, targetPercent: 60 }, limitations: [],
+        price: { value: 400, source: 'test-feed', asOf: '2026-11-30T18:00:00.000Z' } } })
+    container = document.createElement('div')
+    root = createRoot(container)
+    act(() => root.render(<LongTermHoldingChecks holdings={[{ symbol: 'VTI' }]} />))
+    expect(check).not.toHaveBeenCalled()
+    await act(async () => button('Check VTI allocation').click())
+    expect(check).toHaveBeenCalledExactlyOnceWith('VTI')
+    expect(container.textContent).toContain('Direct VTI allocation 80.00% · reviewed target 60.00%')
+    expect(container.textContent).toContain('Quote 400 USD from test-feed')
   })
 })

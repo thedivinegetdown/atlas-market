@@ -1,5 +1,6 @@
 import { createInAppNotification, createInAppNotificationRepository, evaluateNotificationPreference } from '../../lib/system/inAppNotificationService.js'
 import { createNotificationPreferenceRepository } from '../../lib/system/notificationPreferenceService.js'
+import { LONG_TERM_HOLDING_ALERT_PREFIXES } from '../../lib/investment/investmentWorkflow.js'
 import { apiFoundationEvent } from './_shared/persistenceApi.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
@@ -12,7 +13,7 @@ export function createInAppNotificationsHandler(options = {}) {
     const preferenceRepository = options.preferenceRepository ?? createNotificationPreferenceRepository({ database })
     const preferences = await preferenceRepository.getPreferences?.(user.id)
     if (String(event.httpMethod ?? 'GET').toUpperCase() === 'POST') {
-      if (String(body.notification?.id ?? '').startsWith('long-term-fundamental-')) return { ok: false, statusCode: 400,
+      if (Object.values(LONG_TERM_HOLDING_ALERT_PREFIXES).some((prefix) => String(body.notification?.id ?? '').startsWith(prefix))) return { ok: false, statusCode: 400,
         error: { code: 'notification_id_reserved', message: 'this notification identifier is reserved for Atlas evidence checks' } }
       const created = await createInAppNotification({
         notification: {

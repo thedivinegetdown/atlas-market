@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildLongTermFundamentalMonitor } from '../lib/research/longTermFundamentalMonitor.js'
+import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
+import { createInAppNotificationsHandler } from '../netlify/functions/in-app-notifications.js'
 import { createLongTermFundamentalMonitorHandler } from '../netlify/functions/long-term-fundamental-monitor.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
@@ -36,6 +38,21 @@ function options({ holdings = [{ symbol: 'AAPL', quantity: 1 }], role = 'owner' 
       return { ok: true, notification }
     }) },
   }
+}
+
+const ALLOCATION_TIME = '2026-11-30T18:00:00.000Z'
+function allocationOptions({ holdings = [{ symbol: 'VTI', quantity: 1 }], vtiTargetAllocationPercent = 60,
+  asOfDate = '2026-11-30', role = 'owner' } = {}) {
+  const configured = options({ role })
+  const snapshot = normalizeOwnerPortfolioInput({ decisionDomain: 'LONG_TERM_INVESTMENT', cashUsd: 100, holdings, asOfDate,
+    vtiTargetAllocationPercent }, { now: ALLOCATION_TIME }).data
+  configured.clock = () => ALLOCATION_TIME
+  configured.accountContextRepository.getLatest.mockResolvedValue({ id: 'reviewed-roth-snapshot', payload: { snapshot } })
+  configured.marketDataService = { getQuote: vi.fn(async () => ({
+    symbol: 'VTI', price: 400, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+    provenance: { provider: 'test-feed', observedAt: ALLOCATION_TIME, dataStatus: 'LIVE', fallbackUsed: false },
+  })) }
+  return configured
 }
 
 describe('long-term fundamental monitoring', () => {
@@ -80,5 +97,84 @@ describe('long-term fundamental monitoring', () => {
     expect((await createLongTermFundamentalMonitorHandler(noPosition)(event())).statusCode).toBe(422)
     expect(denied.fundamentalService.read).not.toHaveBeenCalled()
     expect(noPosition.fundamentalService.read).not.toHaveBeenCalled()
+  })
+
+  it('uses the scoped snapshot and one identity-bound quote per VTI check, deduplicating across quotes', async () => {
+    const configured = allocationOptions()
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const check = () => handler(event({ symbol: 'VTI' }))
+    expect(JSON.parse((await check()).body).data).toMatchObject({ manualCheck: true, notificationStatus: 'created',
+      monitoring: { status: 'ABOVE_TARGET', allocation: { currentPercent: 80, targetPercent: 60 },
+        price: { source: 'test-feed', asOf: ALLOCATION_TIME }, boundaries: { continuousMonitoring: false, liveBrokerExecution: 'NEVER' } } })
+    const quote = await configured.marketDataService.getQuote.mock.results[0].value
+    configured.marketDataService.getQuote.mockResolvedValue({ ...quote, price: 500 })
+    expect(JSON.parse((await check()).body).data.notificationStatus).toBe('duplicate')
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledTimes(2)
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ organizationId: 'org-a',
+      userId: user.id, accountId: 'fidelity-roth-ira' }) })
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledTimes(2)
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledWith('VTI', expect.objectContaining({
+      providerIdentity: expect.objectContaining({ compatibleMics: ['ARCX'] }),
+    }))
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+    expect(configured.thesisRepository.listVersionHistory).not.toHaveBeenCalled()
+    const [first, repeat] = configured.notificationRepository.create.mock.calls.map(([alert]) => alert)
+    expect(first).toMatchObject({ id: expect.stringMatching(/^long-term-allocation-/),
+      sourceEventReference: { eventType: 'VTI_ALLOCATION_ABOVE_TARGET', id: 'reviewed-roth-snapshot' }, externalDelivery: false })
+    expect(repeat.id).toBe(first.id)
+  })
+
+  it('rejects allocation checks before accessing data when authorization or CSRF fails', async () => {
+    const configured = allocationOptions()
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const check = event({ symbol: 'VTI' })
+    expect((await handler({ ...check, headers: { 'content-type': 'application/json' } })).statusCode).toBe(401)
+    expect((await handler({ ...check, headers: { ...check.headers, 'x-csrf-token': 'invalid' } })).statusCode).toBe(403)
+    expect((await handler(event({ symbol: 'VTI', organizationId: 'org-b' }))).statusCode).toBe(403)
+    expect((await handler(event({ symbol: 'VTI', price: 500 }))).statusCode).toBe(400)
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    const viewer = allocationOptions({ role: 'viewer' })
+    expect((await createLongTermFundamentalMonitorHandler(viewer)(check)).statusCode).toBe(403)
+    expect(viewer.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    const unheld = allocationOptions({ holdings: [] })
+    expect((await createLongTermFundamentalMonitorHandler(unheld)(check)).statusCode).toBe(422)
+    expect(unheld.marketDataService.getQuote).not.toHaveBeenCalled()
+  })
+
+  it.each([{ asOfDate: '2026-11-15' }, { vtiTargetAllocationPercent: null },
+    { holdings: [{ symbol: 'VTI', quantity: 1 }, { symbol: 'AAPL', quantity: 1 }] },
+  ])('withholds the alert and skips acquisition when the allocation evidence is incomplete (%j)', async (input) => {
+    const configured = allocationOptions(input)
+    const response = await createLongTermFundamentalMonitorHandler(configured)(event({ symbol: 'VTI' }))
+    expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION',
+      monitoring: { status: 'EVIDENCE_UNAVAILABLE', allocation: null, event: null } })
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('withholds stale prices and at-target notices, and honors notification preferences', async () => {
+    const configured = allocationOptions({ vtiTargetAllocationPercent: 80 })
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const check = () => handler(event({ symbol: 'VTI' }))
+    expect(JSON.parse((await check()).body).data).toMatchObject({ notificationStatus: 'NO_NOTIFICATION', monitoring: { status: 'WITHIN_TARGET' } })
+    const quote = await configured.marketDataService.getQuote.mock.results[0].value
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...quote, provenance: { ...quote.provenance, observedAt: '2026-11-30T17:58:00Z' } })
+    expect(JSON.parse((await check()).body).data.monitoring.status).toBe('EVIDENCE_UNAVAILABLE')
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...quote, price: 500 })
+    configured.preferenceRepository.getPreferences.mockResolvedValueOnce({ categories: { 'strategy research': { enabled: false } } })
+    expect(JSON.parse((await check()).body).data).toMatchObject({ notificationStatus: 'suppressed', monitoring: { status: 'ABOVE_TARGET' } })
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('reserves both server alert namespaces against generic client notification creation', async () => {
+    const configured = allocationOptions()
+    const handler = createInAppNotificationsHandler(configured)
+    for (const id of ['long-term-allocation-fixture', 'long-term-fundamental-fixture']) {
+      const response = await handler(event({ notification: { id, title: 'Client message' } }))
+      expect(response.statusCode).toBe(400)
+      expect(JSON.parse(response.body).error.code).toBe('notification_id_reserved')
+    }
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
   })
 })
