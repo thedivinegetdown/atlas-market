@@ -275,6 +275,12 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 - Eligible gap alerts use the existing preference-aware in-app path and atomically deduplicate by the scoped Roth snapshot, issuer and source. Cross-issuer packets, unheld symbols and invalid sessions cannot create a gap alert. There is no scheduler or external delivery.
 - Focused validation passed 73 tests across seven suites. The final monitoring and Portfolio rerun passed 26 tests. Full `ci:verify`, targeted lint and whitespace checks passed. Lint reported 23 warnings within the 26-warning baseline. Recorded evidence is offline only. The SEC evidence-gap checkpoint is the commit introducing this entry.
 
+## Phases 6 and 8 — Shared pricing for a held VTI position
+
+- A Dashboard check that includes VTI can use its single quote slot to value a reported VTI holding for eligible company sizing when the independent VTI allocation policy stops before acquisition. This covers a missing VTI target or a portfolio that includes the candidate company. The request shares the mark across eligible company evaluations and never retries after the fund path already attempted its quote.
+- The additional mark still requires a current source-observed ARCX USD quote aligned with the company quote. It only supports direct holding valuation within the current three-symbol scan. The VTI allocation decision retains its own eligibility requirements. Separate company-only scans and Research Save Review behavior are unchanged.
+- Focused validation passed 61 tests across seven suites, including shared-request and failed-attempt regressions, company sizing, immutable review, and guarded API coverage. Targeted lint, full `ci:verify`, and whitespace checks passed. Lint reported 23 warnings within the 26-warning baseline. The shared VTI quote checkpoint is the commit introducing this entry. Live quote, authenticated browser and production verification remain open.
+
 ## Non-negotiable boundaries
 
 - `LIVE_BROKER_EXECUTION=NEVER`; manual Fidelity execution only.
@@ -283,7 +289,7 @@ This file is a non-sensitive resumption record for the authorized Atlas Market i
 
 ## Next bounded actions
 
-1. Reuse the reserved VTI quote slot in the bounded Dashboard scan to price an existing VTI position for otherwise eligible company proposals when the independent fund decision abstains before requesting a quote. Preserve the existing acquisition cap and avoid retries when VTI was already requested.
+1. Expire actionable company and fund proposal terms while the Dashboard remains open. Use existing quote expiration fields, preserve the historical review context, and require a new manual evaluation before showing refreshed terms.
    - Qualify actual benchmark acquisition and add corporate-action-aware performance when authorized source evidence is available.
 2. Keep authenticated candidate UI and production acceptance explicitly pending until a supported authenticated browser environment is available.
 3. Use the existing advisory gateway and reference-validation contract for the later investment AI workflow. Its grounded chat defaults to a reference-only mock. Activation of any paid or external runtime requires separate authorization.

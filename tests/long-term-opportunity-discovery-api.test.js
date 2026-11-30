@@ -121,6 +121,31 @@ describe('long-term opportunity discovery API', () => {
       blockers: expect.arrayContaining([expect.objectContaining({ stage: 'dataFreshness' })]) })
   })
 
+  it('shares the unused VTI request or abstains without retrying a failed fund quote', async () => {
+    const suggestedMark = { symbol: 'VTI', price: 200, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: '2026-11-29T12:00:00Z', fallbackUsed: false } }
+    const seenMarks = []
+    let fundQuoteAttempted = false
+    const decisionComposer = vi.fn(async ({ symbol, readPortfolioMark }) => {
+      if (symbol === 'VTI') return { fundQuoteAttempted, intelligence: { recommendation: 'INSUFFICIENT_EVIDENCE', price: null } }
+      if (readPortfolioMark) seenMarks.push(await readPortfolioMark())
+      return composed(symbol)
+    })
+    const marketDataService = { getQuote: vi.fn(async () => suggestedMark) }
+    const handler = createLongTermOpportunityDiscoveryHandler(options({ decisionComposer, marketDataService }))
+    const request = event({ symbols: 'VTI,AAPL,MSFT' })
+    expect((await handler(request)).statusCode).toBe(200)
+    expect(seenMarks).toHaveLength(2)
+    expect(seenMarks[0]).toMatchObject({ symbol: 'VTI', value: 200, mic: 'ARCX', currency: 'USD' })
+    expect(seenMarks[1]).toBe(seenMarks[0])
+    expect(marketDataService.getQuote).toHaveBeenCalledOnce()
+
+    fundQuoteAttempted = true
+    expect((await handler(request)).statusCode).toBe(200)
+    expect(marketDataService.getQuote).toHaveBeenCalledOnce()
+    expect(seenMarks).toHaveLength(2)
+  })
+
   it('blocks ranking when observed liquidity or portfolio compatibility is incomplete', async () => {
     const configured = options({ decisionComposer: vi.fn(async ({ symbol }) => ({ ...composed(symbol),
       quote: { ...composed(symbol).quote, volume: 0 }, accountContext: { ...composed(symbol).accountContext, holdings: [{ symbol: 'MSFT', quantity: 1 }] } })) })

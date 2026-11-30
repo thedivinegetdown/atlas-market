@@ -8,6 +8,7 @@ import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { createMarketDataService } from '../lib/market/marketDataService.js'
 import { createLongTermDecisionIntelligenceHandler } from '../netlify/functions/long-term-decision-intelligence.js'
+import { createLongTermOpportunityDiscoveryHandler } from '../netlify/functions/long-term-opportunity-discovery.js'
 import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
@@ -227,5 +228,25 @@ describe('long-term Decision Intelligence API', () => {
     expect((await compose({ ...input, portfolioMark: { ...input.portfolioMark, mic: 'XNAS' } })).intelligence)
       .toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { status: 'WITHHELD' } })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'AAPL'])
+  })
+
+  it('prices the reported VTI position for a Dashboard company proposal when the separate fund plan cannot run', async () => {
+    const getQuote = vi.fn(async (symbol) => symbol === 'VTI' ? { ...companyQuote({ symbol, price: 200 }),
+      instrumentIdentity: { mic: 'ARCX', currency: 'USD' } }
+      : { ...companyQuote({ symbol, price: valuation.intrinsicValueRange.base * 0.7 }), volume: 1_000_000 })
+    const configured = options({ marketDataService: { getQuote }, accountContextRepository: { getLatest: vi.fn(async () => ({
+      id: 'account-vti', payload: { snapshot: { ...snapshot, holdings: [{ symbol: 'VTI', quantity: 0.5 }] } },
+    })) } })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const request = { ...event(), queryStringParameters: { organizationId: 'org-a', symbols: 'VTI,AAPL' } }
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    const { longTermOpportunityDiscovery: discovery } = JSON.parse(response.body).data
+    expect(discovery.fundAllocationOpportunity).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE',
+      missingEvidence: expect.arrayContaining([expect.objectContaining({ key: 'ownerFundTarget' })]) })
+    expect(discovery.qualified).toMatchObject([{ symbol: 'AAPL', recommendation: 'BUY',
+      proposedPlan: { proposedAmountUsd: expect.any(Number), proposedShareQuantity: expect.any(Number), limitPriceUsd: expect.any(Number) } }])
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
   })
 })
