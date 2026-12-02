@@ -59,6 +59,20 @@ describe('long-term Decision Intelligence API', () => {
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
 
+  it('withholds sizing when a previously fresh SEC packet expires before evaluation', async () => {
+    const through = fundamentalEvidence.freshness.freshThrough
+    const now = new Date(Date.parse(through) + 1).toISOString()
+    const configured = options({ clock: () => now,
+      marketDataService: { getQuote: vi.fn(async () => companyQuote({ observedAt: now, price: valuation.intrinsicValueRange.base * 0.7 })) },
+      accountContextRepository: { getLatest: async () => ({ id: 'account-current', payload: { snapshot: { ...snapshot, asOfDate: now.slice(0, 10) } } }) },
+    })
+    const result = JSON.parse((await createLongTermDecisionIntelligenceHandler(configured)(event())).body).data
+    expect(result.longTermDecisionIntelligence).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', researchExpiresAt: through,
+      missingEvidence: [{ key: 'fundamentalEvidence' }], price: { asOf: now },
+      sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
+    expect(result.recommendationReview.eligibility).toBe('INELIGIBLE')
+  })
+
   it('reports exact blockers when matching reviewed thesis and account context are absent', async () => {
     const configured = options({ thesisRepository: { listVersionHistory: vi.fn(async () => []) }, accountContextRepository: { getLatest: vi.fn(async () => null) } })
     const response = await createLongTermDecisionIntelligenceHandler(configured)(event())

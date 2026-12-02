@@ -13,6 +13,14 @@ describe('Fundamental Evidence Packet normalization', () => {
     expect(Object.isFrozen(packet.metrics.revenue.periods.annual)).toBe(true)
   })
 
+  it('sets a stable UTC deadline from the newest filing and ages out at the next millisecond', () => {
+    const buildAt = (generatedAt) => buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY,
+      acquisition: appleAcquisitionFixture(), generatedAt })
+    const through = '2025-09-09T23:59:59.999Z'
+    expect(buildAt(through).freshness).toMatchObject({ status: 'FRESH', ageDays: 130, freshThrough: through })
+    expect(buildAt('2025-09-10T00:00:00.000Z').freshness).toMatchObject({ status: 'AGING', ageDays: 131, freshThrough: through })
+  })
+
   it('keeps annual, discrete quarterly and cumulative year-to-date durations distinct', () => {
     const revenue = build().metrics.revenue.periods
     expect(revenue.annual).toMatchObject({ value: 391000, start: '2023-10-01', end: '2024-09-28', form: '10-K' })

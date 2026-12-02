@@ -25,10 +25,11 @@ function useOpportunityClock(discovery) {
       ...(discovery.holdingReviews ?? []).map(({ quoteExpiresAt }) => Date.parse(quoteExpiresAt)),
       ...(discovery.portfolioOverview?.holdings ?? []).map(({ mark }) => Date.parse(mark?.expiresAt)),
       Date.parse(discovery.portfolioOverview?.snapshotExpiresAt),
+      Date.parse(discovery.portfolioOverview?.vtiLookThrough?.expiresAt),
       ...(discovery.companyComparison?.companies ?? []).map(({ marginOfSafety }) => Date.parse(marginOfSafety?.expiresAt)),
       getLongTermQuoteDeadline(discovery.fundAllocationOpportunity),
     ])
-    const timers = [...deadlines].filter(Number.isFinite).map((deadline) => setTimeout(() => {
+    const timers = [...deadlines].filter((deadline) => Number.isFinite(deadline) && deadline - checkedAt < 2_147_483_647).map((deadline) => setTimeout(() => {
       const expiredAt = Math.max(Date.now(), deadline + 1)
       setNow((previous) => Math.max(previous, expiredAt))
     }, Math.max(0, deadline - checkedAt + 1)))
@@ -40,7 +41,7 @@ function useOpportunityClock(discovery) {
 function OpportunitySizing({ plan, now }) {
   if (plan && !(Date.parse(plan.quoteExpiresAt) >= now)) return <p>Refresh the evaluation for current proposal terms.</p>
   return plan ? <p>{usd.format(plan.proposedAmountUsd)} proposed · {plan.proposedShareQuantity} shares · limit {usd.format(plan.limitPriceUsd)}.
-    {plan.quoteExpiresAt ? <> Quote expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p> : null
+    {plan.quoteExpiresAt ? <> Proposal expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p> : null
 }
 
 function LongTermCandidateList({ title, candidates, now, cashUsd, blocked = false }) {
@@ -115,6 +116,8 @@ function LongTermPortfolioOverview({ portfolio, now }) {
   </section>
   const snapshotCurrent = !portfolio.snapshotExpiresAt || Date.parse(portfolio.snapshotExpiresAt) >= now
   const marksCurrent = snapshotCurrent && portfolio.holdings.every(({ mark }) => mark && Date.parse(mark.expiresAt) >= now)
+  const exposure = portfolio.vtiLookThrough
+  const exposureCurrent = exposure && (!exposure.expiresAt || Date.parse(exposure.expiresAt) >= now)
   return <section aria-label="Roth IRA portfolio overview"><h3>Roth IRA capital and holdings</h3>
     <p>Owner-reported cash {portfolio.cashUsd == null ? 'unavailable' : usd.format(portfolio.cashUsd)} · snapshot {portfolio.asOfDate}.</p>
     {!snapshotCurrent ? <p>Update the Owner-reported snapshot to evaluate portfolio allocations.</p> : null}
@@ -128,12 +131,12 @@ function LongTermPortfolioOverview({ portfolio, now }) {
     </li>)}</ul> : null}
     {marksCurrent && portfolio.cashPercent != null ? <p>Reported cash is {portfolio.cashPercent.toFixed(2)}% of the marked total.</p> : null}
     {marksCurrent && portfolio.concentratedCompanyHoldings?.length ? <p>{portfolio.concentratedCompanyHoldings.join(', ')} above the {portfolio.directCompanyLimitPercent}% direct company allocation limit.</p> : null}
-    {marksCurrent && portfolio.vtiLookThrough ? <details><summary>Disclosed VTI exposure</summary>
-      <p>Exposure implied by the partial holdings snapshot dated <time dateTime={portfolio.vtiLookThrough.asOfDate}>{portfolio.vtiLookThrough.asOfDate}</time>. Weights may have changed since that date.</p>
-      <ul>{portfolio.vtiLookThrough.exposure.map(({ symbol, throughVtiPercent, minimumCombinedPercent }) => <li key={symbol}>
+    {marksCurrent && exposureCurrent ? <details><summary>Disclosed VTI exposure</summary>
+      <p>Exposure implied by the partial holdings snapshot dated <time dateTime={exposure.asOfDate}>{exposure.asOfDate}</time>. Weights may have changed since that date.</p>
+      <ul>{exposure.exposure.map(({ symbol, throughVtiPercent, minimumCombinedPercent }) => <li key={symbol}>
         {symbol} · {throughVtiPercent.toFixed(2)}% through disclosed VTI holdings · {minimumCombinedPercent.toFixed(2)}% including the direct holding
       </li>)}</ul>
-      <a href={portfolio.vtiLookThrough.sourceUrl}>VTI holdings source</a>
+      <a href={exposure.sourceUrl}>VTI holdings source</a>
     </details> : null}
   </section>
 }

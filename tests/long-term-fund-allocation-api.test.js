@@ -3,6 +3,7 @@ import { createLongTermDecisionIntelligenceHandler } from '../netlify/functions/
 import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
+import { getLongTermQuoteDeadline } from '../lib/intelligence/longTermQuoteDeadline.js'
 
 const NOW = '2026-11-29T19:00:00Z'
 const user = { id: 'test-owner', status: 'active' }
@@ -85,6 +86,27 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
       .toMatchObject({ recommendation: 'HOLD', sizing: { proposedAmountUsd: null } })
     expect((await decide({ holdings: [{ symbol: 'VTI', quantity: 0.25 }], target: 45 }))[0])
       .toMatchObject({ recommendation: 'ADD', sizing: { proposedAmountUsd: 34.8, proposedShareQuantity: 0.087, afterIssuerAllocationPercent: 44.93 } })
+  })
+
+  it('expires VTI proposals when fund holdings age out while the quote is still current', async () => {
+    let now = '2026-12-29T23:59:55.000Z'
+    const currentQuote = quote({ provenance: { ...quote().provenance, observedAt: now } })
+    const configured = { ...configuration({ now, marketQuote: currentQuote }), clock: () => now }
+    const evaluate = createLongTermDecisionIntelligenceHandler(configured)
+    const result = body(await evaluate(request()))
+    expect(result.longTermDecisionIntelligence).toMatchObject({ recommendation: 'BUY',
+      researchExpiresAt: '2026-12-29T23:59:59.999Z', price: { expiresAt: '2026-12-30T00:01:25.000Z' } })
+    expect(getLongTermQuoteDeadline(result.longTermDecisionIntelligence)).toBe(Date.parse('2026-12-29T23:59:59.999Z'))
+    now = '2026-12-30T00:00:00.000Z'
+    const records = { saveReviewed: vi.fn() }
+    const save = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository: records })
+    const response = await save({ httpMethod: 'POST', headers: { authorization: 'Bearer fixture-token', 'content-type': 'application/json',
+      'x-csrf-token': issueCsrfToken({ bearerToken: 'fixture-token', user, session }).token }, body: JSON.stringify({
+      organizationId: 'org-test', symbol: 'VTI', reviewConfirmed: true, expectedReviewFingerprint: result.recommendationReview.reviewFingerprint,
+    }) })
+    expect(response.statusCode).toBe(422)
+    expect(records.saveReviewed).not.toHaveBeenCalled()
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledOnce()
   })
 
   it('regenerates fund review under CSRF and exact evidence, with a single quote and no VTI self-comparison', async () => {

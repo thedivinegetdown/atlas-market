@@ -174,12 +174,15 @@ describe('Owner long-term opportunity presentation', () => {
       portfolioOverview: { status: 'MARKED', cashUsd: 100, asOfDate: '2026-11-29', totalMarkedValueUsd: 300,
         holdings: [{ symbol: 'AAPL', quantity: 1, valueUsd: 100, directAllocationPercent: 33.33, mark: { source: 'fixture-feed', expiresAt: '2026-11-29T12:00:01Z' } },
           { symbol: 'VTI', quantity: 0.25, valueUsd: 100, directAllocationPercent: 33.33, mark: { source: 'fixture-feed', expiresAt: '2026-11-29T12:01:00Z' } }],
-        vtiLookThrough: { sourceUrl: 'https://investor.vanguard.com/', asOfDate: '2026-08-31',
+        vtiLookThrough: { sourceUrl: 'https://investor.vanguard.com/', asOfDate: '2026-08-31', expiresAt: '2026-11-29T12:00:00.650Z',
           exposure: [{ symbol: 'AAPL', throughVtiPercent: 2.1, minimumCombinedPercent: 35.43 }] } } } }} />)
     const portfolio = view.querySelector('[aria-label="Roth IRA portfolio overview"]')
     expect(portfolio.textContent).toContain('$300.00')
     expect(portfolio.textContent).toContain('35.43%')
-    act(() => vi.advanceTimersByTime(1001))
+    act(() => vi.advanceTimersByTime(651))
+    expect(portfolio.textContent).not.toContain('35.43%')
+    expect(portfolio.textContent).toContain('$300.00')
+    act(() => vi.advanceTimersByTime(350))
     expect(portfolio.textContent).toContain('Owner-reported cash $100.00')
     expect(portfolio.textContent).toContain('AAPL · 1 share')
     expect(portfolio.textContent).not.toContain('$300.00')

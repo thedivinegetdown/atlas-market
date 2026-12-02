@@ -102,13 +102,17 @@ describe('long-term recommendation records API', () => {
     expect(configured.recommendationRepository.saveReviewed).not.toHaveBeenCalled()
   })
 
-  it('rechecks quote expiry after benchmark acquisition and before saving the review', async () => {
+  it.each([
+    { benchmarkReturnsAt: '2026-11-29T20:01:31Z' },
+    { researchExpiresAt: '2026-11-29T20:00:04Z', benchmarkReturnsAt: '2026-11-29T20:00:05Z' },
+  ])('rechecks the evidence deadline after benchmark acquisition (%j)', async ({ researchExpiresAt, benchmarkReturnsAt }) => {
     const decision = composed()
+    decision.intelligence.researchExpiresAt = researchExpiresAt
     const expected = buildLongTermRecommendationEvidence({ composed: decision, accountRecord }).reviewFingerprint
     let reviewedAt = NOW
-    const configured = options({ clock: () => reviewedAt })
+    const configured = options({ clock: () => reviewedAt, decisionComposer: vi.fn(async () => decision) })
     configured.marketDataService.getQuote.mockImplementationOnce(async () => {
-      reviewedAt = '2026-11-29T20:01:31Z'
+      reviewedAt = benchmarkReturnsAt
       return { symbol: 'VTI', price: 200, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
         provenance: { provider: 'twelvedata', dataStatus: 'LIVE', observedAt: NOW, fallbackUsed: false } }
     })

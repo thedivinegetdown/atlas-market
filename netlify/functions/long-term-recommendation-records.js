@@ -115,13 +115,13 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     if (String(body.expectedReviewFingerprint ?? '') !== evidence.reviewFingerprint) return { ok: false, statusCode: 409,
       error: { code: 'long_term_recommendation_review_stale', message: 'recommendation evidence changed; review the current decision before saving' } }
     const deadline = getLongTermQuoteDeadline(evidence.sources)
-    const staleQuote = { ok: false, statusCode: 409,
-      error: { code: 'long_term_recommendation_review_stale', message: 'quote evidence expired or lacks a deadline. Evaluate current evidence again.' } }
-    if (deadline == null || !(deadline >= Date.parse(composed.generatedAt))) return staleQuote
+    const staleEvidence = { ok: false, statusCode: 409,
+      error: { code: 'long_term_recommendation_review_stale', message: 'required evidence expired or lacks a deadline. Evaluate current evidence again.' } }
+    if (deadline == null || !(deadline >= Date.parse(composed.generatedAt))) return staleEvidence
     const portfolioMark = readPricedHolding(evidence.sources.portfolioPricing, LONG_TERM_INVESTMENT_BENCHMARK.symbol)?.mark
     const benchmarkMark = fundAllocation ? null : portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
     const reviewedAt = clock()
-    if (!(deadline >= Date.parse(reviewedAt))) return staleQuote
+    if (!(deadline >= Date.parse(reviewedAt))) return staleEvidence
     const reviewedEvidence = benchmarkMark ? Object.freeze({ ...evidence, benchmark: Object.freeze({ ...LONG_TERM_INVESTMENT_BENCHMARK,
       status: 'CAPTURED_AT_SAVE_REVIEW', classification: 'PRICE_ONLY_QUOTE_COMPARISON', mark: benchmarkMark,
     }) }) : evidence

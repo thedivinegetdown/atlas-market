@@ -598,7 +598,7 @@ export function LongTermDecisionPanel({ symbol }) {
           <span>{quoteExpired ? 'PREVIOUS EVALUATION' : decision.recommendationEligibility.replaceAll('_', ' ')}</span></div>
         <div><strong>{decision.evidenceQuality.completeness} evidence gates</strong><span>{decision.evidenceQuality.consistency} · {decision.evidenceQuality.freshness}</span></div>
       </section>
-      {quoteExpired ? <p role="status">The quote evidence expired or lacks a valid deadline. Refresh the evaluation for current proposal terms and Save Review.</p> : null}
+      {quoteExpired ? <p role="status">Required evidence expired or lacks a valid deadline. Refresh the evaluation for current proposal terms and Save Review.</p> : null}
       {decision.price ? <p>{quoteExpired ? 'Evaluated price' : 'Identified price'} <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.
         {deadline == null ? '' : ` Review terms expire ${timestamp(new Date(deadline).toISOString())}.`}</p> : null}
       {decision.portfolioPricing && !quoteExpired ? <div>
