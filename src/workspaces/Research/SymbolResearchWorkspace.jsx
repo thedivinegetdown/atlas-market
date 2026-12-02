@@ -507,7 +507,15 @@ function ForwardPriceObservations({ symbol, record }) {
       const observation = item.payload.observation
       return <li key={item.id}>{timestamp(observation.marks.target.asOf)} · {symbol} {percent(observation.targetReturnPercent)}
         {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable'
-          : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}</li>
+          : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}
+        {observation.performance?.target ? <div>
+          <p>Split-adjusted price return {percent(observation.performance.target.priceReturnPercent)} · Cash-inclusive return {percent(observation.performance.target.totalReturnPercent)} before costs.</p>
+          {observation.performance.benchmark ? <p>VTI cash-inclusive return {percent(observation.performance.benchmark.totalReturnPercent)} before costs.</p> : null}
+          {observation.performance.target.netScenarioPercent != null ? <p>Hypothetical return after proportional execution costs {percent(observation.performance.target.netScenarioPercent)}.
+            {' '}Assumed costs {observation.performance.costs.entryBasisPoints} basis points on entry and {observation.performance.costs.exitBasisPoints} on exit.</p> : null}
+          <p>Cash distributions are held in cash. Corporate-action evidence {observation.performance.target.evidence.source} · {observation.performance.target.evidence.reference}.</p>
+        </div> : <p>Cash-inclusive return unavailable. Complete corporate-action evidence is required.</p>}
+      </li>
     })}</ul> : null}
   </details>
 }
@@ -593,12 +601,16 @@ export function LongTermDecisionPanel({ symbol }) {
       {quoteExpired ? <p role="status">The quote evidence expired or lacks a valid deadline. Refresh the evaluation for current proposal terms and Save Review.</p> : null}
       {decision.price ? <p>{quoteExpired ? 'Evaluated price' : 'Identified price'} <strong>{currency(decision.price.value)}</strong> · {decision.price.source} · {timestamp(decision.price.asOf)}.
         {deadline == null ? '' : ` Review terms expire ${timestamp(new Date(deadline).toISOString())}.`}</p> : null}
-      {decision.portfolioPricing ? <p>Other holding used for direct allocation: <strong>{decision.portfolioPricing.mark.symbol}</strong>
-        {' · '}{currency(decision.portfolioPricing.marketValueUsd)} at {currency(decision.portfolioPricing.mark.value)} per share · {decision.portfolioPricing.mark.source}
-        {' · '}{timestamp(decision.portfolioPricing.mark.asOf)}. Fund holdings and indirect issuer exposure are unavailable in this calculation.</p> : null}
+      {decision.portfolioPricing && !quoteExpired ? <div>
+        <p>Other holdings used for direct allocation</p>
+        <ul>{(decision.portfolioPricing.positions ?? [decision.portfolioPricing]).map(({ mark, marketValueUsd }) => <li key={mark.symbol}>
+          <strong>{mark.symbol}</strong>{' · '}{currency(marketValueUsd)} at {currency(mark.value)} per share · {mark.source}
+          {' · '}{timestamp(mark.asOf)}.</li>)}</ul>
+        <p>Fund holdings and indirect issuer exposure are unavailable in this calculation.</p>
+      </div> : null}
       {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
       {decision.fundAllocation ? <p>Reviewed VTI target <strong>{percent(decision.fundAllocation.targetPercent)}</strong> · direct allocation{' '}
-        <strong>{decision.fundAllocation.currentPercent == null ? 'unavailable' : percent(decision.fundAllocation.currentPercent)}</strong>.
+        <strong>{decision.fundAllocation.currentPercent == null || quoteExpired ? 'unavailable' : percent(decision.fundAllocation.currentPercent)}</strong>.
         {' '}<a href={decision.fundAllocation.indexSourceUrl} target="_blank" rel="noreferrer">{decision.fundAllocation.indexName}</a>
         {' · '}<a href={decision.fundAllocation.feeSourceUrl} target="_blank" rel="noreferrer">{percent(decision.fundAllocation.expensePercent)} annual expense ratio</a>
         {' · '}<a href={decision.fundAllocation.holdingsSourceUrl} target="_blank" rel="noreferrer">Holdings as of {decision.fundAllocation.holdingsAsOfDate}</a>.</p> : null}

@@ -86,7 +86,7 @@ describe('long-term opportunity discovery API', () => {
     expect(data.longTermOpportunityDiscovery.watch.map((item) => item.symbol)).toEqual(['MSFT'])
     expect(configured.decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['AAPL', 'MSFT'])
     expect(configured.decisionComposer.mock.calls.every(([input]) => input.accountRecord?.id === 'account-v1')).toBe(true)
-    expect(configured.decisionComposer.mock.calls.every(([input]) => input.includePortfolioPricing === undefined)).toBe(true)
+    expect(configured.decisionComposer.mock.calls.every(([input]) => input.includePortfolioPricing === true)).toBe(true)
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledTimes(1)
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ organizationId: 'org-a',
       userId: 'user-a', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }) })
@@ -136,13 +136,16 @@ describe('long-term opportunity discovery API', () => {
     const accountContext = { ...composed('AAPL').accountContext, holdings: [{ symbol: 'VTI', quantity: 0.5 }] }
     const equitySizing = { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
       afterIssuerAllocationPercent: 20 }
-    const decisionComposer = vi.fn(async ({ symbol, portfolioMark }) => {
+    const decisionComposer = vi.fn(async ({ symbol, readQuote }) => {
+      const portfolioMark = await readQuote('VTI')
       if (symbol === 'VTI') return { intelligence: { symbol, recommendation: 'ADD', price: mark, fundAllocation: { targetPercent: 60 } } }
       const candidate = composed(symbol, symbol === 'AAPL' ? 'BUY' : 'WAIT')
       return { ...candidate, accountContext, intelligence: { ...candidate.intelligence, sizing: equitySizing,
         portfolioPricing: portfolioMark ? { mark: portfolioMark, expiresAt: '2026-11-29T12:01:20Z' } : null } }
     })
-    const configured = options({ decisionComposer })
+    const marketDataService = { getQuote: vi.fn(async () => ({ symbol: 'VTI', price: 400, instrumentIdentity: { mic: 'ARCX', currency: 'USD' },
+      provenance: { provider: mark.source, dataStatus: 'LIVE', observedAt: mark.asOf, fallbackUsed: false } })) }
+    const configured = options({ decisionComposer, marketDataService })
     const response = await createLongTermOpportunityDiscoveryHandler(configured)(event({ symbols: undefined }))
     expect(response.statusCode).toBe(200)
     const data = JSON.parse(response.body).data
@@ -152,7 +155,8 @@ describe('long-term opportunity discovery API', () => {
       proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:01:20.000Z',
     } }])
     expect(decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['VTI', 'AAPL', 'MSFT'])
-    expect(decisionComposer.mock.calls.slice(1).every(([input]) => input.portfolioMark === mark && !input.includePortfolioPricing)).toBe(true)
+    expect(new Set(decisionComposer.mock.calls.map(([input]) => input.readQuote)).size).toBe(1)
+    expect(marketDataService.getQuote).toHaveBeenCalledOnce()
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
   })
 
@@ -176,9 +180,12 @@ describe('long-term opportunity discovery API', () => {
       provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: '2026-11-29T12:00:00Z', fallbackUsed: false } }
     const seenMarks = []
     let fundQuoteAttempted = false
-    const decisionComposer = vi.fn(async ({ symbol, readPortfolioMark }) => {
-      if (symbol === 'VTI') return { fundQuoteAttempted, intelligence: { recommendation: 'INSUFFICIENT_EVIDENCE', price: null } }
-      if (readPortfolioMark) seenMarks.push(await readPortfolioMark())
+    const decisionComposer = vi.fn(async ({ symbol, readQuote }) => {
+      if (symbol === 'VTI') {
+        if (fundQuoteAttempted) await readQuote(symbol)
+        return { intelligence: { recommendation: 'INSUFFICIENT_EVIDENCE', price: null } }
+      }
+      seenMarks.push(await readQuote('VTI'))
       return composed(symbol)
     })
     const marketDataService = { getQuote: vi.fn(async () => suggestedMark) }
@@ -191,9 +198,10 @@ describe('long-term opportunity discovery API', () => {
     expect(marketDataService.getQuote).toHaveBeenCalledOnce()
 
     fundQuoteAttempted = true
+    marketDataService.getQuote.mockReset().mockRejectedValue(new Error('quote unavailable'))
     expect((await handler(request)).statusCode).toBe(200)
     expect(marketDataService.getQuote).toHaveBeenCalledOnce()
-    expect(seenMarks).toHaveLength(2)
+    expect(seenMarks.slice(2)).toEqual([null, null])
   })
 
   it('blocks ranking when observed liquidity or portfolio compatibility is incomplete', async () => {

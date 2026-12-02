@@ -5,6 +5,8 @@ import { getLongTermCompanyProviderIdentity, toLongTermCompanyPriceEvidence,
   validatePrice } from '../../lib/intelligence/longTermDecisionIntelligence.js'
 import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
 import { getLongTermQuoteDeadline } from '../../lib/intelligence/longTermQuoteDeadline.js'
+import { readPricedHolding } from '../../lib/intelligence/longTermPortfolioPricing.js'
+import { evaluateLongTermTotalReturn } from '../../lib/intelligence/longTermTotalReturn.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
 import { acquireLongTermVtiMark, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
@@ -18,8 +20,24 @@ const ACCOUNT_ID = 'fidelity-roth-ira'
 const DECISION_DOMAIN = 'LONG_TERM_INVESTMENT'
 const reviewedRecordId = /^long-term-recommendation-[a-f0-9]{32}$/
 
+async function readCorporateActionEvidence(reader, periods, observedAt) {
+  const controller = new AbortController()
+  let timer
+  try {
+    return await Promise.race([
+      Promise.resolve().then(() => reader({ periods, observedAt, signal: controller.signal })),
+      new Promise((resolve) => { timer = setTimeout(() => { controller.abort(); resolve(null) }, 2500) }),
+    ])
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function createLongTermRecommendationRecordsHandler({ fundamentalService: providedFundamentalService, marketDataService: providedMarketDataService,
-  thesisRepository, accountContextRepository, recommendationRepository, decisionComposer, clock = () => new Date().toISOString(), env = process.env, ...options } = {}) {
+  thesisRepository, accountContextRepository, recommendationRepository, decisionComposer, corporateActionEvidenceReader,
+  longTermExecutionCostAssumptions, clock = () => new Date().toISOString(), env = process.env, ...options } = {}) {
   const fundamentalService = providedFundamentalService ?? createFundamentalEvidenceService()
   const marketDataService = providedMarketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
@@ -65,8 +83,17 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       if (beforeBenchmark.status === 'INSUFFICIENT_EVIDENCE') return { observation: beforeBenchmark, savedObservation: null }
       const benchmarkMark = evidence.benchmark?.status === 'CAPTURED_AT_SAVE_REVIEW'
         ? await captureLongTermBenchmark({ marketDataService, targetPrice: targetMark, clock }) : null
-      const observation = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: clock() })
+      let observation = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: clock() })
       if (observation.status === 'INSUFFICIENT_EVIDENCE') return { observation, savedObservation: null }
+      if (typeof corporateActionEvidenceReader === 'function') {
+        const periods = [{ symbol: evidence.symbol, initial: evidence.sources.price, terminal: observation.marks.target }]
+        if (observation.marks.benchmark) periods.push({ symbol: LONG_TERM_INVESTMENT_BENCHMARK.symbol,
+          initial: evidence.benchmark.mark, terminal: observation.marks.benchmark })
+        const ledgers = await readCorporateActionEvidence(corporateActionEvidenceReader, periods, observation.observedAt)
+        const performance = evaluateLongTermTotalReturn({ evidence, observation, targetLedger: ledgers?.[evidence.symbol],
+          benchmarkLedger: ledgers?.[LONG_TERM_INVESTMENT_BENCHMARK.symbol], costAssumptions: longTermExecutionCostAssumptions, evaluatedAt: clock() })
+        observation = Object.freeze({ ...observation, performance })
+      }
       const saved = await records.saveObservation({ recommendationRecord: record, observation, scope })
       if (!saved) return { ok: false, statusCode: 503,
         error: { code: 'long_term_observation_persistence_unavailable', message: 'forward observation was not saved' } }
@@ -91,7 +118,7 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     const staleQuote = { ok: false, statusCode: 409,
       error: { code: 'long_term_recommendation_review_stale', message: 'quote evidence expired or lacks a deadline. Evaluate current evidence again.' } }
     if (deadline == null || !(deadline >= Date.parse(composed.generatedAt))) return staleQuote
-    const portfolioMark = evidence.sources.portfolioPricing?.mark
+    const portfolioMark = readPricedHolding(evidence.sources.portfolioPricing, LONG_TERM_INVESTMENT_BENCHMARK.symbol)?.mark
     const benchmarkMark = fundAllocation ? null : portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
     const reviewedAt = clock()
     if (!(deadline >= Date.parse(reviewedAt))) return staleQuote

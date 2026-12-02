@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { createLongTermDecisionComposer } from '../lib/intelligence/longTermDecisionComposer.js'
+import { getLongTermQuoteDeadline } from '../lib/intelligence/longTermQuoteDeadline.js'
 import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
 import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesisEngine.js'
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
@@ -53,7 +54,7 @@ describe('long-term Decision Intelligence API', () => {
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER',
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String), observedAt: RETRIEVED_AT },
       longTermDecisionIntelligence: { recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', sizing: { status: 'WITHHELD' },
-        actionPolicy: { version: 'long-term-action-policy-v5' } } })
+        actionPolicy: { version: 'long-term-action-policy-v6' } } })
     expect(configured.thesisRepository.listVersionHistory).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', scope: expect.objectContaining({ organizationId: 'org-a', userId: 'user-a', accountId: 'fidelity-roth-ira' }) }))
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledWith({ scope: expect.objectContaining({ decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira' }) })
   })
@@ -77,7 +78,7 @@ describe('long-term Decision Intelligence API', () => {
       ]), risks: expect.any(Array), invalidationCriteria: expect.any(Array), gaps: expect.arrayContaining(['Competitive position and counterarguments']) },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: expect.any(Number), proposedShareQuantity: expect.any(Number),
         classification: 'OWNER_REPORTED_UNVERIFIED_MANUAL_PLAN' }, nextAction: 'HUMAN_REVIEW_REQUIRED',
-      actionPolicy: { version: 'long-term-action-policy-v5' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+      actionPolicy: { version: 'long-term-action-policy-v6' }, boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
     expect(decision.sizing.proposedAmountUsd).toBeLessThanOrEqual(50)
     expect(decision.sizing.proposedShareQuantity).toBe(Number(decision.sizing.proposedShareQuantity.toFixed(3)))
   })
@@ -197,7 +198,7 @@ describe('long-term Decision Intelligence API', () => {
     expect(recommendationRepository.saveReviewed).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps sizing withheld when the additional VTI quote is unbound, or the account holds more than one other symbol', async () => {
+  it('keeps sizing withheld when a required quote is unbound, or the account holds an unsupported symbol', async () => {
     const getQuote = vi.fn(async (symbol) => symbol === 'VTI' ? { ...companyQuote({ symbol }), instrumentIdentity: null }
       : companyQuote({ symbol, price: valuation.intrinsicValueRange.base * 0.7 }))
     const holdings = [{ symbol: 'VTI', quantity: 1 }]
@@ -208,10 +209,50 @@ describe('long-term Decision Intelligence API', () => {
     const decision = async () => JSON.parse((await handler(event())).body).data.longTermDecisionIntelligence
     expect(await decision()).toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
-    holdings.push({ symbol: 'MSFT', quantity: 1 })
+    holdings.push({ symbol: 'QQQ', quantity: 1 })
     getQuote.mockClear()
     expect(await decision()).toMatchObject({ recommendation: 'WAIT', portfolioPricing: null })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL'])
+  })
+
+  it('sizes and saves a holding against both companion marks and rejects a changed or expired companion', async () => {
+    const initialTime = Date.parse(RETRIEVED_AT)
+    const msftTime = new Date(initialTime - 50_000).toISOString()
+    let now = RETRIEVED_AT
+    let msftPrice = 200
+    const getQuote = vi.fn(async (symbol) => symbol === 'MSFT' ? companyQuote({ symbol, price: msftPrice, observedAt: msftTime })
+      : symbol === 'VTI' ? { ...companyQuote({ symbol, price: 200 }), instrumentIdentity: { mic: 'ARCX', currency: 'USD' } }
+        : companyQuote({ symbol, price: valuation.intrinsicValueRange.base * 0.7 }))
+    const configured = options({ clock: () => now, marketDataService: { getQuote },
+      organizationMembershipRepository: { getMembership: async () => ({ organizationId: 'org-a', userId: 'user-a', role: 'owner', status: 'active' }) },
+      accountContextRepository: { getLatest: async () => ({ id: 'roth-triple', payload: {
+        snapshot: { ...snapshot, holdings: [{ symbol: 'VTI', quantity: 0.5 }, { symbol: 'MSFT', quantity: 0.2 }, { symbol: 'AAPL', quantity: 0.02 }] },
+      } }) } })
+    const handler = createLongTermDecisionIntelligenceHandler(configured)
+    const evaluation = JSON.parse((await handler(event())).body).data
+    expect(evaluation.longTermDecisionIntelligence).toMatchObject({ recommendation: 'ADD', portfolioPricing: { marketValueUsd: 140, positions: [
+      { symbol: 'MSFT', marketValueUsd: 40, mark: { symbol: 'MSFT', asOf: msftTime } },
+      { symbol: 'VTI', marketValueUsd: 100, mark: { symbol: 'VTI' } },
+    ] }, sizing: { proposedAmountUsd: expect.any(Number), proposedShareQuantity: expect.any(Number) } })
+    expect(getLongTermQuoteDeadline(evaluation.longTermDecisionIntelligence)).toBe(initialTime + 40_000)
+    const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-triple' } })) }
+    const save = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository })
+    const { user, session } = await authentication.authenticate()
+    const request = { httpMethod: 'POST', headers: { authorization: 'Bearer token', 'content-type': 'application/json',
+      'x-csrf-token': issueCsrfToken({ bearerToken: 'token', user, session }).token }, body: JSON.stringify({
+      organizationId: 'org-a', symbol: 'AAPL', reviewConfirmed: true, expectedReviewFingerprint: evaluation.recommendationReview.reviewFingerprint,
+    }) }
+    expect((await save(request)).statusCode).toBe(200)
+    const { evidence } = recommendationRepository.saveReviewed.mock.calls[0][0]
+    expect(evidence.sources.portfolioPricing.positions.map(({ symbol }) => symbol)).toEqual(['MSFT', 'VTI'])
+    expect(evidence.benchmark.mark).toEqual(evidence.sources.portfolioPricing.positions[1].mark)
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'MSFT', 'VTI', 'AAPL', 'MSFT', 'VTI'])
+    msftPrice = 201
+    expect((await save(request)).statusCode).toBe(409)
+    msftPrice = 200
+    now = new Date(initialTime + 40_001).toISOString()
+    expect((await save(request)).statusCode).toBe(409)
+    expect(recommendationRepository.saveReviewed).toHaveBeenCalledOnce()
   })
 
   it('sizes against an already verified VTI portfolio mark without another quote request', async () => {

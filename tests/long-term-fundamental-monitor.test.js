@@ -6,7 +6,7 @@ import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
 import { createInAppNotificationsHandler } from '../netlify/functions/in-app-notifications.js'
-import { createLongTermFundamentalMonitorHandler } from '../netlify/functions/long-term-fundamental-monitor.js'
+import { createLongTermFundamentalMonitorHandler, createLongTermHoldingMonitoringWorker } from '../netlify/functions/long-term-fundamental-monitor.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 import { microsoftEarningsPacket, MICROSOFT_RETRIEVED_AT } from './fixtures/secMicrosoftEarningsFixture.js'
 
@@ -230,7 +230,7 @@ describe('long-term fundamental monitoring', () => {
   })
 
   it.each([{ asOfDate: '2026-11-15' }, { vtiTargetAllocationPercent: null },
-    { holdings: [{ symbol: 'VTI', quantity: 1 }, { symbol: 'AAPL', quantity: 1 }] },
+    { holdings: [{ symbol: 'VTI', quantity: 1 }, { symbol: 'QQQ', quantity: 1 }] },
   ])('withholds the alert and skips acquisition when the allocation evidence is incomplete (%j)', async (input) => {
     const configured = allocationOptions(input)
     const response = await createLongTermFundamentalMonitorHandler(configured)(event({ symbol: 'VTI' }))
@@ -238,6 +238,53 @@ describe('long-term fundamental monitoring', () => {
       monitoring: { status: 'EVIDENCE_UNAVAILABLE', allocation: null, event: null } })
     expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
     expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('uses a mixed portfolio denominator for an allocation alert and identifies the supporting quote', async () => {
+    const configured = allocationOptions({ holdings: [{ symbol: 'VTI', quantity: 1 }, { symbol: 'AAPL', quantity: 1 }],
+      vtiTargetAllocationPercent: 60 })
+    const fundQuote = await configured.marketDataService.getQuote('VTI')
+    configured.marketDataService.getQuote.mockClear().mockImplementation(async (symbol) => symbol === 'VTI' ? fundQuote : companyQuote)
+    const response = await createLongTermFundamentalMonitorHandler(configured)(event({ symbol: 'VTI' }))
+    expect(JSON.parse(response.body).data).toMatchObject({ notificationStatus: 'created', monitoring: {
+      allocation: { currentPercent: 66.67, targetPercent: 60 }, portfolioPricing: { positions: [{ symbol: 'AAPL' }] },
+    } })
+    expect(configured.marketDataService.getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['VTI', 'AAPL'])
+    expect(configured.notificationRepository.create.mock.calls[0][0].message).toContain('AAPL quote USD 100')
+  })
+
+  it('requires approval, authenticated Owner scope and explicit confirmation for schedule enrollment', async () => {
+    const configured = options()
+    const scheduleId = 'long-term-monitor-1234567890abcdef1234567890abcdef'
+    const schedules = { enroll: vi.fn(async () => ({ id: scheduleId })), withdraw: vi.fn(async () => true) }
+    const enrollment = event({ checkConfirmed: undefined, scheduleOperation: 'enroll', checkType: 'fundamentals', scheduleConfirmed: true })
+    expect((await createLongTermFundamentalMonitorHandler({ ...configured, monitoringSchedules: schedules })(enrollment)).statusCode).toBe(503)
+    const handler = createLongTermFundamentalMonitorHandler({ ...configured, schedulingEnabled: true, monitoringSchedules: schedules })
+    expect((await handler({ ...enrollment, headers: { ...enrollment.headers, 'x-csrf-token': 'invalid' } })).statusCode).toBe(403)
+    expect((await handler(event({ checkConfirmed: undefined, organizationId: 'other-org', scheduleOperation: 'enroll', scheduleConfirmed: true }))).statusCode).toBe(403)
+    expect((await handler(event({ checkConfirmed: undefined, scheduleOperation: 'enroll', scheduleConfirmed: false }))).statusCode).toBe(400)
+    expect(schedules.enroll).not.toHaveBeenCalled()
+    expect(JSON.parse((await handler(enrollment)).body).data).toMatchObject({ scheduleId, cadence: 'DAILY', pendingFirstRun: true })
+    expect(schedules.enroll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: expect.objectContaining({
+      organizationId: 'org-a', userId: user.id, accountId: 'fidelity-roth-ira',
+    }), ownerConfirmed: true, checkType: 'fundamentals', symbol: 'AAPL' }))
+    expect(JSON.parse((await handler(event({ checkConfirmed: undefined, symbol: undefined, scheduleOperation: 'withdraw', scheduleId }))).body).data)
+      .toMatchObject({ withdrawn: true })
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+  })
+
+  it('routes scheduled results to the same scoped in-app preference and deduplication path as manual checks', async () => {
+    const configured = options()
+    const scope = { organizationId: 'org-a', teamWorkspaceId: null, userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
+    const monitoringSchedules = { claimDue: vi.fn(async () => [{ id: 'fixture-schedule', scope, symbol: 'AAPL', checkType: 'fundamentals', ownerConfirmed: true }]),
+      isCurrent: vi.fn(async () => true), finish: vi.fn(async () => true) }
+    const worker = createLongTermHoldingMonitoringWorker({ ...configured, monitoringSchedules, schedulingEnabled: true,
+      resolveAuthority: async () => ({ tenantContext: scope, user, role: 'owner' }), reserveProviderCapacity: async () => ({ allowed: true }) })
+    expect(await worker()).toMatchObject({ status: 'COMPLETED', checked: 1, delivered: 1 })
+    expect(await worker()).toMatchObject({ status: 'COMPLETED', checked: 1, delivered: 0 })
+    expect(monitoringSchedules.finish.mock.calls.map(([{ outcome }]) => outcome)).toEqual(['created', 'duplicate'])
+    const first = configured.notificationRepository.create.mock.calls[0][0]
+    expect(first).toMatchObject({ tenantScope: { organizationId: 'org-a', userId: user.id }, externalDelivery: false, brokerExecution: false })
   })
 
   it('withholds stale prices and at-target notices, and honors notification preferences', async () => {

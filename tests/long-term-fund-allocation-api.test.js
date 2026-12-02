@@ -49,7 +49,7 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     const response = await createLongTermDecisionIntelligenceHandler(configured)(request())
     expect(response.statusCode).toBe(200)
     expect(body(response)).toMatchObject({ readOnly: true, serverOwnedEvidence: true, liveBrokerExecution: 'NEVER',
-      longTermDecisionIntelligence: { recommendation: 'BUY', valuation: null, actionPolicy: { version: 'vti-owner-allocation-policy-v1' },
+      longTermDecisionIntelligence: { recommendation: 'BUY', valuation: null, actionPolicy: { version: 'vti-owner-allocation-policy-v2' },
         fundAllocation: { targetPercent: 70, currentPercent: 0 }, price: { symbol: 'VTI', mic: 'ARCX', currency: 'USD', value: 400 },
         sizing: { proposedAmountUsd: 50, proposedShareQuantity: 0.125, limitPriceUsd: 400, afterIssuerAllocationPercent: 25 },
       }, recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: expect.any(String) } })
@@ -69,7 +69,7 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     }
     for (const [settings, key] of [
       [{ target: null }, 'ownerFundTarget'],
-      [{ holdings: [{ symbol: 'AAPL', quantity: 1 }] }, 'pricedPortfolio'],
+      [{ holdings: [{ symbol: 'QQQ', quantity: 1 }] }, 'pricedPortfolio'],
       [{ now: '2027-06-01T19:00:00Z' }, 'fundEvidence'],
     ]) {
       const [decision, acquire] = await decide(settings)
@@ -117,11 +117,39 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     const laterConfigured = configuration({ now: later, marketQuote: quote({ price: 420, provenance: { ...quote().provenance, observedAt: later } }) })
     const laterRepository = { findReviewed: vi.fn(async () => ({ id: recordId, payload: { evidence: savedEvidence } })),
       saveObservation: vi.fn(async ({ observation }) => ({ record: { payload: { observation } } })) }
-    const observe = createLongTermRecommendationRecordsHandler({ ...laterConfigured, recommendationRepository: laterRepository })
+    const corporateActionEvidenceReader = vi.fn(async () => ({ VTI: { symbol: 'VTI', mic: 'ARCX', currency: 'USD', complete: true,
+      source: 'fixture', reference: 'fixture-confirmed-period', quoteBasis: 'UNADJUSTED_PRICE', quoteSource: 'fixture-provider',
+      coveredFrom: NOW, coveredThrough: later, retrievedAt: later, events: [{ id: 'vti-cash', reference: 'fixture-distribution',
+        kind: 'CASH_DISTRIBUTION', value: 1, currency: 'USD', effectiveAt: '2026-11-30T12:00:00Z', availableAt: NOW }] } }))
+    const observe = createLongTermRecommendationRecordsHandler({ ...laterConfigured, recommendationRepository: laterRepository, corporateActionEvidenceReader })
     const result = await observe({ ...save, body: JSON.stringify({ organizationId: 'org-test', symbol: 'VTI', operation: 'observe', recordId, observationConfirmed: true }) })
     expect(result.statusCode).toBe(200)
     expect(body(result).observation).toMatchObject({ status: 'TARGET_ONLY', reason: 'self_comparison_not_applicable', benchmarkReturnPercent: null })
     expect(body(result).observation.targetReturnPercent).toBeCloseTo(5)
+    expect(body(result).observation.performance.target.totalReturnPercent).toBeCloseTo(5.25)
+    expect(laterRepository.saveObservation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      observation: expect.objectContaining({ performance: expect.objectContaining({ status: 'TARGET_ONLY', benchmark: null }) }),
+    }))
     expect(laterConfigured.marketDataService.getQuote).toHaveBeenCalledOnce()
+  })
+
+  it('uses both companies in the VTI allocation denominator and saves the priced portfolio', async () => {
+    const configured = configuration({ target: 30, holdings: [{ symbol: 'VTI', quantity: 0.25 },
+      { symbol: 'AAPL', quantity: 1 }, { symbol: 'MSFT', quantity: 0.5 }] })
+    configured.marketDataService.getQuote.mockImplementation(async (symbol) => symbol === 'VTI' ? quote()
+      : quote({ symbol, price: symbol === 'AAPL' ? 100 : 200, instrumentIdentity: { mic: 'XNAS', currency: 'USD' } }))
+    const result = body(await createLongTermDecisionIntelligenceHandler(configured)(request()))
+    expect(result.longTermDecisionIntelligence).toMatchObject({ recommendation: 'ADD',
+      fundAllocation: { targetPercent: 30, currentPercent: 20 }, portfolioPricing: { marketValueUsd: 200, positions: [{ symbol: 'AAPL' }, { symbol: 'MSFT' }] },
+      sizing: { proposedAmountUsd: 50, proposedShareQuantity: 0.125, afterIssuerAllocationPercent: 30 } })
+    const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-vti-triple' } })) }
+    const save = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository })
+    const response = await save({ httpMethod: 'POST', headers: { authorization: 'Bearer fixture-token', 'content-type': 'application/json',
+      'x-csrf-token': issueCsrfToken({ bearerToken: 'fixture-token', user, session }).token }, body: JSON.stringify({
+      organizationId: 'org-test', symbol: 'VTI', reviewConfirmed: true, expectedReviewFingerprint: result.recommendationReview.reviewFingerprint,
+    }) })
+    expect(response.statusCode).toBe(200)
+    expect(configured.marketDataService.getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['VTI', 'AAPL', 'MSFT', 'VTI', 'AAPL', 'MSFT'])
+    expect(recommendationRepository.saveReviewed.mock.calls[0][0].evidence.sources.portfolioPricing).toMatchObject({ marketValueUsd: 200 })
   })
 })

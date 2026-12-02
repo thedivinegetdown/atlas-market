@@ -163,6 +163,10 @@ export function LongTermHoldingChecks({ holdings = [] }) {
           : `reviewed target ${evidence.allocation.targetPercent.toFixed(2)}%`}.
         {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.</p> : null}
       {evidence.companion ? <p>Direct allocation includes the priced VTI holding. Indirect exposure within the fund is unavailable.</p> : null}
+      {evidence.portfolioPricing?.positions?.length ? <ul aria-label="Other holdings priced in this check">
+        {evidence.portfolioPricing.positions.map(({ symbol, mark }) => <li key={symbol}>{symbol} · {mark.value} USD from {mark.source}
+          {' '}at <time dateTime={mark.asOf}>{mark.asOf}</time></li>)}
+      </ul> : null}
       {evidence.valuationReview ? <p>Modeled base value ${evidence.valuationReview.baseUsd.toFixed(2)} per share · review limit ${evidence.valuationReview.entryLimitUsd.toFixed(2)}
         {' '}at a {evidence.valuationReview.minimumMarginOfSafetyPercent}% margin of safety.
         {' '}Quote {evidence.price.value} USD from {evidence.price.source} at <time dateTime={evidence.price.asOf}>{evidence.price.asOf}</time>.

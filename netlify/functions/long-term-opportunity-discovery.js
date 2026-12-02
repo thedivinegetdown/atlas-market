@@ -2,9 +2,9 @@ import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermO
 import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch } from '../../lib/discovery/investmentResearchScreen.js'
 import { buildLongTermPortfolioOverview } from '../../lib/discovery/longTermPortfolioOverview.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
-import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
+import { createLongTermDecisionComposer, createLongTermQuoteReader } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermFundDecision, validateAccountContext } from '../../lib/intelligence/longTermDecisionIntelligence.js'
-import { acquireLongTermVtiMark } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
+import { getLongTermQuoteDeadline } from '../../lib/intelligence/longTermQuoteDeadline.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
@@ -69,14 +69,12 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
     const accountRecord = await accounts.getLatest({ scope })
     const snapshot = accountRecord?.payload?.snapshot
     const candidates = []
+    const readQuote = createLongTermQuoteReader({ marketDataService, clock, limit: MAX_LONG_TERM_RESEARCH_SYMBOLS })
+    const portfolioPricing = { includePortfolioPricing: true, readQuote }
     const fundSymbol = symbols.find(supportsLongTermFundAllocation)
-    const fundEvaluation = fundSymbol ? await composeLongTermDecision({ symbol: fundSymbol, scope, repository, accountRecord }) : null
+    const fundEvaluation = fundSymbol ? await composeLongTermDecision({ symbol: fundSymbol, scope, repository, accountRecord, ...portfolioPricing }) : null
     const fundDecision = fundEvaluation?.intelligence ?? null
-    let sharedMarkRequest
-    const readPortfolioMark = () => (sharedMarkRequest ??= acquireLongTermVtiMark({ marketDataService, clock }))
     for (const symbol of symbols.filter((item) => item !== fundSymbol)) {
-      const portfolioPricing = fundDecision?.price ? { portfolioMark: fundDecision.price }
-        : fundEvaluation?.fundQuoteAttempted === false ? { includePortfolioPricing: true, readPortfolioMark } : {}
       const composed = await composeLongTermDecision({ symbol, scope, repository, accountRecord,
         ...portfolioPricing })
       candidates.push({ symbol, fundamentalEvidence: composed.fundamentalEvidence, filingDocumentEvidence: composed.filingDocumentEvidence,
@@ -86,9 +84,9 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
     }
     const generatedAt = clock()
     const fundAllocationOpportunity = fundDecision?.sizing?.status === 'OWNER_REPORTED_CONTEXT'
-      && !(Date.parse(fundDecision.price?.expiresAt) >= Date.parse(generatedAt))
+      && !(getLongTermQuoteDeadline(fundDecision) >= Date.parse(generatedAt))
       ? buildLongTermFundDecision({ fundEvidence: fundEvaluation.fundEvidence, mark: fundDecision.price,
-        accountContext: fundEvaluation.accountContext, generatedAt }) : fundDecision
+        accountContext: fundEvaluation.accountContext, portfolioMarks: fundEvaluation.portfolioMarks, generatedAt }) : fundDecision
     const ownerHoldings = validateAccountContext(snapshot, generatedAt) ? snapshot.holdings : []
     const discovery = buildLongTermOpportunityDiscovery({ generatedAt, candidates: candidates.map((candidate) => ({
       ...candidate, ownerHoldingPresent: ownerHoldings.some((holding) => holding?.symbol === candidate.symbol

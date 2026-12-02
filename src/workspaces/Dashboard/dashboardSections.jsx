@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
 import { FUNDAMENTAL_ISSUERS, FUNDAMENTAL_SUPPORT_STATES } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { VTI_IDENTITY } from '../../../lib/research/fundEvidenceRegistry.js'
+import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
 import { AlertsPanel, DiagnosticsPanel, MarketOverviewPanel, PortfolioSummaryPanel, WatchlistPanel } from '../../components/panels.jsx'
 import { MetricCard, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useDailyBriefing } from '../../hooks/useDailyBriefing.js'
@@ -23,7 +24,9 @@ function useOpportunityClock(discovery) {
       ...[...discovery.qualified, ...discovery.watch].map(({ summary }) => Date.parse(summary?.price?.expiresAt)),
       ...(discovery.holdingReviews ?? []).map(({ quoteExpiresAt }) => Date.parse(quoteExpiresAt)),
       ...(discovery.portfolioOverview?.holdings ?? []).map(({ mark }) => Date.parse(mark?.expiresAt)),
-      Date.parse(discovery.fundAllocationOpportunity?.price?.expiresAt),
+      Date.parse(discovery.portfolioOverview?.snapshotExpiresAt),
+      ...(discovery.companyComparison?.companies ?? []).map(({ marginOfSafety }) => Date.parse(marginOfSafety?.expiresAt)),
+      getLongTermQuoteDeadline(discovery.fundAllocationOpportunity),
     ])
     const timers = [...deadlines].filter(Number.isFinite).map((deadline) => setTimeout(() => {
       const expiredAt = Math.max(Date.now(), deadline + 1)
@@ -40,12 +43,15 @@ function OpportunitySizing({ plan, now }) {
     {plan.quoteExpiresAt ? <> Quote expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p> : null
 }
 
-function LongTermCandidateList({ title, candidates, now, blocked = false }) {
+function LongTermCandidateList({ title, candidates, now, cashUsd, blocked = false }) {
   if (!candidates?.length) return null
   return <section><h3>{title}</h3><ol>{candidates.map((candidate) => <li key={candidate.symbol}>
     <strong>{candidate.symbol} · {display(candidate.recommendation)}</strong>
     <p>{blocked ? 'Not ranked — required evidence is incomplete.' : `Transparent score ${candidate.rankingScore} · base-value margin of safety ${candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.`}</p>
     <OpportunitySizing plan={candidate.proposedPlan} now={now} />
+    {candidate.proposedPlan && Date.parse(candidate.proposedPlan.quoteExpiresAt) >= now && Number.isFinite(cashUsd)
+      && cashUsd >= candidate.proposedPlan.proposedAmountUsd
+      ? <p>Reported cash remaining if this proposal is filled at its limit {usd.format(cashUsd - candidate.proposedPlan.proposedAmountUsd)}.</p> : null}
     {candidate.summary?.price && Date.parse(candidate.summary.price.expiresAt) >= now ? <p>Quote {usd.format(candidate.summary.price.value)} from {candidate.summary.price.source}
       {' '}at <time dateTime={candidate.summary.price.asOf}>{new Date(candidate.summary.price.asOf).toLocaleString()}</time>.</p> : null}
     {candidate.summary?.reasons?.map((reason) => <p key={reason}>{reason}</p>)}
@@ -60,10 +66,11 @@ function FundAllocationOpportunity({ decision, now }) {
   if (!decision) return null
   const sizing = decision.sizing
   const allocation = decision.fundAllocation
+  const deadline = getLongTermQuoteDeadline(decision)
   return <section aria-label="VTI allocation check"><h3>VTI allocation check</h3>
     <strong>{display(decision.recommendation)}</strong>
-    {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
-    <OpportunitySizing plan={sizing?.status === 'OWNER_REPORTED_CONTEXT' ? { ...sizing, quoteExpiresAt: decision.price?.expiresAt } : null} now={now} />
+    {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null || deadline == null || deadline < now ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
+    <OpportunitySizing plan={sizing?.status === 'OWNER_REPORTED_CONTEXT' ? { ...sizing, quoteExpiresAt: deadline == null ? null : new Date(deadline).toISOString() } : null} now={now} />
     {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
       : decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
     <a href="/research/VTI">Open VTI Research</a>
@@ -106,16 +113,21 @@ function LongTermPortfolioOverview({ portfolio, now }) {
   if (portfolio.status === 'UNAVAILABLE') return <section aria-label="Roth IRA portfolio overview">
     <p>A current Owner-reported Roth IRA snapshot is required. <a href="/portfolio">Open Portfolio</a></p>
   </section>
-  const marksCurrent = portfolio.holdings.every(({ mark }) => mark && Date.parse(mark.expiresAt) >= now)
+  const snapshotCurrent = !portfolio.snapshotExpiresAt || Date.parse(portfolio.snapshotExpiresAt) >= now
+  const marksCurrent = snapshotCurrent && portfolio.holdings.every(({ mark }) => mark && Date.parse(mark.expiresAt) >= now)
   return <section aria-label="Roth IRA portfolio overview"><h3>Roth IRA capital and holdings</h3>
     <p>Owner-reported cash {portfolio.cashUsd == null ? 'unavailable' : usd.format(portfolio.cashUsd)} · snapshot {portfolio.asOfDate}.</p>
+    {!snapshotCurrent ? <p>Update the Owner-reported snapshot to evaluate portfolio allocations.</p> : null}
+    {snapshotCurrent && portfolio.cashTrancheCapUsd != null ? <p>Cash-based ceiling per proposal {usd.format(portfolio.cashTrancheCapUsd)} before allocation and entry limits.</p> : null}
     {portfolio.totalMarkedValueUsd != null && marksCurrent ? <p>Estimated marked value with cash {usd.format(portfolio.totalMarkedValueUsd)}.</p>
       : <p>Current prices for all positions are required to estimate account value and allocation.</p>}
     {portfolio.holdings.length ? <ul>{portfolio.holdings.map(({ symbol, quantity, mark, valueUsd, directAllocationPercent }) => <li key={symbol}>
       {symbol} · {quantity} {quantity === 1 ? 'share' : 'shares'}
-      {mark && Date.parse(mark.expiresAt) >= now && valueUsd != null ? <> · {usd.format(valueUsd)} from {mark.source}
+      {snapshotCurrent && mark && Date.parse(mark.expiresAt) >= now && valueUsd != null ? <> · {usd.format(valueUsd)} from {mark.source}
         {marksCurrent && directAllocationPercent != null ? ` · ${directAllocationPercent.toFixed(2)}% direct allocation` : ''}</> : ' · current value unavailable'}
     </li>)}</ul> : null}
+    {marksCurrent && portfolio.cashPercent != null ? <p>Reported cash is {portfolio.cashPercent.toFixed(2)}% of the marked total.</p> : null}
+    {marksCurrent && portfolio.concentratedCompanyHoldings?.length ? <p>{portfolio.concentratedCompanyHoldings.join(', ')} above the {portfolio.directCompanyLimitPercent}% direct company allocation limit.</p> : null}
     {marksCurrent && portfolio.vtiLookThrough ? <details><summary>Disclosed VTI exposure</summary>
       <p>Exposure implied by the partial holdings snapshot dated <time dateTime={portfolio.vtiLookThrough.asOfDate}>{portfolio.vtiLookThrough.asOfDate}</time>. Weights may have changed since that date.</p>
       <ul>{portfolio.vtiLookThrough.exposure.map(({ symbol, throughVtiPercent, minimumCombinedPercent }) => <li key={symbol}>
@@ -124,6 +136,25 @@ function LongTermPortfolioOverview({ portfolio, now }) {
       <a href={portfolio.vtiLookThrough.sourceUrl}>VTI holdings source</a>
     </details> : null}
   </section>
+}
+
+function LongTermCompanyComparison({ comparison, now }) {
+  if (!comparison) return null
+  const currentModels = comparison.companies.every(({ marginOfSafety }) => marginOfSafety && Date.parse(marginOfSafety.expiresAt) >= now)
+  return <details><summary>Compare company research</summary>
+    <p>Annual US GAAP figures. Fiscal year ends, business mix and valuation assumptions differ by company.</p>
+    <div className="analytics-columns">{comparison.companies.map((company) => <section key={company.symbol}>
+      <h3>{company.symbol} · {company.company}</h3>
+      <p>Fiscal year ended <time dateTime={company.periodEnd}>{company.periodEnd}</time> · <a href={company.sourceUrl}>Annual SEC filing</a></p>
+      <dl>{comparison.metrics.map((metric) => <div key={metric}>
+        <dt>{company.metrics[metric].label}</dt><dd>{company.metrics[metric].value.toFixed(2)}% <a href={company.metrics[metric].sourceUrl}>Source</a></dd>
+      </div>)}</dl>
+      {currentModels ? <p>Base-model margin of safety {company.marginOfSafety.value.toFixed(2)}%. <a href={`/research/${company.symbol}`}>Review assumptions</a></p> : null}
+      {company.disclosures.map((disclosure) => <details key={disclosure.key}><summary>{disclosure.title}</summary>
+        <blockquote>{disclosure.excerpt}</blockquote><a href={disclosure.sourceUrl}>Filing disclosure</a>
+      </details>)}
+    </section>)}</div>
+  </details>
 }
 
 export function LongTermOpportunityPanel({ state } = {}) {
@@ -171,16 +202,19 @@ export function LongTermOpportunityPanel({ state } = {}) {
     <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || screen.loading || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
+      {discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
+        ? <p>Each proposal uses the same reported cash independently. Re-evaluate after any change to holdings or cash.</p> : null}
       <LongTermPortfolioOverview portfolio={discovery.portfolioOverview} now={now} />
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} />
       <LongTermHoldingReviews reviews={discovery.holdingReviews} now={now} />
       <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked
         {discovery.holdingReviews?.length ? ` · ${discovery.holdingReviews.length} holding reviews` : ''}</strong> from {discovery.evaluatedCount} company candidates.</p>
       <div className="analytics-columns">
-        <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} now={now} />
+        <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} now={now} cashUsd={discovery.portfolioOverview?.cashUsd} />
         <LongTermCandidateList title="Watch" candidates={discovery.watch} now={now} />
         <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} now={now} blocked />
       </div>
+      <LongTermCompanyComparison comparison={discovery.companyComparison} now={now} />
     </> : <p>Long-term discovery has not been run from this Dashboard session.</p>}
     {!state ? <details><summary>Screen the registered research universe</summary>
       {screen.error ? <p role="alert">{screen.error}</p> : null}

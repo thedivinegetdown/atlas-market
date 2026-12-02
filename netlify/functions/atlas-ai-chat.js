@@ -3,6 +3,7 @@ import { ATLAS_AI_CATEGORIES, ATLAS_AI_PROMPT_TEMPLATES, createAtlasAiRepository
 import { loadAtlasGrounding } from '../../lib/ai/atlasServerGrounding.js'
 import { runGroundedAdvisory } from '../../lib/ai/atlasGroundedAdvisory.js'
 import { buildInvestmentResearchAdvisory } from '../../lib/ai/investmentResearchAdvisory.js'
+import { createInvestmentResearchRuntime, createInvestmentResearchUsageReservation } from '../../lib/ai/investmentResearchRuntime.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { assertAllowedEnum, requireAccountContext } from '../../lib/security/securityPolicyEngine.js'
 import { apiFoundationEvent } from './_shared/persistenceApi.js'
@@ -20,8 +21,12 @@ export function createAtlasAiChatHandler(options = {}) {
         throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Investment research accepts a registered symbol only', { statusCode: 400,
           publicMessage: 'investment research accepts a registered symbol only' })
       }
+      const activation = options.investmentResearchActivation
+      const investmentResearchRuntime = options.investmentResearchRuntime ?? (activation ? createInvestmentResearchRuntime({
+        ...activation, reserveUsage: activation.reserveUsage ?? createInvestmentResearchUsageReservation({ database: repository }),
+      }) : null)
       return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, tenantContext, fundamentalService,
-        runtime: options.investmentResearchRuntime }) }
+        runtime: investmentResearchRuntime }) }
     }
     const accountId = requireAccountContext(body.accountId ?? query.accountId ?? options.accountId)
     const requestCategory = assertAllowedEnum(body.requestCategory ?? 'natural_language_query', ATLAS_AI_CATEGORIES, 'requestCategory')

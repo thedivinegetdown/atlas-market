@@ -11,7 +11,7 @@ function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const identities = { AAPL: ['0000320193', 'Apple Inc.'], MSFT: ['0000789019', 'MICROSOFT CORP'], NVDA: ['0001045810', 'NVIDIA CORP'] }
   const [cik, name] = identities[symbol] ?? ['0000000000', 'Unknown']
   const thesis = { reviewFingerprint: `${symbol}-review` }
-  return { symbol, fundamentalEvidence: { symbol, status: 'AVAILABLE', freshness: { status: 'FRESH' }, issuer: { symbol, cik, name },
+  return { symbol, fundamentalEvidence: { symbol, status: 'AVAILABLE', identity: { valid: true }, freshness: { status: 'FRESH' }, issuer: { symbol, cik, name },
     ratios: { operatingMargin: { value: 30 }, netMargin: { value: 24 }, freeCashFlowMargin: { value: 26 }, debtToEquity: { value: 1.2 } },
     growth: { revenue: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
     valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version,
