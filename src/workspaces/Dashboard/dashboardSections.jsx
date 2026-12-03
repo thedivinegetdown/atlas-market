@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
 import { FUNDAMENTAL_ISSUERS, FUNDAMENTAL_SUPPORT_STATES } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { VTI_IDENTITY } from '../../../lib/research/fundEvidenceRegistry.js'
@@ -94,8 +94,9 @@ function LongTermHoldingReviews({ reviews, now }) {
 }
 
 function InvestmentResearchScreen({ result }) {
+  const qualified = result.candidates.filter(({ stage }) => stage === 'RESEARCH_QUALIFIED').length
   return <section aria-label="Investment research screening">
-    <p role="status">{result.offset + 1}–{result.offset + result.candidates.length} of {result.universeSize} registered securities
+    <p role="status">{result.candidates.length} of {result.universeSize} registered securities screened · {qualified} research-qualified at screening
       {result.status === 'PROVIDER_PAUSED' ? ' · SEC requests paused after a rate limit or timeout' : ''}.</p>
     <ul>{result.candidates.map(({ symbol, issuer, stage, quality, reasons, asOf, sourceUrl, fund, suitability }) => <li key={symbol}>
       <strong>{symbol} · {issuer}</strong>
@@ -170,29 +171,41 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
   const [screen, setScreen] = useState({ loading: false, result: null, error: null })
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
+  const researchInFlight = useRef(false)
   const resolved = state ?? liveState
   function changeSymbol(symbol, selected) {
     setSymbols((current) => selected ? [...current, symbol] : current.filter((entry) => entry !== symbol))
     setLiveState({ isLoading: false, discovery: null, error: null })
   }
   async function discover() {
-    if (resolved.isLoading || screen.loading || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
+    if (researchInFlight.current || resolved.isLoading || screen.loading || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
+    researchInFlight.current = true
     setLiveState({ isLoading: true, discovery: null, error: null })
     try {
       const discovery = await workspaceApiClient.getLongTermOpportunityDiscovery(symbols)
       setLiveState({ isLoading: false, discovery, error: null, receivedAt: Date.now() })
     } catch (error) {
       setLiveState({ isLoading: false, discovery: null, error: error instanceof Error ? error.message : 'Long-term opportunity research is unavailable' })
+    } finally {
+      researchInFlight.current = false
     }
   }
   async function researchScreen(offset) {
-    if (screen.loading || resolved.isLoading) return
+    if (researchInFlight.current || screen.loading || resolved.isLoading) return
+    researchInFlight.current = true
     setScreen((previous) => ({ ...previous, loading: true, error: null }))
     try {
       const result = await workspaceApiClient.screenInvestmentResearch(offset)
-      setScreen({ loading: false, result, error: null })
+      if (result.offset !== offset) throw new Error('Screening returned a different page. Try again.')
+      setScreen((previous) => {
+        const earlier = offset === 0 ? [] : previous.result?.candidates ?? []
+        const bySymbol = new Map([...earlier, ...result.candidates].map((candidate) => [candidate.symbol, candidate]))
+        return { loading: false, error: null, result: { ...result, candidates: [...bySymbol.values()] } }
+      })
     } catch (error) {
       setScreen((previous) => ({ ...previous, loading: false, error: error instanceof Error ? error.message : 'Investment research screening is unavailable' }))
+    } finally {
+      researchInFlight.current = false
     }
   }
   const discovery = resolved.discovery

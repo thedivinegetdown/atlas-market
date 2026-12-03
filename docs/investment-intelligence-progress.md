@@ -452,6 +452,12 @@ The private project has the isolated database secret, TLS enforcement, Netlify I
 - The scenarios use the existing Owner snapshot and existing identity-verified prices. Missing cash, incomplete or expired holding prices, or a stale snapshot prevent the scenarios from being shown. No new data requests, account writes, recommendations, or execution paths were added.
 - The model, authenticated discovery contract, and Dashboard passed 22 focused tests across three suites. Targeted lint and a production build in a separate local output folder passed. This checkpoint is local and independent of the private test deployment already pending with Netlify.
 
+### Dashboard research screening continuity
+
+- The Dashboard retains screened securities across the existing two-security batches and counts each symbol once. It shows coverage and how many candidates qualified for research at screening time. A paused SEC batch or a failed page leaves the earlier results visible. Research screening remains separate from the qualified recommendation evaluation.
+- Screening and evaluation share an in-flight guard in the existing Dashboard workflow. Rapid duplicate clicks cannot start concurrent provider work. The server's registered universe and batch size are preserved. No background requests, new providers, or new ranking rules were added.
+- The screening engine, authenticated API, and mounted Dashboard passed 24 focused tests across three suites. Targeted lint and a production build in separate local output passed. The private preview remains on the earlier application candidate.
+
 ## Next bounded actions
 
 1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.

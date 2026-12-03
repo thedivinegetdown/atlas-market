@@ -14,17 +14,23 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
-  it('screens the registered universe on explicit request and opens Research without proposing an action', async () => {
-    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ offset: 0, nextOffset: 2,
-      universeSize: 13, status: 'COMPLETE', candidates: [{ symbol: 'AAPL', issuer: 'Apple Inc.', stage: 'RESEARCH_QUALIFIED',
-        quality: 'MEETS_INITIAL_CRITERIA', reasons: [], asOf: '2026-09-26', sourceUrl: 'https://www.sec.gov/Archives/fixture',
-        suitability: { label: 'Operating company', companyDecisionModel: true } }] })
+  it('keeps earlier screening results through a provider pause and a failed page without proposing an action', async () => {
+    const apple = { symbol: 'AAPL', issuer: 'Apple Inc.', stage: 'RESEARCH_QUALIFIED',
+      quality: 'MEETS_INITIAL_CRITERIA', reasons: [], asOf: '2026-09-26', sourceUrl: 'https://www.sec.gov/Archives/fixture',
+      suitability: { label: 'Operating company', companyDecisionModel: true } }
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch')
+      .mockResolvedValueOnce({ offset: 0, nextOffset: 2, universeSize: 13, status: 'COMPLETE',
+        candidates: [apple, { ...apple, symbol: 'MSFT', issuer: 'Microsoft Corporation' }] })
+      .mockResolvedValueOnce({ offset: 2, nextOffset: 3, universeSize: 13, status: 'PROVIDER_PAUSED',
+        candidates: [{ ...apple, symbol: 'NVDA', issuer: 'NVIDIA Corporation', stage: 'SCREENED', quality: 'NOT_ASSESSED',
+          reasons: ['Fresh, complete annual filing evidence is required.'], asOf: null }] })
+      .mockRejectedValueOnce(new Error('Screening evidence is temporarily unavailable'))
     const decisions = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
     const view = render(<LongTermOpportunityPanel />)
     expect(screen).not.toHaveBeenCalled()
     const button = [...view.querySelectorAll('button')].find((element) => element.textContent === 'Screen research candidates')
-    await act(async () => button.click())
-    expect(screen).toHaveBeenLastCalledWith(0)
+    await act(async () => { button.click(); button.click() })
+    expect(screen).toHaveBeenCalledExactlyOnceWith(0)
     const result = view.querySelector('[aria-label="Investment research screening"]')
     expect(result.textContent).toContain('RESEARCH QUALIFIED')
     expect(result.textContent).toContain('MEETS INITIAL CRITERIA')
@@ -32,6 +38,15 @@ describe('Owner long-term opportunity presentation', () => {
     expect(result.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
     await act(async () => button.click())
     expect(screen).toHaveBeenLastCalledWith(2)
+    expect(result.textContent).toContain('3 of 13 registered securities screened · 2 research-qualified at screening')
+    expect(result.textContent).toContain('SEC requests paused after a rate limit or timeout')
+    expect(result.textContent).toContain('Fresh, complete annual filing evidence is required.')
+    expect([...result.querySelectorAll('a[href^="/research/"]')].map((link) => link.getAttribute('href')))
+      .toEqual(['/research/AAPL', '/research/MSFT', '/research/NVDA'])
+    await act(async () => button.click())
+    expect(screen.mock.calls).toEqual([[0], [2], [3]])
+    expect(result.textContent).toContain('3 of 13 registered securities screened')
+    expect(view.querySelector('[role="alert"]').textContent).toContain('temporarily unavailable')
     expect(decisions).not.toHaveBeenCalled()
   })
 
