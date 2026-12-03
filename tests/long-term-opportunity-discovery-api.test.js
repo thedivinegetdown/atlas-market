@@ -113,6 +113,7 @@ describe('long-term opportunity discovery API', () => {
     const result = JSON.parse((await handler(event())).body).data.longTermOpportunityDiscovery
     expect(result.portfolioOverview).toMatchObject({ accountId: 'fidelity-roth-ira', status: 'MARKED', cashUsd: 100, totalMarkedValueUsd: 240,
       holdings: [{ symbol: 'AAPL', valueUsd: 140, mark: { source: 'fixture-provider' } }] })
+    expect(result.portfolioOverview.downsideScenarios[1]).toMatchObject({ holdingsDeclinePercent: 20, lossUsd: 28, scenarioValueUsd: 212 })
     expect(decisionComposer).toHaveBeenCalledTimes(1)
     expect(marketDataService.getQuote).not.toHaveBeenCalled()
     expect(accountContextRepository.getLatest).toHaveBeenCalledExactlyOnceWith({ scope: expect.objectContaining({ organizationId: 'org-a',

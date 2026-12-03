@@ -21,13 +21,20 @@ describe('read-only long-term portfolio overview', () => {
       vtiLookThrough: { lowerBound: true, coverage: 'DISCLOSED_TOP_HOLDINGS', asOfDate: '2026-08-31' } })
     expect(summary.vtiLookThrough.exposure[0].throughVtiPercent).toBeCloseTo(3.15)
     expect(summary.vtiLookThrough.exposure[0].minimumCombinedPercent).toBeCloseTo(28.15)
+    expect(summary.downsideScenarios).toEqual([
+      { holdingsDeclinePercent: 10, lossUsd: 30, accountDeclinePercent: 7.5, scenarioValueUsd: 370 },
+      { holdingsDeclinePercent: 20, lossUsd: 60, accountDeclinePercent: 15, scenarioValueUsd: 340 },
+      { holdingsDeclinePercent: 30, lossUsd: 90, accountDeclinePercent: 22.5, scenarioValueUsd: 310 },
+    ])
   })
 
   it('withholds denominators for incomplete marks, stale snapshot dates and other accounts', () => {
     const expired = { price: { ...fundDecision.price, expiresAt: '2026-11-30T11:59:59Z' } }
     const result = buildLongTermPortfolioOverview({ snapshot, candidates, fundDecision: expired, generatedAt })
-    expect(result).toMatchObject({ status: 'PARTIAL', totalMarkedValueUsd: null, cashUsd: 100,
+    expect(result).toMatchObject({ status: 'PARTIAL', totalMarkedValueUsd: null, cashUsd: 100, downsideScenarios: [],
       holdings: [{ valueUsd: 100, directAllocationPercent: null }, { valueUsd: null, directAllocationPercent: null }], vtiLookThrough: null })
+    expect(buildLongTermPortfolioOverview({ snapshot: { ...snapshot, cashUsd: null }, candidates, fundDecision, generatedAt }).downsideScenarios).toEqual([])
+    expect(buildLongTermPortfolioOverview({ snapshot: { ...snapshot, holdings: [] }, candidates, fundDecision, generatedAt }).downsideScenarios).toEqual([])
     for (const invalid of [{ ...snapshot, accountId: 'fidelity-individual' }, { ...snapshot, asOfDate: '2025-11-30' }]) {
       expect(buildLongTermPortfolioOverview({ snapshot: invalid, candidates, fundDecision, generatedAt })).toMatchObject({
         status: 'UNAVAILABLE', cashUsd: null, holdings: [],

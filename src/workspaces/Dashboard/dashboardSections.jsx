@@ -131,6 +131,12 @@ function LongTermPortfolioOverview({ portfolio, now }) {
     </li>)}</ul> : null}
     {marksCurrent && portfolio.cashPercent != null ? <p>Reported cash is {portfolio.cashPercent.toFixed(2)}% of the marked total.</p> : null}
     {marksCurrent && portfolio.concentratedCompanyHoldings?.length ? <p>{portfolio.concentratedCompanyHoldings.join(', ')} above the {portfolio.directCompanyLimitPercent}% direct company allocation limit.</p> : null}
+    {marksCurrent && portfolio.downsideScenarios?.length ? <details><summary>Hypothetical portfolio downside</summary>
+      <p>Each scenario assumes that every holding falls by the same percentage and reported cash stays steady.</p>
+      <ul>{portfolio.downsideScenarios.map(({ holdingsDeclinePercent, lossUsd, accountDeclinePercent, scenarioValueUsd }) => <li key={holdingsDeclinePercent}>
+        Holdings down {holdingsDeclinePercent}% · account down {usd.format(lossUsd)} ({accountDeclinePercent.toFixed(2)}%) · estimated value {usd.format(scenarioValueUsd)}
+      </li>)}</ul>
+    </details> : null}
     {marksCurrent && exposureCurrent ? <details><summary>Disclosed VTI exposure</summary>
       <p>Exposure implied by the partial holdings snapshot dated <time dateTime={exposure.asOfDate}>{exposure.asOfDate}</time>. Weights may have changed since that date.</p>
       <ul>{exposure.exposure.map(({ symbol, throughVtiPercent, minimumCombinedPercent }) => <li key={symbol}>

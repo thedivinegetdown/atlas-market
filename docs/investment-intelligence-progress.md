@@ -446,6 +446,12 @@ The private project has the isolated database secret, TLS enforcement, Netlify I
 - The history recalculates saved split-adjusted and cash-inclusive figures from their dated corporate-action evidence. Missing or ineligible corporate-action evidence leaves the accepted price history available. A duplicate quote cannot supply an adjusted return. The change uses existing stored records and adds no provider calls, writes, or permissions.
 - Focused qualification passed 32 tests across four suites, including mounted Research coverage for inconsistent saved percentages and a foreign-account row. Targeted lint and an isolated production build passed. This is a local follow-up to the application candidate already pinned for the private preview. Hosted Owner acceptance remains pending.
 
+### Roth IRA downside scenarios
+
+- The long-term Dashboard now shows hypothetical 10%, 20%, and 30% declines across all marked holdings with reported cash held steady. Each scenario shows account-level loss and resulting value. Each fund is marked once at its own price. The calculation makes no assumptions about correlations or undisclosed fund holdings.
+- The scenarios use the existing Owner snapshot and existing identity-verified prices. Missing cash, incomplete or expired holding prices, or a stale snapshot prevent the scenarios from being shown. No new data requests, account writes, recommendations, or execution paths were added.
+- The model, authenticated discovery contract, and Dashboard passed 22 focused tests across three suites. Targeted lint and a production build in a separate local output folder passed. This checkpoint is local and independent of the private test deployment already pending with Netlify.
+
 ## Next bounded actions
 
 1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.
