@@ -503,6 +503,13 @@ function ForwardPriceObservations({ symbol, record }) {
       <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
         : `Sampled drawdown ${percent(summary.sampledDrawdownPercent)} across the saved prices used in this review.`}</p>
     </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
+    {summary.waitComparison ? <section aria-label="WAIT comparison with cash">
+      <h4>WAIT comparison with cash</h4>
+      <p>As of {timestamp(summary.waitComparison.asOf)}, the difference between a hypothetical purchase at the reviewed quote and holding cash was{' '}
+        <strong>{summary.waitComparison.investmentMinusCashPoints.toFixed(2)} percentage points</strong> (purchase minus cash).</p>
+      <p>Assumes {summary.waitComparison.cashReturnPercent}% interest on cash and excludes taxes and execution costs. {summary.waitComparison.basis === 'CASH_INCLUSIVE'
+        ? 'Includes verified splits and distributions held in cash.' : 'Uses price movement only. Splits and distributions are excluded.'}</p>
+    </section> : null}
     {summary.samples.length ? <ul>{[...summary.samples].reverse().map((observation) => {
       const asOf = observation.marks.target.asOf
       return <li key={asOf}>{timestamp(asOf)} · {symbol} {percent(observation.targetReturnPercent)}
