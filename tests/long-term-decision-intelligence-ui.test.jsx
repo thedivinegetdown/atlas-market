@@ -130,10 +130,14 @@ describe('long-term Decision Intelligence presentation', () => {
     workspaceApiClient.getLongTermRecommendationRecords.mockResolvedValueOnce([{ id: 'saved-aapl', payload: { ...account,
       reviewedAt: '2026-11-27T15:01:00Z', evidence: { ...account, eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW',
         decision: { recommendation: 'WAIT' }, benchmark: { status: 'CAPTURED_AT_SAVE_REVIEW', mark: benchmark }, sources: { price: source } } } }])
-    const capture = vi.spyOn(workspaceApiClient, 'captureLongTermForwardObservation').mockResolvedValue({ savedObservation: { id: 'capture-1',
+    const savedObservation = { id: 'capture-1',
       payload: { ...account, recordId: 'saved-aapl', observation: { classification: 'PRICE_ONLY_QUOTE_COMPARISON', observedAt,
         marks: { target: { ...source, symbol: 'AAPL', value: 110, asOf: observedAt }, benchmark: { ...benchmark, value: 210, asOf: observedAt } },
-        targetReturnPercent: 10, benchmarkReturnPercent: 5, relativeReturnPoints: 5 } } } })
+        targetReturnPercent: 999, benchmarkReturnPercent: 999, relativeReturnPoints: 'invalid' } } }
+    const capture = vi.spyOn(workspaceApiClient, 'captureLongTermForwardObservation').mockResolvedValue({ savedObservation })
+    vi.spyOn(workspaceApiClient, 'getLongTermForwardObservations').mockResolvedValue([savedObservation, { id: 'cross-account',
+      payload: { ...savedObservation.payload, accountId: 'fidelity-individual', observation: { ...savedObservation.payload.observation,
+        relativeReturnPoints: 998 } } }])
     render()
     await act(async () => container.querySelector('button').click())
     expect(capture).not.toHaveBeenCalled()
@@ -143,6 +147,11 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('AAPL 10.00% · VTI 5.00% · difference 5.00 percentage points')
     expect(container.querySelector('[aria-label="Sampled price performance"]').textContent).toContain('Qualified price observations 1 · aligned VTI comparisons 1')
     expect(container.textContent).toContain('Price comparisons exclude distributions, corporate actions and execution costs')
+    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Load observations').click())
+    const history = [...container.querySelectorAll('details')].find((item) => item.querySelector('summary')?.textContent === 'Forward price observations')
+    expect(history.textContent).toContain('Excluded 1 unverifiable or duplicate observations')
+    expect(history.querySelectorAll('li')).toHaveLength(1)
+    expect(history.textContent).not.toMatch(/998|999|invalid/)
   })
 
   it('withdraws the proposed terms and closes Save Review when the earlier holding quote expires', async () => {

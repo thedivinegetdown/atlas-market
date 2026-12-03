@@ -41,6 +41,33 @@ describe('long-term forward price evidence', () => {
     expect(JSON.stringify(evidence)).toBe(before)
   })
 
+  it('recomputes saved cash-inclusive figures from dated corporate-action evidence for accepted history rows', () => {
+    const account = { accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', symbol: 'AAPL' }
+    const review = { id: 'saved-a', payload: { ...account, reviewedAt: '2026-11-27T15:00:30Z', evidence } }
+    const target = { ...targetMark, value: 55 }
+    const corporateActions = { source: 'issuer fixture', reference: 'filings 1 and 2', quoteBasis: 'UNADJUSTED_PRICE',
+      coveredFrom: initialPrice.asOf, coveredThrough: target.asOf, retrievedAt: now,
+      events: [{ id: 'split', kind: 'SPLIT', reference: 'filing 1', value: 2, effectiveAt: '2026-11-28T12:00:00Z', availableAt: '2026-11-27T18:00:00Z' },
+        { id: 'cash', kind: 'CASH_DISTRIBUTION', reference: 'filing 2', currency: 'USD', value: 1,
+          effectiveAt: '2026-11-29T12:00:00Z', availableAt: '2026-11-28T18:00:00Z' }] }
+    const saved = (adjustments) => ({ payload: { ...account, recordId: review.id, observation: {
+      classification: 'PRICE_ONLY_QUOTE_COMPARISON', observedAt: now, marks: { target, benchmark: benchmarkMark },
+      performance: { status: 'TARGET_ONLY', method: 'SPLIT_ADJUSTED_WITH_CASH_DISTRIBUTIONS', evaluatedAt: now,
+        target: { totalReturnPercent: 999, priceReturnPercent: 999, evidence: adjustments } },
+    } } })
+    const observation = saved(corporateActions)
+    const [sample] = summarizeLongTermForwardPrices(review, [observation]).samples
+    expect(sample.targetReturnPercent).toBeCloseTo(-45)
+    expect(sample.performance.target.priceReturnPercent).toBeCloseTo(10)
+    expect(sample.performance.target.totalReturnPercent).toBeCloseTo(12)
+    expect(sample.performance.benchmark).toBeNull()
+    expect(summarizeLongTermForwardPrices(review, [observation, observation]).samples[0].performance).toBeNull()
+    const lateEvidence = { ...corporateActions, events: [...corporateActions.events.slice(0, 1),
+      { ...corporateActions.events[1], availableAt: '2026-12-01T12:00:00Z' }] }
+    expect(summarizeLongTermForwardPrices(review, [saved(lateEvidence)]).samples[0].performance).toBeNull()
+    expect(observation.payload.observation.performance.target.totalReturnPercent).toBe(999)
+  })
+
   it('keeps missing original benchmark evidence explicit and rejects non-forward or substituted target quotes', () => {
     expect(buildLongTermForwardObservation({ evidence: { ...evidence, benchmark: { status: 'NOT_CAPTURED' } },
       targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'TARGET_ONLY', benchmarkReturnPercent: null, relativeReturnPoints: null })
@@ -53,6 +80,8 @@ describe('long-term forward price evidence', () => {
     }
     expect(buildLongTermForwardObservation({ evidence: { ...evidence, sources: { price: { ...initialPrice, mic: undefined } } },
       targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE', reason: 'decision_time_quote_identity_required' })
+    expect(buildLongTermForwardObservation({ evidence: { ...evidence, sources: { price: { ...initialPrice, source: 'unknown' } } },
+      targetMark: { ...targetMark, source: 'unknown' }, benchmarkMark, observedAt: now })).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE' })
   })
 
   it('requires a source-observed NYSE Arca USD quote with fresh, aligned provenance', () => {

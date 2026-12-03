@@ -440,6 +440,12 @@ Enter the following synthetic inputs only after confirming the private test URL,
 
 The private project has the isolated database secret, TLS enforcement, Netlify Identity mode, and the live-execution setting. Signed Identity and migration application require hosted verification. The staging project has no `SEC_USER_AGENT`, `TWELVEDATA_API_KEY`, or `FINNHUB_API_KEY` configured. Before live checks, provide the approved SEC identification and an authorized, issuer-identifying quote provider through secure staging configuration. Keep quotes and financial-data verification within the existing allowances. No provider calls or test-data writes were made during this preparation.
 
+### Forward recommendation history evidence
+
+- The recommendation summary and its detailed forward history now use the same verified observations. Both recalculate price moves from the immutable decision-time and later marks. Cross-record, cross-account, incompatible, conflicting, and duplicate observations are excluded from the displayed list. Missing benchmarks remain explicit.
+- The history recalculates saved split-adjusted and cash-inclusive figures from their dated corporate-action evidence. Missing or ineligible corporate-action evidence leaves the accepted price history available. A duplicate quote cannot supply an adjusted return. The change uses existing stored records and adds no provider calls, writes, or permissions.
+- Focused qualification passed 32 tests across four suites, including mounted Research coverage for inconsistent saved percentages and a foreign-account row. Targeted lint and an isolated production build passed. This is a local follow-up to the application candidate already pinned for the private preview. Hosted Owner acceptance remains pending.
+
 ## Next bounded actions
 
 1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.

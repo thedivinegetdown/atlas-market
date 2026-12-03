@@ -503,9 +503,9 @@ function ForwardPriceObservations({ symbol, record }) {
       <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
         : `Sampled drawdown ${percent(summary.sampledDrawdownPercent)} across the saved prices used in this review.`}</p>
     </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
-    {observations?.length ? <ul>{observations.filter((item) => item?.payload?.observation?.marks?.target?.asOf).map((item) => {
-      const observation = item.payload.observation
-      return <li key={item.id}>{timestamp(observation.marks.target.asOf)} · {symbol} {percent(observation.targetReturnPercent)}
+    {summary.samples.length ? <ul>{[...summary.samples].reverse().map((observation) => {
+      const asOf = observation.marks.target.asOf
+      return <li key={asOf}>{timestamp(asOf)} · {symbol} {percent(observation.targetReturnPercent)}
         {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable'
           : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}
         {observation.performance?.target ? <div>
