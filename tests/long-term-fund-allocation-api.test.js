@@ -4,6 +4,7 @@ import { createLongTermRecommendationRecordsHandler } from '../netlify/functions
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
 import { getLongTermQuoteDeadline } from '../lib/intelligence/longTermQuoteDeadline.js'
+import { createMarketDataService } from '../lib/market/marketDataService.js'
 
 const NOW = '2026-11-29T19:00:00Z'
 const user = { id: 'test-owner', status: 'active' }
@@ -60,6 +61,57 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('VTI', expect.objectContaining({ providerIdentity: expect.objectContaining({ compatibleMics: ['ARCX'] }) }))
     expect(configured.fundamentalService.readResearchEvidence).not.toHaveBeenCalled()
     expect(configured.thesisRepository.listVersionHistory).not.toHaveBeenCalled()
+  })
+
+  it.each(['valid', 'foreign currency', 'Finnhub only'])('checks the preview quote path with %s configuration', async (scenario) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(NOW))
+    const quotes = {
+      VTI: { exchange: 'NYSE ARCA', mic_code: 'ARCX', currency: 'USD', close: '320', last_quote_at: '2026-11-29T18:59:57Z' },
+      AAPL: { exchange: 'NASDAQ', mic_code: 'XNAS', currency: 'USD', close: '200', last_quote_at: '2026-11-29T18:59:15Z' },
+      MSFT: { exchange: 'NASDAQ', mic_code: 'XNAS', currency: scenario === 'foreign currency' ? 'CAD' : 'USD', close: '400', last_quote_at: '2026-11-29T18:59:50Z' },
+    }
+    const requested = []
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const { hostname, pathname, searchParams } = new URL(url)
+      const symbol = searchParams.get('symbol')
+      requested.push({ hostname, pathname, symbol, mic: searchParams.get('mic_code') })
+      return { ok: true, status: 200, json: async () => ({ symbol, ...quotes[symbol] }) }
+    }))
+    try {
+      const configured = configuration({ target: 50, cashUsd: 120,
+        holdings: [{ symbol: 'AAPL', quantity: 0.25 }, { symbol: 'MSFT', quantity: 0.2 }, { symbol: 'VTI', quantity: 0.2 }] })
+      const marketDataService = createMarketDataService({ finnhubApiKey: 'fixture-finnhub',
+        twelveDataApiKey: scenario === 'Finnhub only' ? '' : 'fixture-twelvedata', logger: { info: vi.fn(), warn: vi.fn() } })
+      const result = await createLongTermDecisionIntelligenceHandler({ ...configured, marketDataService })(request())
+      expect(result.statusCode).toBe(200)
+      const { longTermDecisionIntelligence: decision, recommendationReview } = body(result)
+
+      if (scenario === 'Finnhub only') {
+        expect(requested).toEqual([])
+        expect(decision).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null, sizing: { proposedAmountUsd: null } })
+        return
+      }
+      expect(requested).toEqual([
+        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'VTI', mic: 'ARCX' },
+        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'AAPL', mic: 'XNAS' },
+        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'MSFT', mic: 'XNAS' },
+      ])
+      if (scenario === 'foreign currency') {
+        expect(decision).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', portfolioPricing: null,
+          sizing: { proposedAmountUsd: null }, missingEvidence: expect.arrayContaining([expect.objectContaining({ key: 'pricedPortfolio' })]) })
+      } else {
+        expect(decision).toMatchObject({ recommendation: 'ADD', price: { mic: 'ARCX', currency: 'USD', source: 'twelvedata' },
+          portfolioPricing: { marketValueUsd: 130 },
+          sizing: { proposedAmountUsd: 29.76, proposedShareQuantity: 0.093, limitPriceUsd: 320 } })
+        expect(decision.fundAllocation.currentPercent).toBeCloseTo(64 / 314 * 100)
+        expect(getLongTermQuoteDeadline(decision)).toBe(Date.parse('2026-11-29T19:00:45Z'))
+        expect(recommendationReview.eligibility).toBe('ELIGIBLE_FOR_HUMAN_SAVE_REVIEW')
+      }
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 
   it('withholds unsupported sizes and skips acquisition when required portfolio or dated fund evidence is absent', async () => {
