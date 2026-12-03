@@ -415,6 +415,12 @@ Startup authority is clean checkpoint `4d6abc090232f345d72242590ae2390352688bf0`
 - Provisioned one standalone database for the test project. Verified that it contains no Atlas application schema and that the managed database connection, including an explicit request for the owner connection, lacks permission to create a schema or tables. Atlas's existing initialization returned PostgreSQL `42501`. Netlify documents managed deployment migrations for that path, while this candidate uses its existing PostgreSQL migration runner. No candidate files, secrets, or production records were uploaded to the test project. [Netlify database guidance](https://www.netlify.com/knowledge-base/how-to-add-a-postgres-database-to-a-netlify-app/)
 - Application candidate `c67495bdd46b4513169b671d576f77d657878756` remains qualified locally. Hosted acceptance can resume when the private project has a compatible, initialized PostgreSQL database containing test data only. No signed-in browser walkthrough or current live quotes were verified during this checkpoint.
 
+### Private test deployment attempt
+
+- After further Owner authorization, stored the isolated database credentials as a Netlify secret on the private test project. Verified `LIVE_BROKER_EXECUTION=NEVER` there. Packaged the existing 80 Atlas migrations using Netlify's migration packager for that test deployment. The package contains no production records or new application behavior.
+- The Netlify CLI generated all 289 function archives before its wait expired. Resumed the original test deployment with the verified archives and the qualified frontend. The upload client reported completion. Netlify's deployment API continued to report `uploading` with no published deployment after the bounded wait. The private site returned HTTP 404. Managed migration application and signed Owner acceptance remain unverified.
+- Preserve the existing private test project and pending deployment. Check that deployment's state before any additional upload. Continue authentication and storage acceptance only after Netlify publishes that deployment within the private test project. The live Atlas site and protected original checkout were untouched.
+
 ## Next bounded actions
 
 1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.
