@@ -422,6 +422,24 @@ Startup authority is clean checkpoint `4d6abc090232f345d72242590ae2390352688bf0`
 - Preserve the existing private test project and pending deployment. Check that deployment's state before any additional upload. Continue authentication and storage acceptance only after Netlify publishes that deployment within the private test project. The live Atlas site and protected original checkout were untouched.
 - A later check of deployment `6b116436b47b07e7c19716ea` found no pending static files and 258 function bundles still listed as required. Replayed one exact SHA-256-matched recommendation function archive against that deployment. Netlify returned HTTP 200, left that hash on the required list, and did not advance the deployment timestamp. No second deployment was created. The deployment log could not be opened with the available browser. The live site was again verified at `0e84514a98c7396385d26c1932e6bd004d323d36`.
 
+### Owner walkthrough preparation
+
+Netlify acknowledged the private support request for deployment `6b116436b47b07e7c19716ea`. Its email accurately identifies the upload issue and asks the Owner to reply before an agent is assigned. The test site still had no published deployment when the staging settings were checked.
+
+Enter the following synthetic inputs only after confirming the private test URL, the candidate revision, and the isolated database. Use the walkthrough date for both snapshots. Costs and balances are fabricated for acceptance, with no Fidelity or market-data claims. The existing normalizer accepted both examples and kept their account IDs distinct.
+
+| Test workspace | Cash | Total contributions | Holdings and sample average cost | Additional input |
+| --- | ---: | ---: | --- | --- |
+| Long-term Roth IRA | $120 | $300 | AAPL 0.25 at $180, MSFT 0.20 at $360, VTI 0.20 at $315 | VTI target 50%. AAPL, MSFT, and VTI are synthetic fractional-planning inputs in this isolated test. |
+| Swing Fidelity Individual | $100 | $120 | SOUN 2 at $10 | Leave fractional-planning and VTI target inputs absent. |
+
+1. Verify unauthorized visitors cannot reach the private candidate. Complete normal Atlas Owner sign-in and confirm the test database schema is initialized. On `/portfolio`, review and confirm each sample snapshot. Switch between the Long-term and Swing workspaces and verify the two cash balances, holdings, and contribution totals remain distinct from each other and from the paper ledger.
+2. On `/dashboard`, review opportunity screening and open `/research/AAPL`. Check issuer identity, filing provenance and periods, and valuation assumptions and scenarios. Evaluate the marked Roth portfolio when the data qualifies. Match allocation and sizing to the current AAPL, MSFT, and VTI marks, the $120 test cash balance, and the earliest evidence deadline. Proposed prices, amounts, and shares should only be visible when eligible.
+3. With an already rendered decision, let the earliest required evidence expire without refreshing. Confirm actionable terms and recommendation Save Review are withdrawn, then evaluate once more within the approved provider budget. In the swing workspace and `/scanner`, verify technical decisions and Qualified Trade Plans stay in their separate paper-only workflow.
+4. When a review is eligible and the evidence is current, have the Owner confirm one recommendation Save Review. Reload and verify the same stored review in its account. If the supported decision abstains or evidence is incomplete, record that outcome and leave the review unsaved. Check the decision path at 1440 and 390 CSS pixels. The recommendation, rationale and risks, missing-data feedback, and confirmation controls should remain readable and usable.
+
+The private project has the isolated database secret, TLS enforcement, Netlify Identity mode, and the live-execution setting. Signed Identity and migration application require hosted verification. The staging project has no `SEC_USER_AGENT`, `TWELVEDATA_API_KEY`, or `FINNHUB_API_KEY` configured. Before live checks, provide the approved SEC identification and an authorized, issuer-identifying quote provider through secure staging configuration. Keep quotes and financial-data verification within the existing allowances. No provider calls or test-data writes were made during this preparation.
+
 ## Next bounded actions
 
 1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.
