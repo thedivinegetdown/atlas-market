@@ -51,8 +51,9 @@ describe('Owner long-term opportunity presentation', () => {
   })
 
   it('does not acquire evidence until the Owner explicitly requests it', async () => {
-    const discovery = { evaluatedCount: 3, qualified: [candidate('AAPL', 'QUALIFIED', 'BUY', 100)],
-      watch: [candidate('MSFT', 'WATCH', 'WAIT', 80)], blocked: [candidate('NVDA', 'BLOCKED', 'INSUFFICIENT_EVIDENCE', null, [{ stage: 'riskLiquidity' }])] }
+    const price = { value: 140, source: 'identified-fixture', asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() }
+    const discovery = { evaluatedCount: 3, qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), summary: { price } }],
+      watch: [{ ...candidate('MSFT', 'WATCH', 'WAIT', 80), summary: { price } }], blocked: [candidate('NVDA', 'BLOCKED', 'INSUFFICIENT_EVIDENCE', null, [{ stage: 'riskLiquidity' }])] }
     const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue(discovery)
     const view = render(<LongTermOpportunityPanel />)
     expect(request).not.toHaveBeenCalled()
@@ -149,37 +150,68 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.querySelectorAll('a[href="/research/MSFT"]')).toHaveLength(1)
   })
 
-  it('removes expired purchase and sale terms from an open Dashboard without refreshing market data', () => {
+  it('withdraws advice and terms for each expired review at its own deadline without requesting market data', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
     const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue(null)
-    const expiresAt = '2026-11-29T12:00:02Z'
+    const expiresAt = '2026-11-29T12:00:03Z'
+    const quoteExpiresAt = '2026-11-29T12:01:30Z'
     const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 2,
       qualified: [{ ...candidate('MSFT', 'QUALIFIED', 'BUY', 100),
         summary: { reasons: ['The modeled price meets the review range.'], risks: ['Future margins are uncertain.'],
-          price: { value: 140, source: 'identified-fixture', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:00:01Z' } },
+          price: { value: 140, source: 'identified-fixture', asOf: '2026-11-29T12:00:00Z', expiresAt: quoteExpiresAt } },
         proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:00:01Z' } }],
-      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', sizing: { status: 'OWNER_REPORTED_CONTEXT',
-        proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } },
+      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD',
+        price: { expiresAt: quoteExpiresAt }, fundAllocation: { targetPercent: 60, currentPercent: 51 },
+        portfolioPricing: { expiresAt: quoteExpiresAt, positions: [{ expiresAt: '2026-11-29T12:00:02Z' }] },
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } },
       holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', reasons: ['Allocation exceeds the reviewed limit.'],
         price: { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
         quoteExpiresAt: expiresAt,
         plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370 } }] } }} />)
+    const fund = view.querySelector('[aria-label="VTI allocation check"]')
+    expect(view.textContent).toContain('MSFT · BUY')
     expect(view.textContent).toContain('$45.00 proposed')
     expect(view.textContent).toContain('Quote $140.00 from identified-fixture')
     expect(view.textContent).toContain('Future margins are uncertain.')
-    expect(view.textContent).not.toContain('$40.00 proposed')
+    expect(fund.querySelector('strong').textContent).toBe('ADD')
+    expect(fund.textContent).toContain('$40.00 proposed')
+    expect(view.textContent).toContain('AAPL · REDUCE')
     expect(view.textContent).toContain('gross proceeds $100.00')
     act(() => vi.advanceTimersByTime(1001))
+    expect(view.textContent).toContain('MSFT · Review needs refresh')
+    expect(view.textContent).not.toContain('MSFT · BUY')
     expect(view.textContent).not.toContain('$45.00 proposed')
+    expect(view.textContent).not.toContain('margin of safety 30%')
     expect(view.textContent).not.toContain('Quote $140.00 from identified-fixture')
+    expect(view.textContent).toContain('Future margins are uncertain.')
+    expect(fund.textContent).toContain('$40.00 proposed')
     expect(view.textContent).toContain('gross proceeds $100.00')
     act(() => vi.advanceTimersByTime(1000))
+    expect(fund.querySelector('strong').textContent).toBe('Review needs refresh')
+    expect(fund.textContent).toContain('direct allocation unavailable')
+    expect(fund.textContent).not.toContain('$40.00 proposed')
+    expect(view.textContent).toContain('gross proceeds $100.00')
+    act(() => vi.advanceTimersByTime(1000))
+    expect(view.textContent).toContain('AAPL · Review needs refresh')
+    expect(view.textContent).not.toContain('AAPL · REDUCE')
+    expect(view.textContent).not.toContain('Quote $400.00 from fixture-provider')
     expect(view.textContent).not.toContain('gross proceeds $100.00')
-    expect(view.textContent).toContain('Allocation exceeds the reviewed limit.')
+    expect(view.textContent).not.toContain('Allocation exceeds the reviewed limit.')
     expect(view.textContent).toContain('Refresh the evaluation for current proposal terms.')
     expect(view.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it('withholds action labels and sizing when the supplied evidence deadlines are missing or invalid', () => {
+    const view = render(<LongTermOpportunityPanel state={{ discovery: { evaluatedCount: 1,
+      qualified: [{ ...candidate('MSFT', 'QUALIFIED', 'BUY', 100), proposedPlan: { proposedAmountUsd: 45, quoteExpiresAt: 'invalid' } }],
+      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD',
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40 } } } }} />)
+    expect(view.textContent).toContain('MSFT · Review needs refresh')
+    expect(view.querySelector('[aria-label="VTI allocation check"] strong').textContent).toBe('Review needs refresh')
+    expect(view.textContent).not.toContain('$45.00 proposed')
+    expect(view.textContent).not.toContain('$40.00 proposed')
   })
 
   it('keeps reported cash and quantities while withdrawing expired portfolio values and fund exposure', () => {

@@ -38,29 +38,40 @@ function useOpportunityClock(discovery) {
   return now
 }
 
-function OpportunitySizing({ plan, now }) {
-  if (plan && !(Date.parse(plan.quoteExpiresAt) >= now)) return <p>Refresh the evaluation for current proposal terms.</p>
-  return plan ? <p>{usd.format(plan.proposedAmountUsd)} proposed · {plan.proposedShareQuantity} shares · limit {usd.format(plan.limitPriceUsd)}.
-    {plan.quoteExpiresAt ? <> Proposal expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p> : null
+function OpportunitySizing({ plan }) {
+  return <p>{usd.format(plan.proposedAmountUsd)} proposed · {plan.proposedShareQuantity} shares · limit {usd.format(plan.limitPriceUsd)}.
+    {plan.quoteExpiresAt ? <> Proposal expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p>
+}
+
+function hasCurrentCandidateEvidence(candidate, now) {
+  const deadlines = []
+  if (candidate.summary?.price) deadlines.push(Date.parse(candidate.summary.price.expiresAt))
+  if (candidate.proposedPlan) deadlines.push(Date.parse(candidate.proposedPlan.quoteExpiresAt))
+  return deadlines.length > 0 && deadlines.every((deadline) => deadline >= now)
 }
 
 function LongTermCandidateList({ title, candidates, now, cashUsd, blocked = false }) {
   if (!candidates?.length) return null
-  return <section><h3>{title}</h3><ol>{candidates.map((candidate) => <li key={candidate.symbol}>
-    <strong>{candidate.symbol} · {display(candidate.recommendation)}</strong>
-    <p>{blocked ? 'Not ranked — required evidence is incomplete.' : `Transparent score ${candidate.rankingScore} · base-value margin of safety ${candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.`}</p>
-    <OpportunitySizing plan={candidate.proposedPlan} now={now} />
-    {candidate.proposedPlan && Date.parse(candidate.proposedPlan.quoteExpiresAt) >= now && Number.isFinite(cashUsd)
-      && cashUsd >= candidate.proposedPlan.proposedAmountUsd
-      ? <p>Reported cash remaining if this proposal is filled at its limit {usd.format(cashUsd - candidate.proposedPlan.proposedAmountUsd)}.</p> : null}
-    {candidate.summary?.price && Date.parse(candidate.summary.price.expiresAt) >= now ? <p>Quote {usd.format(candidate.summary.price.value)} from {candidate.summary.price.source}
-      {' '}at <time dateTime={candidate.summary.price.asOf}>{new Date(candidate.summary.price.asOf).toLocaleString()}</time>.</p> : null}
-    {candidate.summary?.reasons?.map((reason) => <p key={reason}>{reason}</p>)}
-    {candidate.summary?.risks?.length ? <details><summary>Material risks</summary><ul>{candidate.summary.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></details> : null}
-    {candidate.blockers?.length ? <p>Blocked: {candidate.blockers.map((item) => display(item.stage)).join(' · ')}</p> : null}
-    <a href={`/research/${candidate.symbol}`}>Open {candidate.symbol} Research</a>
-    {candidate.summary?.filingSourceUrl ? <> · <a href={candidate.summary.filingSourceUrl}>SEC filing</a></> : null}
-  </li>)}</ol></section>
+  return <section><h3>{title}</h3><ol>{candidates.map((candidate) => {
+    const current = hasCurrentCandidateEvidence(candidate, now)
+    const price = candidate.summary?.price
+    const plan = current ? candidate.proposedPlan : null
+    return <li key={candidate.symbol}>
+      <strong>{candidate.symbol} · {blocked || current ? display(candidate.recommendation) : 'Review needs refresh'}</strong>
+      {blocked ? <p>Not ranked — required evidence is incomplete.</p> : current ? <p>Transparent score {candidate.rankingScore} · base-value margin of safety {candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.</p>
+        : <p>Refresh the evaluation for current proposal terms.</p>}
+      {plan ? <OpportunitySizing plan={plan} /> : null}
+      {plan && Number.isFinite(cashUsd) && cashUsd >= plan.proposedAmountUsd
+        ? <p>Reported cash remaining if this proposal is filled at its limit {usd.format(cashUsd - plan.proposedAmountUsd)}.</p> : null}
+      {current && price ? <p>Quote {usd.format(price.value)} from {price.source}
+        {' '}at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.</p> : null}
+      {current ? candidate.summary?.reasons?.map((reason) => <p key={reason}>{reason}</p>) : null}
+      {candidate.summary?.risks?.length ? <details><summary>Material risks</summary><ul>{candidate.summary.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></details> : null}
+      {candidate.blockers?.length ? <p>Blocked: {candidate.blockers.map((item) => display(item.stage)).join(' · ')}</p> : null}
+      <a href={`/research/${candidate.symbol}`}>Open {candidate.symbol} Research</a>
+      {candidate.summary?.filingSourceUrl ? <> · <a href={candidate.summary.filingSourceUrl}>SEC filing</a></> : null}
+    </li>
+  })}</ol></section>
 }
 
 function FundAllocationOpportunity({ decision, now }) {
@@ -68,29 +79,36 @@ function FundAllocationOpportunity({ decision, now }) {
   const sizing = decision.sizing
   const allocation = decision.fundAllocation
   const deadline = getLongTermQuoteDeadline(decision)
+  const current = deadline != null && deadline >= now
+  const needsRefresh = !current && Boolean(decision.price || sizing?.status === 'OWNER_REPORTED_CONTEXT' || allocation?.currentPercent != null)
   return <section aria-label="VTI allocation check"><h3>VTI allocation check</h3>
-    <strong>{display(decision.recommendation)}</strong>
-    {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null || deadline == null || deadline < now ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
-    <OpportunitySizing plan={sizing?.status === 'OWNER_REPORTED_CONTEXT' ? { ...sizing, quoteExpiresAt: deadline == null ? null : new Date(deadline).toISOString() } : null} now={now} />
+    <strong>{needsRefresh ? 'Review needs refresh' : display(decision.recommendation)}</strong>
+    {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null || !current ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
+    {current && sizing?.status === 'OWNER_REPORTED_CONTEXT' ? <OpportunitySizing plan={{ ...sizing, quoteExpiresAt: new Date(deadline).toISOString() }} /> : null}
+    {needsRefresh ? <p>Refresh the evaluation for current proposal terms.</p> : null}
     {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
-      : decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
+      : !needsRefresh && decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
     <a href="/research/VTI">Open VTI Research</a>
   </section>
 }
 
 function LongTermHoldingReviews({ reviews, now }) {
   if (!reviews?.length) return null
-  return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, quoteExpiresAt, plannedSale, reasons, sizingLimitation }) => <li key={symbol}>
-    <strong>{symbol} · {display(recommendation)}</strong>
-    {reasons[0] ? <p>{reasons[0]}</p> : null}
-    {plannedSale && Date.parse(quoteExpiresAt) >= now ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
-      {plannedSale.minimumPriceUsd ? <> Minimum price {usd.format(plannedSale.minimumPriceUsd)}.</> : null}
-      {plannedSale.afterIssuerAllocationPercent != null ? <> Estimated direct allocation {plannedSale.afterIssuerAllocationPercent}% after the proposed reduction.</> : null}
-    </p> : plannedSale ? <p>Refresh the evaluation for current proposal terms.</p> : sizingLimitation ? <p>{sizingLimitation}</p> : null}
-    <p>Quote {usd.format(price.value)} from {price.source} on {price.mic} at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.
-      {' '}Review terms expire <time dateTime={quoteExpiresAt}>{new Date(quoteExpiresAt).toLocaleTimeString()}</time>.</p>
-    <a href={`/research/${symbol}`}>Open {symbol} Research</a>
-  </li>)}</ul></section>
+  return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, quoteExpiresAt, plannedSale, reasons, sizingLimitation }) => {
+    const current = Date.parse(quoteExpiresAt) >= now
+    return <li key={symbol}>
+      <strong>{symbol} · {current ? display(recommendation) : 'Review needs refresh'}</strong>
+      {current && reasons[0] ? <p>{reasons[0]}</p> : null}
+      {current && plannedSale ? <p>{plannedSale.proposedShareQuantity} shares · estimated gross proceeds {usd.format(plannedSale.estimatedGrossProceedsUsd)} at the quoted price.
+        {plannedSale.minimumPriceUsd ? <> Minimum price {usd.format(plannedSale.minimumPriceUsd)}.</> : null}
+        {plannedSale.afterIssuerAllocationPercent != null ? <> Estimated direct allocation {plannedSale.afterIssuerAllocationPercent}% after the proposed reduction.</> : null}
+      </p> : current && sizingLimitation ? <p>{sizingLimitation}</p> : null}
+      {current ? <p>Quote {usd.format(price.value)} from {price.source} on {price.mic} at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.
+        {' '}Review terms expire <time dateTime={quoteExpiresAt}>{new Date(quoteExpiresAt).toLocaleTimeString()}</time>.</p>
+        : <p>Refresh the evaluation for current proposal terms.</p>}
+      <a href={`/research/${symbol}`}>Open {symbol} Research</a>
+    </li>
+  })}</ul></section>
 }
 
 function InvestmentResearchScreen({ result }) {
@@ -230,9 +248,9 @@ export function LongTermOpportunityPanel({ state } = {}) {
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} />
       <LongTermHoldingReviews reviews={discovery.holdingReviews} now={now} />
       <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked
-        {discovery.holdingReviews?.length ? ` · ${discovery.holdingReviews.length} holding reviews` : ''}</strong> from {discovery.evaluatedCount} company candidates.</p>
+        {discovery.holdingReviews?.length ? ` · ${discovery.holdingReviews.length} holding reviews` : ''}</strong> at evaluation, from {discovery.evaluatedCount} company candidates.</p>
       <div className="analytics-columns">
-        <LongTermCandidateList title="Qualified for human review" candidates={discovery.qualified} now={now} cashUsd={discovery.portfolioOverview?.cashUsd} />
+        <LongTermCandidateList title="Qualified at evaluation" candidates={discovery.qualified} now={now} cashUsd={discovery.portfolioOverview?.cashUsd} />
         <LongTermCandidateList title="Watch" candidates={discovery.watch} now={now} />
         <LongTermCandidateList title="Blocked evidence" candidates={discovery.blocked} now={now} blocked />
       </div>

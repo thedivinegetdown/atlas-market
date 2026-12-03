@@ -458,6 +458,13 @@ The private project has the isolated database secret, TLS enforcement, Netlify I
 - Screening and evaluation share an in-flight guard in the existing Dashboard workflow. Rapid duplicate clicks cannot start concurrent provider work. The server's registered universe and batch size are preserved. No background requests, new providers, or new ranking rules were added.
 - The screening engine, authenticated API, and mounted Dashboard passed 24 focused tests across three suites. Targeted lint and a production build in separate local output passed. The private preview remains on the earlier application candidate.
 
+### Dashboard recommendation expiry
+
+- Company opportunities, VTI allocation, and existing holding reviews switch to **Review needs refresh** when their required evidence expires or lacks a valid deadline. The Dashboard withdraws the previous action, price, amount, shares, calculation, and proposed terms and retains Research access. The result counts describe qualification at the time of the scan.
+- Mounted regressions cover three independent review deadlines, including a VTI companion position expiring before its own quote and a holding review expiring before its displayed quote. Expiry updates the open Dashboard without acquiring data or changing decision policy or the Human Save Review checks.
+- The Dashboard, discovery, research screening and recommendation-record suites passed all 36 focused tests. The existing CI verifier passed across this checkpoint and the recent local improvements. The full run passed 2,403 tests in 313 files with one skipped. API inventory, lint, production build, performance budget, migration safety, sensitive scan and artifact checks passed. Lint reported 23 warnings within the baseline of 26. The verifier used a separate build directory to preserve the existing preview artifact.
+- The checkpoint is the commit introducing this entry. The private preview remains pinned to `c67495bdd46b4513169b671d576f77d657878756`. Authenticated hosted acceptance remains open while Netlify support investigates deployment `6b116436b47b07e7c19716ea`.
+
 ## Next bounded actions
 
 1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.
