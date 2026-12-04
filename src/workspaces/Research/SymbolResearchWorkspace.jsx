@@ -510,6 +510,7 @@ function ForwardPriceObservations({ symbol, record }) {
   const inFlight = useRef(false)
   const benchmark = record.payload?.evidence?.benchmark
   const summary = useMemo(() => summarizeLongTermForwardPrices(record, observations), [record, observations])
+  const { cashInclusive } = summary
 
   async function requestObservation(capture) {
     if (inFlight.current) return
@@ -544,11 +545,15 @@ function ForwardPriceObservations({ symbol, record }) {
     {summary.status === 'SAMPLED' ? <div aria-label="Sampled price performance">
       <p>Qualified price observations {summary.targetCount} · aligned VTI comparisons {summary.comparisonCount}.
         {summary.excludedCount ? ` Excluded ${summary.excludedCount} unverifiable or duplicate observations.` : ''}</p>
-      <p>Latest {symbol} price move {percent(summary.latest.targetReturnPercent)} as of {timestamp(summary.latest.asOf)}.
-        {summary.latest.relativeReturnPoints == null ? ' VTI comparison unavailable for this observation.'
+      <p>Latest {symbol} unadjusted price move {percent(summary.latest.targetReturnPercent)} as of {timestamp(summary.latest.asOf)}.
+        {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : summary.latest.relativeReturnPoints == null ? ' VTI comparison unavailable for this observation.'
           : ` Difference from VTI ${summary.latest.relativeReturnPoints.toFixed(2)} percentage points.`}</p>
-      <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
-        : `Sampled drawdown ${percent(summary.sampledDrawdownPercent)} across the saved prices used in this review.`}</p>
+      {cashInclusive ? <><p>Latest {symbol} cash-inclusive return {percent(cashInclusive.targetReturnPercent)} before costs.
+        {cashInclusive.benchmarkReturnPercent != null ? ` VTI cash-inclusive return ${percent(cashInclusive.benchmarkReturnPercent)}. Difference from VTI ${cashInclusive.relativeReturnPoints.toFixed(2)} percentage points.` : ''}</p>
+        <p>{cashInclusive.sampledDrawdownPercent == null ? 'Cash-inclusive drawdown requires at least two observations with consistent split and distribution evidence.'
+          : `Sampled cash-inclusive drawdown ${percent(cashInclusive.sampledDrawdownPercent)} across the saved observations.`}</p></>
+        : <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
+          : `Sampled drawdown from unadjusted quotes ${percent(summary.sampledDrawdownPercent)}.`}</p>}
     </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
     {summary.waitComparison ? <section aria-label="WAIT comparison with cash">
       <h4>WAIT comparison with cash</h4>

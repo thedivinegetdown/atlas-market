@@ -80,6 +80,43 @@ describe('long-term forward price evidence', () => {
     expect(observation.payload.observation.performance.target.totalReturnPercent).toBe(999)
   })
 
+  it('compares cash-inclusive returns and measures drawdown only across compatible action evidence', () => {
+    const account = { accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', symbol: 'AAPL' }
+    const review = { id: 'saved-a', payload: { ...account, reviewedAt: '2026-11-27T15:00:30Z', evidence } }
+    const firstTime = '2026-11-28T15:00:30Z'
+    const split = { id: 'split', kind: 'SPLIT', reference: 'split disclosure', value: 2,
+      effectiveAt: '2026-11-29T12:00:00Z', availableAt: '2026-11-27T18:00:00Z' }
+    const distribution = { id: 'cash', kind: 'CASH_DISTRIBUTION', reference: 'distribution disclosure', currency: 'USD', value: 1,
+      effectiveAt: '2026-11-30T12:00:00Z', availableAt: '2026-11-28T18:00:00Z' }
+    const ledger = (from, through, events, retrievedAt) => ({ source: 'issuer fixture', reference: 'dated action ledger',
+      quoteBasis: 'UNADJUSTED_PRICE', coveredFrom: from, coveredThrough: through, events, retrievedAt })
+    function saved(target, benchmark, actions, benchmarkActions = null) {
+      const observedAt = benchmark?.asOf ?? target.asOf
+      return { payload: { ...account, recordId: review.id, observation: {
+        classification: 'PRICE_ONLY_QUOTE_COMPARISON', observedAt, marks: { target, benchmark },
+        performance: actions ? { status: benchmarkActions ? 'COMPARISON_AVAILABLE' : 'TARGET_ONLY',
+          method: 'SPLIT_ADJUSTED_WITH_CASH_DISTRIBUTIONS', evaluatedAt: observedAt,
+          target: { evidence: ledger(initialPrice.asOf, target.asOf, actions, observedAt) },
+          benchmark: benchmarkActions ? { evidence: ledger(evidence.benchmark.mark.asOf, benchmark.asOf, benchmarkActions, observedAt) } : null,
+        } : null,
+      } } }
+    }
+    const first = { ...targetMark, asOf: firstTime, value: 120 }
+    const latest = { ...targetMark, value: 54 }
+    const latestRow = saved(latest, benchmarkMark, [split, distribution], [{ ...distribution, id: 'vti-cash', value: 2 }])
+    const summary = summarizeLongTermForwardPrices(review, [latestRow, saved(first, null, [])])
+    expect(summary.sampledDrawdownPercent).toBeCloseTo(-55)
+    expect(summary.cashInclusive.targetReturnPercent).toBeCloseTo(10)
+    expect(summary.cashInclusive.benchmarkReturnPercent).toBeCloseTo(6)
+    expect(summary.cashInclusive.relativeReturnPoints).toBeCloseTo(4)
+    expect(summary.cashInclusive.sampledDrawdownPercent).toBeCloseTo((110 / 120 - 1) * 100)
+
+    const differentActions = saved(latest, null, [{ ...distribution, id: 'older-distribution',
+      effectiveAt: '2026-11-28T12:00:00Z', availableAt: '2026-11-27T18:00:00Z' }, split, distribution])
+    expect(summarizeLongTermForwardPrices(review, [differentActions, saved(first, null, [])]).cashInclusive.sampledDrawdownPercent).toBeNull()
+    expect(summarizeLongTermForwardPrices(review, [latestRow, saved(first, null, null)]).cashInclusive.sampledDrawdownPercent).toBeNull()
+  })
+
   it('keeps missing original benchmark evidence explicit and rejects non-forward or substituted target quotes', () => {
     expect(buildLongTermForwardObservation({ evidence: { ...evidence, benchmark: { status: 'NOT_CAPTURED' } },
       targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'TARGET_ONLY', benchmarkReturnPercent: null, relativeReturnPoints: null })

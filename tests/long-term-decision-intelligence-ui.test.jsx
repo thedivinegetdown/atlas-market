@@ -206,7 +206,7 @@ describe('long-term Decision Intelligence presentation', () => {
         marks: { target: { ...source, symbol: 'AAPL', value: 110, asOf: observedAt }, benchmark: { ...benchmark, value: 210, asOf: observedAt } },
         targetReturnPercent: 999, benchmarkReturnPercent: 999, relativeReturnPoints: 'invalid' } } }
     const capture = vi.spyOn(workspaceApiClient, 'captureLongTermForwardObservation').mockResolvedValue({ savedObservation })
-    vi.spyOn(workspaceApiClient, 'getLongTermForwardObservations').mockResolvedValue([savedObservation, { id: 'cross-account',
+    const loadObservations = vi.spyOn(workspaceApiClient, 'getLongTermForwardObservations').mockResolvedValue([savedObservation, { id: 'cross-account',
       payload: { ...savedObservation.payload, accountId: 'fidelity-individual', observation: { ...savedObservation.payload.observation,
         relativeReturnPoints: 998 } } }])
     render()
@@ -228,6 +228,22 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(wait.textContent).toContain('Uses price movement only. Splits and distributions are excluded.')
     expect(history.querySelectorAll('li')).toHaveLength(1)
     expect(history.textContent).not.toMatch(/998|999|invalid/)
+
+    const corporateActions = { source: 'fixture filing', reference: 'dated distribution', quoteBasis: 'UNADJUSTED_PRICE',
+      coveredFrom: source.asOf, coveredThrough: observedAt, retrievedAt: observedAt,
+      events: [{ id: 'cash', kind: 'CASH_DISTRIBUTION', currency: 'USD', value: 2, reference: 'issuer distribution',
+        effectiveAt: '2026-11-28T12:00:00Z', availableAt: '2026-11-27T19:00:00Z' }] }
+    loadObservations.mockResolvedValueOnce([{ ...savedObservation, payload: { ...savedObservation.payload, observation: {
+      ...savedObservation.payload.observation,
+      performance: { status: 'COMPARISON_AVAILABLE', method: 'SPLIT_ADJUSTED_WITH_CASH_DISTRIBUTIONS', evaluatedAt: observedAt,
+        target: { evidence: corporateActions }, benchmark: { evidence: corporateActions } },
+    } } }])
+    await act(async () => [...history.querySelectorAll('button')].find((button) => button.textContent === 'Load observations').click())
+    const performance = history.querySelector('[aria-label="Sampled price performance"]')
+    expect(performance.textContent).toContain('Latest AAPL unadjusted price move 10.00%')
+    expect(performance.textContent).toContain('Latest AAPL cash-inclusive return 12.00% before costs.')
+    expect(performance.textContent).toContain('VTI cash-inclusive return 6.00%. Difference from VTI 6.00 percentage points.')
+    expect(performance.textContent).toContain('Cash-inclusive drawdown requires at least two observations')
   })
 
   it('withdraws the proposed terms and closes Save Review when the earlier holding quote expires', async () => {
