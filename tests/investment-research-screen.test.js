@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch } from '../lib/discovery/investmentResearchScreen.js'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { createFundamentalEvidenceService } from '../lib/research/fundamentalEvidenceService.js'
+import { createSecEdgarClient } from '../lib/research/secEdgarClient.js'
 import { getInvestmentResearchSuitability, hasQualifiedCompanyValuation } from '../lib/research/investmentResearchSuitability.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
@@ -54,12 +56,28 @@ describe('profile-driven investment research screening', () => {
       .toMatchObject({ quality: 'MISSES_INITIAL_CRITERIA' })
   })
 
-  it('uses dated ETF evidence independently and pauses acquisition after a provider rate limit', async () => {
-    const read = vi.fn(async () => ({ issues: ['sec_rate_limited'] }))
+  it('retains the interrupted issuer and preserves the SEC retry interval through normalization', async () => {
+    const fetchImpl = vi.fn(async () => ({ status: 429, headers: { get: (name) => name === 'retry-after' ? '120' : null } }))
+    const secClient = createSecEdgarClient({ userAgent: 'Atlas test fixture research@example.test', fetchImpl, pacingMs: 0,
+      now: () => Date.parse(RETRIEVED_AT) })
+    const fundamentalService = createFundamentalEvidenceService({ secClient, clock: () => RETRIEVED_AT })
+    const blocked = await screenInvestmentResearch({ offset: 0, fundamentalService, now: RETRIEVED_AT })
+    expect(blocked).toMatchObject({ status: 'PROVIDER_PAUSED', nextOffset: 0, pausedSymbol: 'AAPL', retryAfterSeconds: 120, candidates: [] })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(await fundamentalService.read('MSFT')).toMatchObject({ status: 'UNAVAILABLE', retryAfterSeconds: 120 })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+  })
+
+  it('keeps completed results before a timeout and stops on the interrupted issuer', async () => {
+    const read = vi.fn(async (symbol) => symbol === 'AAPL' ? apple : { issues: ['sec_timeout'] })
     const blocked = await screenInvestmentResearch({ offset: 0, fundamentalService: { read }, now: RETRIEVED_AT })
-    expect(read).toHaveBeenCalledExactlyOnceWith('AAPL')
-    expect(blocked).toMatchObject({ status: 'PROVIDER_PAUSED', nextOffset: 1 })
-    read.mockClear()
+    expect(read.mock.calls).toEqual([['AAPL'], ['MSFT']])
+    expect(blocked).toMatchObject({ status: 'PROVIDER_PAUSED', nextOffset: 1, pausedSymbol: 'MSFT', retryAfterSeconds: 60,
+      candidates: [expect.objectContaining({ symbol: 'AAPL', stage: 'RESEARCH_QUALIFIED' })] })
+  })
+
+  it('uses dated ETF evidence without making SEC issuer requests', async () => {
+    const read = vi.fn()
     const funds = await screenInvestmentResearch({ offset: RESEARCH_SCREEN_SYMBOLS.indexOf('VTI'), fundamentalService: { read },
       now: '2026-11-30T12:00:00Z' })
     expect(funds.candidates.map(({ symbol }) => symbol)).toEqual(['VTI', 'QQQ'])

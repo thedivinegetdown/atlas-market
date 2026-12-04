@@ -120,8 +120,9 @@ function LongTermHoldingReviews({ reviews, now }) {
 function InvestmentResearchScreen({ result }) {
   const qualified = result.candidates.filter(({ stage }) => stage === 'RESEARCH_QUALIFIED').length
   return <section aria-label="Investment research screening">
-    <p role="status">{result.candidates.length} of {result.universeSize} registered securities screened · {qualified} research-qualified at screening
-      {result.status === 'PROVIDER_PAUSED' ? ' · SEC requests paused after a rate limit or timeout' : ''}.</p>
+    <p role="status">{result.candidates.length} of {result.universeSize} registered securities screened · {qualified} research-qualified at screening.
+      {result.status === 'PROVIDER_PAUSED' ? ' SEC requests paused after a rate limit or timeout.' : ''}
+      {result.pausedSymbol ? ` Resume at ${result.pausedSymbol}.` : ''}</p>
     <ul>{result.candidates.map(({ symbol, issuer, stage, quality, reasons, asOf, sourceUrl, fund, suitability }) => <li key={symbol}>
       <strong>{symbol} · {issuer}</strong>
       <p>{display(stage)} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
@@ -193,16 +194,31 @@ function LongTermCompanyComparison({ comparison, now }) {
 
 export function LongTermOpportunityPanel({ state } = {}) {
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
-  const [screen, setScreen] = useState({ loading: false, result: null, error: null })
+  const [screen, setScreen] = useState({ loading: false, result: null, error: null, retryAt: null })
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const researchInFlight = useRef(false)
   const resolved = state ?? liveState
+  const { retryAt } = screen
+  useEffect(() => {
+    if (retryAt == null) return
+    let timer
+    function checkCooldown() {
+      const remaining = retryAt - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(checkCooldown, Math.min(remaining, 2_147_483_647))
+      } else {
+        setScreen((previous) => previous.retryAt === retryAt ? { ...previous, retryAt: null } : previous)
+      }
+    }
+    timer = setTimeout(checkCooldown, Math.min(Math.max(0, retryAt - Date.now()), 2_147_483_647))
+    return () => clearTimeout(timer)
+  }, [retryAt])
   function changeSymbol(symbol, selected) {
     setSymbols((current) => selected ? [...current, symbol] : current.filter((entry) => entry !== symbol))
     setLiveState({ isLoading: false, discovery: null, error: null })
   }
   async function discover() {
-    if (researchInFlight.current || resolved.isLoading || screen.loading || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
+    if (researchInFlight.current || resolved.isLoading || screen.loading || retryAt != null || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
     researchInFlight.current = true
     setLiveState({ isLoading: true, discovery: null, error: null })
     try {
@@ -215,16 +231,19 @@ export function LongTermOpportunityPanel({ state } = {}) {
     }
   }
   async function researchScreen(offset) {
-    if (researchInFlight.current || screen.loading || resolved.isLoading) return
+    if (researchInFlight.current || screen.loading || resolved.isLoading || retryAt != null) return
     researchInFlight.current = true
     setScreen((previous) => ({ ...previous, loading: true, error: null }))
     try {
       const result = await workspaceApiClient.screenInvestmentResearch(offset)
       if (result.offset !== offset) throw new Error('Screening returned a different page. Try again.')
+      const receivedAt = Date.now()
+      const nextRetryAt = result.status === 'PROVIDER_PAUSED' && Number.isSafeInteger(result.retryAfterSeconds) && result.retryAfterSeconds > 0
+        ? receivedAt + result.retryAfterSeconds * 1_000 : null
       setScreen((previous) => {
         const earlier = offset === 0 ? [] : previous.result?.candidates ?? []
         const bySymbol = new Map([...earlier, ...result.candidates].map((candidate) => [candidate.symbol, candidate]))
-        return { loading: false, error: null, result: { ...result, candidates: [...bySymbol.values()] } }
+        return { loading: false, error: null, retryAt: nextRetryAt, result: { ...result, candidates: [...bySymbol.values()] } }
       })
     } catch (error) {
       setScreen((previous) => ({ ...previous, loading: false, error: error instanceof Error ? error.message : 'Investment research screening is unavailable' }))
@@ -245,7 +264,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
         </label></li>)}
       </ul></fieldset>
     </details> : null}
-    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || screen.loading || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
+    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || screen.loading || retryAt != null || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
       {discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
@@ -265,9 +284,10 @@ export function LongTermOpportunityPanel({ state } = {}) {
     {!state ? <details><summary>Screen the registered research universe</summary>
       {screen.error ? <p role="alert">{screen.error}</p> : null}
       {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
-      <button type="button" disabled={screen.loading || resolved.isLoading} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
-        {screen.loading ? 'Screening research…' : screen.result?.nextOffset != null ? 'Screen next securities'
-          : screen.result ? 'Start research screening again' : 'Screen research candidates'}
+      <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
+        {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
+          : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`
+            : screen.result?.nextOffset != null ? 'Screen next securities' : screen.result ? 'Start research screening again' : 'Screen research candidates'}
       </button>
     </details> : null}
     <p>Review proposals in Research before deciding whether to act manually in Fidelity. Atlas keeps live broker execution disabled.</p>
