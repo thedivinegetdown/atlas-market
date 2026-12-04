@@ -164,11 +164,13 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     expect(configured.marketDataService.getQuote).toHaveBeenCalledOnce()
   })
 
-  it('regenerates fund review under CSRF and exact evidence, with a single quote and no VTI self-comparison', async () => {
+  it('pins the cost scenario for a confirmed VTI review even when observation configuration changes', async () => {
     const configured = configuration()
     const evaluation = body(await createLongTermDecisionIntelligenceHandler(configured)(request()))
     const recommendationRepository = { saveReviewed: vi.fn(async () => ({ ok: true, record: { id: 'saved-vti-fixture' } })) }
-    const handler = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository })
+    const savedCosts = { reference: 'fixture review model', entryBasisPoints: 10, exitBasisPoints: 20 }
+    const handler = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository,
+      longTermExecutionCostAssumptions: savedCosts })
     const save = { httpMethod: 'POST', headers: { authorization: 'Bearer fixture-token', 'content-type': 'application/json',
       'x-csrf-token': issueCsrfToken({ bearerToken: 'fixture-token', user, session }).token },
     body: JSON.stringify({ organizationId: 'org-test', symbol: 'VTI', reviewConfirmed: true,
@@ -182,6 +184,7 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
         issuer: expect.objectContaining({ cik: '0000036405', mic: 'ARCX' }),
         sources: expect.objectContaining({ fund: expect.objectContaining({ contentFingerprint: expect.any(String) }) }),
         benchmark: expect.objectContaining({ status: 'NOT_APPLICABLE_SELF_COMPARISON' }),
+        executionCostAssumptions: savedCosts,
         decision: expect.objectContaining({ fundAllocation: expect.objectContaining({ targetPercent: 70 }) }),
       }),
     }))
@@ -198,12 +201,15 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
       source: 'fixture', reference: 'fixture-confirmed-period', quoteBasis: 'UNADJUSTED_PRICE', quoteSource: 'fixture-provider',
       coveredFrom: NOW, coveredThrough: later, retrievedAt: later, events: [{ id: 'vti-cash', reference: 'fixture-distribution',
         kind: 'CASH_DISTRIBUTION', value: 1, currency: 'USD', effectiveAt: '2026-11-30T12:00:00Z', availableAt: NOW }] } }))
-    const observe = createLongTermRecommendationRecordsHandler({ ...laterConfigured, recommendationRepository: laterRepository, corporateActionEvidenceReader })
+    const observe = createLongTermRecommendationRecordsHandler({ ...laterConfigured, recommendationRepository: laterRepository, corporateActionEvidenceReader,
+      longTermExecutionCostAssumptions: { reference: 'later configuration', entryBasisPoints: 200, exitBasisPoints: 300 } })
     const result = await observe({ ...save, body: JSON.stringify({ organizationId: 'org-test', symbol: 'VTI', operation: 'observe', recordId, observationConfirmed: true }) })
     expect(result.statusCode).toBe(200)
     expect(body(result).observation).toMatchObject({ status: 'TARGET_ONLY', reason: 'self_comparison_not_applicable', benchmarkReturnPercent: null })
     expect(body(result).observation.targetReturnPercent).toBeCloseTo(5)
     expect(body(result).observation.performance.target.totalReturnPercent).toBeCloseTo(5.25)
+    expect(body(result).observation.performance.costs).toEqual(savedCosts)
+    expect(body(result).observation.performance.target.netScenarioPercent).toBeCloseTo(4.935064935)
     expect(laterRepository.saveObservation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       observation: expect.objectContaining({ performance: expect.objectContaining({ status: 'TARGET_ONLY', benchmark: null }) }),
     }))

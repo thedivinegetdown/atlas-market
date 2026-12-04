@@ -601,6 +601,12 @@ Offline release-preparation coverage sends fixture responses through the product
 - Activation still requires an approved private trigger and identical `providerAllowance` settings across workers using the same database. Set `approved`, `quotesPerMinute`, `secPerMinute`, `quotesPerDay` and `secPerDay` from an authorized allowance reserved for this worker, with headroom for other access. These counters meter scheduled reservations. Existing provider pacing remains in effect. Default production scheduling stays disabled, and notification delivery has not been verified on a live schedule.
 - Four focused suites passed 72 tests on this checkpoint. Targeted lint and API control inventory passed. The full release verifier result above applies to the preceding application candidate. This backend-only increment did not change dependencies, migration files or hosting configuration. The protected original checkout retains its HEAD and matching 70-entry inventory.
 
+### Pin performance cost assumptions at Save Review, December 4, 2026
+
+- A newly saved long-term review now captures the validated server-configured proportional entry and exit cost scenario, or explicitly records that none was configured. Forward observations and historical recomputation use that snapshot even if the running configuration changes. Older saved observation cost scenarios remain readable and are labeled with their observation-time basis. No new provider, default fee rates, or record backfill was added.
+- The existing Research recommendation history shows reviewed entry and exit assumptions before any forward marks arrive. Net comparisons remain hypothetical and require the same verified period, unadjusted quotes and complete split and cash-distribution evidence. The release still needs an approved corporate-action reader and forward observations before any claims about realized or predictive performance.
+- Six focused suites passed 67 tests, with the eight mounted Research cases rerun after the final presentation change. Targeted lint, API controls inventory, isolated production build and performance budget passed. This checkpoint made no production deployment or financial write. The protected checkout retains its original HEAD and 70-entry inventory.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

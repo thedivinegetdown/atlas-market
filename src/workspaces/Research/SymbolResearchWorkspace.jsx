@@ -11,6 +11,7 @@ import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../..
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
 import { summarizeLongTermForwardPrices } from '../../../lib/intelligence/longTermRecommendationBenchmark.js'
+import { normalizeLongTermExecutionCosts } from '../../../lib/intelligence/longTermTotalReturn.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
 
@@ -468,6 +469,7 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
 function SavedRecommendationEvidence({ evidence }) {
   if (!evidence) return null
   const { decision, sources, issuer } = evidence
+  const executionCosts = normalizeLongTermExecutionCosts(evidence.executionCostAssumptions)
   const { price, filing, valuation } = sources ?? {}
   const sizing = decision?.sizing
   const context = decision?.researchContext
@@ -488,7 +490,8 @@ function SavedRecommendationEvidence({ evidence }) {
   const hasReasons = Array.isArray(actionReasons) && actionReasons.length > 0
   const hasRisks = Array.isArray(risks) && risks.length > 0
   const hasCriteria = Array.isArray(invalidationCriteria) && invalidationCriteria.length > 0
-  if (!quoteDated && deadline == null && !hasQuantity && !hasValuation && !hasFundTarget && !hasReasons && !hasRisks && !hasCriteria && !filingIdentified) return null
+  if (!quoteDated && deadline == null && !hasQuantity && !hasValuation && !hasFundTarget && !hasReasons && !hasRisks && !hasCriteria
+    && !filingIdentified && !executionCosts) return null
 
   return <details><summary>Decision-time evidence</summary>
     {quoteDated ? <p>Original quote from {price.source} at{' '}
@@ -500,6 +503,8 @@ function SavedRecommendationEvidence({ evidence }) {
         ? ` ${sizing.side === 'SELL' ? 'Minimum sale price' : 'Maximum entry price'} ${currency(sizing.limitPriceUsd)}.` : ''}</p> : null}
     {hasValuation ? <p>
       Original valuation estimate {currency(valuationRange.low)} to {currency(valuationRange.high)}.</p> : null}
+    {executionCosts ? <p>Modeled execution costs saved with this review. {executionCosts.entryBasisPoints} basis points on entry and{' '}
+      {executionCosts.exitBasisPoints} on exit.</p> : null}
     {hasFundTarget ? <p>Original reviewed VTI target {percent(fundAllocation.targetPercent)}.
       {Number.isFinite(fundAllocation.currentPercent) ? ` Direct allocation at review ${percent(fundAllocation.currentPercent)}.` : ''}</p> : null}
     {hasReasons ? <><strong>Why Atlas made this recommendation</strong>
@@ -562,7 +567,9 @@ function ForwardPriceObservations({ symbol, record }) {
         {cashInclusive.executionCostScenario ? <p>Hypothetical return after modeled costs {percent(cashInclusive.executionCostScenario.targetReturnPercent)}.
           {cashInclusive.executionCostScenario.relativeReturnPoints != null
             ? ` VTI after the same costs ${percent(cashInclusive.executionCostScenario.benchmarkReturnPercent)}. Difference ${cashInclusive.executionCostScenario.relativeReturnPoints.toFixed(2)} percentage points.` : ''}
-          {' '}Assumed {cashInclusive.executionCostScenario.entryBasisPoints} basis points on entry and {cashInclusive.executionCostScenario.exitBasisPoints} on exit.</p> : null}
+          {' '}Assumed {cashInclusive.executionCostScenario.entryBasisPoints} basis points on entry and {cashInclusive.executionCostScenario.exitBasisPoints} on exit.
+          {' '}{cashInclusive.executionCostScenario.assumptionTiming === 'SAVE_REVIEW'
+            ? 'Assumptions recorded at Save Review.' : 'Historical scenario recorded at forward observation.'}</p> : null}
         <p>{cashInclusive.sampledDrawdownPercent == null ? 'Cash-inclusive drawdown requires at least two observations with consistent split and distribution evidence.'
           : `Sampled cash-inclusive drawdown ${percent(cashInclusive.sampledDrawdownPercent)} across the saved observations.`}</p></>
         : <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'

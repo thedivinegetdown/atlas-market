@@ -151,6 +151,7 @@ describe('long-term Decision Intelligence presentation', () => {
     const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockResolvedValue({ idempotent: false,
       savedRecord: { id: 'review-1', payload: { reviewedAt: '2026-11-29T12:00:00Z', evidence: {
         decision: { recommendation: 'BUY', sizing: { proposedAmountUsd: 49.95 } }, sources: { price: { value: 140 } },
+        executionCostAssumptions: { reference: 'fixture review model', entryBasisPoints: 10, exitBasisPoints: 20 },
       } } } })
     render()
     await act(async () => container.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true })))
@@ -175,6 +176,7 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith({ symbol: 'AAPL', expectedReviewFingerprint: 'review-fingerprint' })
     expect(container.textContent).toContain('Immutable recommendation evidence saved')
     expect(container.querySelector('details').textContent).toContain('Identified price $140.00 · $49.95 proposed')
+    expect(container.textContent).toContain('Modeled execution costs saved with this review. 10 basis points on entry and 20 on exit.')
     expect(container.textContent).not.toMatch(/place order|execute trade|connect fidelity/i)
   })
 
@@ -247,6 +249,7 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(performance.textContent).toContain('Latest AAPL cash-inclusive return 12.00% before costs.')
     expect(performance.textContent).toContain('VTI cash-inclusive return 6.00%. Difference from VTI 6.00 percentage points.')
     expect(performance.textContent).toContain('Hypothetical return after modeled costs 11.67%. VTI after the same costs 5.68%. Difference 5.98 percentage points.')
+    expect(performance.textContent).toContain('Historical scenario recorded at forward observation.')
     expect(history.querySelector('[aria-label="WAIT comparison with cash"]').textContent).toContain('11.67 percentage points')
     expect(performance.textContent).toContain('Cash-inclusive drawdown requires at least two observations')
   })

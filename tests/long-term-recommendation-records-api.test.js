@@ -66,7 +66,8 @@ describe('long-term recommendation records API', () => {
     expect(configured.decisionComposer).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'AAPL', accountRecord }))
     expect(configured.recommendationRepository.saveReviewed).toHaveBeenCalledWith(expect.objectContaining({ reviewConfirmed: true,
       expectedReviewFingerprint: expected, scope: expect.objectContaining({ accountId: 'fidelity-roth-ira' }),
-      evidence: expect.objectContaining({ benchmark: expect.objectContaining({ status: 'CAPTURED_AT_SAVE_REVIEW', mark: expect.objectContaining({ value: 200 }) }) }) }))
+      evidence: expect.objectContaining({ executionCostAssumptions: null,
+        benchmark: expect.objectContaining({ status: 'CAPTURED_AT_SAVE_REVIEW', mark: expect.objectContaining({ value: 200 }) }) }) }))
   })
 
   it('rejects missing confirmation, custom evidence and stale fingerprints before persistence', async () => {

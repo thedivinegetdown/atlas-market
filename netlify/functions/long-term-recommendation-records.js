@@ -6,7 +6,7 @@ import { getLongTermCompanyProviderIdentity, toLongTermCompanyPriceEvidence,
 import { buildLongTermRecommendationEvidence } from '../../lib/intelligence/longTermRecommendationEvidence.js'
 import { getLongTermQuoteDeadline } from '../../lib/intelligence/longTermQuoteDeadline.js'
 import { readPricedHolding } from '../../lib/intelligence/longTermPortfolioPricing.js'
-import { evaluateLongTermTotalReturn } from '../../lib/intelligence/longTermTotalReturn.js'
+import { evaluateLongTermTotalReturn, normalizeLongTermExecutionCosts } from '../../lib/intelligence/longTermTotalReturn.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
 import { acquireLongTermVtiMark, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
@@ -41,6 +41,7 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
   const fundamentalService = providedFundamentalService ?? createFundamentalEvidenceService()
   const marketDataService = providedMarketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
+  const executionCostAssumptions = normalizeLongTermExecutionCosts(longTermExecutionCostAssumptions)
   return createOrganizationAuthenticatedApiHandler(async ({ event, query, body, tenantContext, user, membership, repository }) => {
     const input = event.httpMethod === 'GET' ? query : body
     const observe = event.httpMethod === 'POST' && body.operation === 'observe'
@@ -93,7 +94,7 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
           initial: evidence.benchmark.mark, terminal: observation.marks.benchmark })
         const ledgers = await readCorporateActionEvidence(corporateActionEvidenceReader, periods, observation.observedAt)
         const performance = evaluateLongTermTotalReturn({ evidence, observation, targetLedger: ledgers?.[evidence.symbol],
-          benchmarkLedger: ledgers?.[LONG_TERM_INVESTMENT_BENCHMARK.symbol], costAssumptions: longTermExecutionCostAssumptions, evaluatedAt: clock() })
+          benchmarkLedger: ledgers?.[LONG_TERM_INVESTMENT_BENCHMARK.symbol], costAssumptions: evidence.executionCostAssumptions, evaluatedAt: clock() })
         observation = Object.freeze({ ...observation, performance })
       }
       const saved = await records.saveObservation({ recommendationRecord: record, observation, scope })
@@ -124,9 +125,11 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     const benchmarkMark = fundAllocation ? null : portfolioMark ?? await captureLongTermBenchmark({ marketDataService, targetPrice: evidence.sources.price, clock })
     const reviewedAt = clock()
     if (!(deadline >= Date.parse(reviewedAt))) return staleEvidence
-    const reviewedEvidence = benchmarkMark ? Object.freeze({ ...evidence, benchmark: Object.freeze({ ...LONG_TERM_INVESTMENT_BENCHMARK,
-      status: 'CAPTURED_AT_SAVE_REVIEW', classification: 'PRICE_ONLY_QUOTE_COMPARISON', mark: benchmarkMark,
-    }) }) : evidence
+    const reviewedEvidence = Object.freeze({ ...evidence, executionCostAssumptions,
+      benchmark: benchmarkMark ? Object.freeze({ ...LONG_TERM_INVESTMENT_BENCHMARK,
+        status: 'CAPTURED_AT_SAVE_REVIEW', classification: 'PRICE_ONLY_QUOTE_COMPARISON', mark: benchmarkMark,
+      }) : evidence.benchmark,
+    })
     const saved = await records.saveReviewed({ evidence: reviewedEvidence, scope, reviewedByUserId: user.id, reviewedAt, reviewConfirmed: true,
       expectedReviewFingerprint: body.expectedReviewFingerprint })
     if (!saved.ok) return { ok: false, statusCode: saved.code === 'long_term_recommendation_persistence_unavailable' ? 503 : 409,

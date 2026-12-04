@@ -70,6 +70,17 @@ describe('long-term forward price evidence', () => {
     expect(sample.performance.benchmark).toBeNull()
     expect(summary.waitComparison).toMatchObject({ basis: 'CASH_INCLUSIVE', asOf: target.asOf, cashReturnPercent: 0 })
     expect(summary.waitComparison.investmentMinusCashPoints).toBeCloseTo(12)
+    observation.payload.observation.performance.costs = { reference: 'legacy capture', entryBasisPoints: 99, exitBasisPoints: 88 }
+    const legacy = summarizeLongTermForwardPrices(review, [observation]).cashInclusive.executionCostScenario
+    expect(legacy).toMatchObject({ assumptionTiming: 'FORWARD_OBSERVATION', entryBasisPoints: 99, exitBasisPoints: 88 })
+    const reviewed = (executionCostAssumptions) => ({ ...review, payload: { ...review.payload,
+      evidence: { ...evidence, executionCostAssumptions } } })
+    const pinned = summarizeLongTermForwardPrices(reviewed({ reference: 'review model', entryBasisPoints: 10, exitBasisPoints: 20 }), [observation])
+    expect(pinned.cashInclusive.executionCostScenario).toMatchObject({ assumptionTiming: 'SAVE_REVIEW', entryBasisPoints: 10, exitBasisPoints: 20 })
+    expect(pinned.waitComparison.netInvestmentMinusCashPoints).toBeCloseTo(11.668331668)
+    const unconfigured = summarizeLongTermForwardPrices(reviewed(null), [observation])
+    expect(unconfigured.cashInclusive.executionCostScenario).toBeNull()
+    expect(unconfigured.waitComparison.netInvestmentMinusCashPoints).toBeNull()
     expect(summarizeLongTermForwardPrices(review, [observation, observation]).samples[0].performance).toBeNull()
     const lateEvidence = { ...corporateActions, events: [...corporateActions.events.slice(0, 1),
       { ...corporateActions.events[1], availableAt: '2026-12-01T12:00:00Z' }] }
