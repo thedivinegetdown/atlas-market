@@ -347,7 +347,7 @@ Startup authority is clean checkpoint `4d6abc090232f345d72242590ae2390352688bf0`
 | Reproducible forward performance | PARTIALLY_IMPLEMENTED | Immutable price observations, split-adjusted cash-inclusive returns, and a per-review WAIT comparison with cash are supported. Verified corporate-action provider data, broader abstention and swing evaluation, and a sufficient sample remain. |
 | Sufficient forward observation sample | NOT_IMPLEMENTED | Requires elapsed time and retained qualified observations. |
 | Integrated Owner Dashboard, Research and review | IMPLEMENTED_ACCEPTANCE_PENDING | Locally qualified flows need end-to-end authenticated acceptance in an environment serving the candidate. |
-| Candidate live identity, SEC, quotes and persistence | IMPLEMENTED_ACCEPTANCE_PENDING | Establish a configured candidate environment and authorized Owner session. Preserve the prior verified Apple acquisition evidence. |
+| Candidate live identity, SEC, quotes and persistence | IMPLEMENTED_ACCEPTANCE_PENDING | The Owner deferred the stalled private preview. Signed-in acceptance requires a working authorized environment, live evidence and isolated test storage. The prior Apple acquisition remains verified evidence for that earlier check. |
 | Production activation | BLOCKED_EXTERNAL_AUTHORIZATION | Requires explicit release authorization after candidate acceptance. |
 
 ### Registered research and model readiness checkpoint
@@ -475,6 +475,6 @@ Offline release-preparation coverage sends fixture responses through the product
 
 ## Next bounded actions
 
-1. Run authenticated candidate acceptance on Dashboard, Research, and Portfolio. Verify all three marked positions, the earliest deadline, explicit abstention for unsupported holdings and a human-confirmed review. Verify one scheduled job and one later manual observation in isolated test persistence when approved.
-2. Qualify the approved AI runtime and corporate-action reader separately before enabling either. Reconcile a known split and cash distribution, and verify model source grounding and usage caps.
-3. Extend issuer and sector coverage only from compatible evidence and approved methods. Track abstentions and swing performance with adequate observations before making strategy claims. Review release authorization after candidate acceptance.
+1. Continue locally achievable release preparation from the clean development checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references. Full local qualification at `f77447b8e069fddd8a61a4f7b2d859e625e6a5de` predates the focused WAIT and quote-preparation checkpoints.
+2. Resume authenticated candidate acceptance when a working authorized environment is available. Verify the three marked positions, earliest deadline, abstention behavior and one human-confirmed recommendation review in isolated test storage. Keep hosted evidence and separately authorized production release distinct from local qualification.
+3. Qualify the AI runtime, corporate-action reader and scheduled monitoring only under their existing activation requirements. Track abstentions and swing performance with adequate observations before making strategy claims.
