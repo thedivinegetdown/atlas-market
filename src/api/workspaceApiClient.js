@@ -222,6 +222,16 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.records ?? []
     },
 
+    async getLongTermReviewCoverage() {
+      const response = await request('long-term-recommendation-records', { view: 'coverage', organizationId: 'org-atlas-local' }, 'Unable to load investment review coverage')
+      const coverage = response.reviewCoverage
+      if (response.readOnly !== true || response.accountId !== 'fidelity-roth-ira' || response.decisionDomain !== 'LONG_TERM_INVESTMENT'
+        || !Array.isArray(coverage?.counts) || !Number.isFinite(Date.parse(coverage.from)) || !Number.isFinite(Date.parse(coverage.through))) {
+        throw new Error('Investment review coverage is unavailable')
+      }
+      return coverage
+    },
+
     saveLongTermRecommendationRecord({ symbol, expectedReviewFingerprint }) {
       return request('long-term-recommendation-records', {}, 'Unable to save recommendation review', { method: 'POST',
         body: { organizationId: 'org-atlas-local', symbol, reviewConfirmed: true, expectedReviewFingerprint } })

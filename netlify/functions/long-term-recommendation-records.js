@@ -45,11 +45,23 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
   return createOrganizationAuthenticatedApiHandler(async ({ event, query, body, tenantContext, user, membership, repository }) => {
     const input = event.httpMethod === 'GET' ? query : body
     const observe = event.httpMethod === 'POST' && body.operation === 'observe'
-    const allowed = event.httpMethod === 'GET' ? ['organizationId', 'symbol', 'limit', 'recordId']
+    const coverage = event.httpMethod === 'GET' && query.view === 'coverage'
+    const historyParameters = coverage ? ['organizationId', 'view'] : ['organizationId', 'symbol', 'limit', 'recordId']
+    const allowed = event.httpMethod === 'GET' ? historyParameters
       : observe ? ['organizationId', 'symbol', 'operation', 'recordId', 'observationConfirmed']
         : ['organizationId', 'symbol', 'reviewConfirmed', 'expectedReviewFingerprint']
     if (Object.keys(input).some((key) => !allowed.includes(key))) {
       return { ok: false, statusCode: 400, error: { code: 'unsupported_recommendation_record_parameters', message: 'custom recommendation evidence is not accepted' } }
+    }
+    const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
+      userId: tenantContext.userId ?? user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
+    const records = recommendationRepository ?? createLongTermRecommendationRepository({ database: repository })
+    if (coverage) {
+      const reviewCoverage = await records.readReviewCoverage({ scope, asOf: clock() })
+      if (!reviewCoverage) return { ok: false, statusCode: 503,
+        error: { code: 'long_term_recommendation_persistence_unavailable', message: 'review coverage is unavailable' } }
+      return { accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN, reviewCoverage, readOnly: true,
+        simulatedPerformanceOnly: true, actualOwnerInvestment: false }
     }
     const validation = requireSymbol(input.symbol)
     if (!validation.ok) return validation
@@ -57,9 +69,6 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
     if (!getSupportedFundamentalIdentity(validation.symbol) && !fundAllocation) {
       return { ok: false, statusCode: 400, error: { code: 'long_term_issuer_unsupported', message: 'long-term recommendation evidence is unavailable for this issuer' } }
     }
-    const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
-      userId: tenantContext.userId ?? user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
-    const records = recommendationRepository ?? createLongTermRecommendationRepository({ database: repository })
     if (input.recordId !== undefined || observe) {
       if (typeof input.recordId !== 'string' || !reviewedRecordId.test(input.recordId)) return { ok: false, statusCode: 400,
         error: { code: 'invalid_recommendation_record_id', message: 'a saved recommendation identifier is required' } }

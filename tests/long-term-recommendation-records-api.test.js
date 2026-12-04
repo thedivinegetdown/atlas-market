@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildLongTermRecommendationEvidence } from '../lib/intelligence/longTermRecommendationEvidence.js'
+import { createLongTermRecommendationRepository } from '../lib/intelligence/longTermRecommendationRepository.js'
 import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
 
 const NOW = '2026-11-29T20:00:00Z'
@@ -35,6 +36,45 @@ function options(overrides = {}) {
 }
 
 describe('long-term recommendation records API', () => {
+  it('reports review follow-up counts without provider access or writes and rejects unscoped requests', async () => {
+    const query = vi.fn(async () => ({ rows: [{ action: 'WAIT', saved: 3, observed: 2 }, { action: 'BUY', saved: 1, observed: 0 },
+      { action: null, saved: 1, observed: 0 }] }))
+    const configured = options({ recommendationRepository: createLongTermRecommendationRepository({ database: { connected: true, query } }) })
+    const handler = createLongTermRecommendationRecordsHandler(configured)
+    const request = { ...event(), queryStringParameters: { organizationId: 'org-a', view: 'coverage' } }
+    expect((await handler({ ...request, headers: {} })).statusCode).toBe(401)
+    expect((await handler({ ...request, queryStringParameters: { organizationId: 'other-org', view: 'coverage' } })).statusCode).toBe(403)
+    for (const input of [{ asOf: NOW }, { symbol: 'AAPL' }, { accountId: 'paper-portfolio' }, { userId: 'other-user' }, { teamWorkspaceId: 'other-team' }]) {
+      expect((await handler({ ...request, queryStringParameters: { ...request.queryStringParameters, ...input } })).statusCode).toBe(400)
+    }
+    expect((await handler(event({ method: 'POST', body: { organizationId: 'org-a', view: 'coverage' } }))).statusCode).toBe(400)
+    expect(query).not.toHaveBeenCalled()
+
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    const data = JSON.parse(response.body).data
+    expect(data).toMatchObject({ accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', readOnly: true,
+      actualOwnerInvestment: false, reviewCoverage: { from: '2026-08-31T20:00:00.000Z', through: '2026-11-29T20:00:00.000Z',
+        windowDays: 90, unclassified: 1, counts: expect.arrayContaining([{ action: 'WAIT', saved: 3, observed: 2 },
+          { action: 'BUY', saved: 1, observed: 0 }, { action: 'HOLD', saved: 0, observed: 0 }]) } })
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^WITH scoped_records AS/), ['org-a', null,
+      'local-development:local-operator', 'fidelity-roth-ira', 'LONG_TERM_INVESTMENT', 'long-term-recommendation-record-v1',
+      'long-term-recommendation-observation-v1', '2026-08-31T20:00:00.000Z', '2026-11-29T20:00:00.000Z'])
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes unavailable review persistence from an empty account', async () => {
+    const query = vi.fn()
+    const handler = createLongTermRecommendationRecordsHandler(options({
+      recommendationRepository: createLongTermRecommendationRepository({ database: { connected: false, query } }),
+    }))
+    const result = await handler({ ...event(), queryStringParameters: { organizationId: 'org-a', view: 'coverage' } })
+    expect(result.statusCode).toBe(503)
+    expect(query).not.toHaveBeenCalled()
+  })
+
   it('lists only authenticated tenant/user/Roth-scoped immutable history', async () => {
     const configured = options()
     const handler = createLongTermRecommendationRecordsHandler(configured)

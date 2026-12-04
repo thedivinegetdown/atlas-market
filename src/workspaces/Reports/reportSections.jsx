@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { EmptyWorkspaceState, MetricCard, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { usePaperPerformanceReview } from '../../hooks/usePaperPerformanceReview.js'
 import { usePaperLearning } from '../../hooks/usePaperLearning.js'
@@ -21,6 +22,37 @@ export function DecisionQualityPanel({state}={}){const live=usePaperPerformanceR
  {monitor?<><p><strong>{display(monitor.status)}</strong> · PAST PAPER EVIDENCE · NOT A GUARANTEE OF FUTURE PERFORMANCE</p><div className="metric-grid"><MetricCard label="Completed Outcomes" value={monitor.overall.completedOutcomes}/><MetricCard label="Expectancy" value={`$${monitor.overall.expectancy}`}/><MetricCard label="Profit Factor" value={monitor.overall.profitFactor}/><MetricCard label="Average R" value={monitor.rNormalized.metrics?.averageR??'Unavailable'}/><MetricCard label="Drawdown" value={monitor.overall.drawdownStatus==='AVAILABLE'&&Number.isFinite(monitor.overall.maxDrawdown)?`${monitor.overall.maxDrawdown}%`:'Unavailable'}/><MetricCard label="Recent Trend" value={display(monitor.recentTrend)}/></div><details><summary>Strategy, regime, and TQ evidence</summary><p>Strategies: {monitor.groupings.byStrategyId.map(x=>`${x.value} (${x.sampleSize})`).join(', ')||'unavailable'}</p><p>Trend regimes: {monitor.groupings.byRegime.trend.map(x=>`${x.value} (${x.sampleSize})`).join(', ')||'unavailable'}</p><p>TQ calibration: {display(monitor.tqCalibration.status)}</p></details><p>R-normalized evidence: {display(monitor.rNormalized.status)}{monitor.rNormalized.reason?` · ${monitor.rNormalized.reason}`:''}</p><p>Fingerprint compatibility: {display(monitor.compatibility.status)}. No optimization, strategy change, or execution action is available.</p></>:null}
  </WorkspacePanel>}
 
+function InvestmentReviewCoveragePanel() {
+  const [coverage, setCoverage] = useState(null)
+  const [status, setStatus] = useState('idle')
+
+  async function loadCoverage() {
+    setCoverage(null)
+    setStatus('loading')
+    try {
+      setCoverage(await workspaceApiClient.getLongTermReviewCoverage())
+      setStatus('loaded')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  const savedReviews = coverage?.counts.filter(({ saved }) => saved > 0) ?? []
+  return <WorkspacePanel id="investment-review-coverage" title="Investment review follow-up">
+    <p>Fidelity Roth IRA · Human-confirmed reviews and manually saved price observations. Reviews Atlas generated that you did not save are outside this report.</p>
+    <button type="button" onClick={loadCoverage} disabled={status === 'loading'}>{status === 'loading' ? 'Loading reviews…' : 'Check review coverage'}</button>
+    {status === 'error' ? <p role="alert">Investment review coverage is unavailable.</p> : null}
+    {coverage ? <>
+      <p>{coverage.windowDays}-day window from <time dateTime={coverage.from}>{coverage.from.slice(0, 10)}</time> to <time dateTime={coverage.through}>{coverage.through.slice(0, 10)}</time> UTC.</p>
+      {savedReviews.length ? <ul aria-label="Observed reviews by action">{savedReviews.map(({ action, saved, observed }) => (
+        <li key={action}><strong>{action}</strong> · {observed} of {saved} saved {saved === 1 ? 'review' : 'reviews'} with a price follow-up</li>
+      ))}</ul> : <EmptyWorkspaceState>No classified saved investment reviews in this window.</EmptyWorkspaceState>}
+      {coverage.unclassified > 0 ? <p>{coverage.unclassified} saved {coverage.unclassified === 1 ? 'review has' : 'reviews have'} an unrecognized action.</p> : null}
+      <p>Use the saved review in Research to check price movement or compare with cash. These counts measure follow-up coverage.</p>
+    </> : null}
+  </WorkspacePanel>
+}
+
 export function ReportSections() {
   const [throughDate, setThroughDate] = useState(null)
   const [lastCompletedUtcDate] = useState(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10))
@@ -37,6 +69,7 @@ export function ReportSections() {
 
   return (
     <>
+      <InvestmentReviewCoveragePanel />
       <WorkspacePanel id="paper-reports" title="Paper Reports" subtitle="Reporting outputs">
         <div className="metric-grid">
           <MetricCard label="Audit" value="available" />

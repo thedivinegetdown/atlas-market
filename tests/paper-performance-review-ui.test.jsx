@@ -25,6 +25,41 @@ describe('paper report history', () => {
 
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
+  it('loads only scoped investment coverage on request, with WAIT reviews separate from purchases', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    let available = false
+    const fetch = vi.fn(async (path) => {
+      const url = new URL(path, 'https://workspace.invalid')
+      if (!url.pathname.endsWith('/long-term-recommendation-records')) return responseFor(url, null)
+      const data = { readOnly: true, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT',
+        reviewCoverage: { windowDays: 90, from: '2026-09-05T21:00:00.000Z', through: '2026-12-04T21:00:00.000Z', unclassified: 0,
+          counts: [{ action: 'WAIT', saved: 3, observed: 2 }, { action: 'BUY', saved: 1, observed: 0 }] } }
+      return Response.json({ ok: true, data: available ? data : { ...data, accountId: 'paper-portfolio' } })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const view = render(<ReportSections />)
+    await flush()
+    const panel = view.querySelector('#investment-review-coverage')
+    expect(fetch).toHaveBeenCalledTimes(2)
+    act(() => panel.querySelector('button').click())
+    await flush()
+    expect(panel.querySelector('[role="alert"]').textContent).toContain('unavailable')
+    expect(panel.textContent).not.toContain('3 saved reviews')
+
+    available = true
+    act(() => panel.querySelector('button').click())
+    await flush()
+    const [path, options] = fetch.mock.calls.at(-1)
+    const url = new URL(path, 'https://workspace.invalid')
+    expect(url.pathname).toContain('/long-term-recommendation-records')
+    expect(Object.fromEntries(url.searchParams)).toEqual({ organizationId: 'org-atlas-local', view: 'coverage' })
+    expect(options.method).toBe('GET')
+    expect(panel.textContent).toContain('WAIT · 2 of 3 saved reviews with a price follow-up')
+    expect(panel.textContent).toContain('BUY · 0 of 1 saved review with a price follow-up')
+    expect(panel.querySelector('time').dateTime).toBe('2026-09-05T21:00:00.000Z')
+    expect(panel.querySelector('[role="alert"]')).toBeNull()
+  })
+
   it('applies one UTC cutoff across the panels without duplicate reads or stale responses', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-04T00:15:00.000Z'))

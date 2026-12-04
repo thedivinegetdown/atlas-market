@@ -3,7 +3,7 @@ import { ReportSections } from './reportSections.jsx'
 
 export default function ReportsWorkspace() {
   return (
-    <WorkspacePage title="Reports" description="Paper reports, audit, exports, history, CSV, JSON, and operator reports.">
+    <WorkspacePage title="Reports" description="Investment review follow-up, paper results, and historical reports.">
       <ReportSections />
     </WorkspacePage>
   )
