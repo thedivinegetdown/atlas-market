@@ -456,6 +456,53 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
   </WorkspacePanel>
 }
 
+function SavedRecommendationEvidence({ evidence }) {
+  if (!evidence) return null
+  const { decision, sources, issuer } = evidence
+  const { price, filing, valuation } = sources ?? {}
+  const sizing = decision?.sizing
+  const context = decision?.researchContext
+  const fundAllocation = decision?.fundAllocation
+  const deadline = getLongTermQuoteDeadline(sources)
+  const marketTime = Date.parse(price?.asOf)
+  const filingUrl = filing?.sourceUrl
+  const archiveIssuer = typeof filingUrl === 'string'
+    ? /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/(\d+)\/\d{18}\/[\w.-]+\.html?$/i.exec(filingUrl)?.[1] : null
+  const filingIdentified = archiveIssuer != null && /^\d{10}$/.test(issuer?.cik ?? '') && Number(archiveIssuer) === Number(issuer.cik)
+  const valuationRange = valuation?.intrinsicValueRange
+  const quoteDated = price?.source && Number.isFinite(marketTime)
+  const hasQuantity = Number.isFinite(sizing?.proposedShareQuantity) && sizing.proposedShareQuantity > 0
+  const hasValuation = Number.isFinite(valuationRange?.low) && Number.isFinite(valuationRange?.high)
+  const hasFundTarget = Number.isFinite(fundAllocation?.targetPercent)
+  const { actionReasons } = decision ?? {}
+  const { risks, invalidationCriteria } = context ?? {}
+  const hasReasons = Array.isArray(actionReasons) && actionReasons.length > 0
+  const hasRisks = Array.isArray(risks) && risks.length > 0
+  const hasCriteria = Array.isArray(invalidationCriteria) && invalidationCriteria.length > 0
+  if (!quoteDated && deadline == null && !hasQuantity && !hasValuation && !hasFundTarget && !hasReasons && !hasRisks && !hasCriteria && !filingIdentified) return null
+
+  return <details><summary>Decision-time evidence</summary>
+    {quoteDated ? <p>Original quote from {price.source} at{' '}
+      <time dateTime={price.asOf}>{timestamp(price.asOf)}</time>.</p> : null}
+    {deadline != null ? <p>Original review deadline <time dateTime={new Date(deadline).toISOString()}>{timestamp(new Date(deadline).toISOString())}</time>.</p> : null}
+    {hasQuantity ? <p>
+      Original proposed quantity {sizing.proposedShareQuantity} shares.
+      {Number.isFinite(sizing.limitPriceUsd) && sizing.limitPriceUsd > 0
+        ? ` ${sizing.side === 'SELL' ? 'Minimum sale price' : 'Maximum entry price'} ${currency(sizing.limitPriceUsd)}.` : ''}</p> : null}
+    {hasValuation ? <p>
+      Original valuation estimate {currency(valuationRange.low)} to {currency(valuationRange.high)}.</p> : null}
+    {hasFundTarget ? <p>Original reviewed VTI target {percent(fundAllocation.targetPercent)}.
+      {Number.isFinite(fundAllocation.currentPercent) ? ` Direct allocation at review ${percent(fundAllocation.currentPercent)}.` : ''}</p> : null}
+    {hasReasons ? <><strong>Why Atlas made this recommendation</strong>
+      <ul>{actionReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></> : null}
+    {hasRisks ? <><strong>Risks at the time of review</strong>
+      <ul>{risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></> : null}
+    {hasCriteria ? <><strong>What could invalidate the thesis</strong>
+      <ul>{invalidationCriteria.map(({ key, condition, action }) => <li key={key}>{condition} {action}</li>)}</ul></> : null}
+    {filingIdentified ? <p><a href={filingUrl} target="_blank" rel="noreferrer">SEC filing used in the review</a></p> : null}
+  </details>
+}
+
 function ForwardPriceObservations({ symbol, record }) {
   const [observations, setObservations] = useState(null)
   const [pending, setPending] = useState(false)
@@ -694,6 +741,7 @@ export function LongTermDecisionPanel({ symbol }) {
       {history.length ? <ul>{history.map((record) => <li key={record.id}><strong>{record.payload?.evidence?.decision?.recommendation ?? 'Unavailable'}</strong>
         {' · '}{timestamp(record.payload?.reviewedAt ?? record.created_at)} · Identified price {currency(record.payload?.evidence?.sources?.price?.value)}
         {record.payload?.evidence?.decision?.sizing?.proposedAmountUsd != null ? ` · ${currency(record.payload.evidence.decision.sizing.proposedAmountUsd)} proposed` : ''}
+        <SavedRecommendationEvidence evidence={record.payload?.evidence} />
         <ForwardPriceObservations symbol={symbol} record={record} /></li>)}</ul> : null}
     </details>
   </WorkspacePanel>

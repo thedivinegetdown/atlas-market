@@ -62,6 +62,43 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('shows original proposal terms, rationale and a bound filing when reopening a historical review', async () => {
+    const asOf = '2026-11-27T15:00:00.000Z'
+    const companionDeadline = '2026-11-27T15:00:30.000Z'
+    const filingUrl = 'https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm'
+    const evidence = { issuer: { cik: '0000320193' },
+      sources: { price: { value: 140, source: 'fixture-provider', asOf, expiresAt: '2026-11-27T15:01:30.000Z' },
+        portfolioPricing: { expiresAt: companionDeadline }, filing: { sourceUrl: filingUrl },
+        valuation: { intrinsicValueRange: { low: 150, high: 240 } } },
+      decision: { recommendation: 'BUY', actionReasons: ['Price was below the reviewed maximum.'],
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', side: 'BUY', proposedAmountUsd: 42.3, proposedShareQuantity: 0.3, limitPriceUsd: 141 },
+        researchContext: { risks: ['Demand was sensitive to weaker upgrades.'],
+          invalidationCriteria: [{ key: 'cash-flow', condition: 'Cash flow falls in two consecutive annual filings.', action: 'Review the thesis.' }] } } }
+    workspaceApiClient.getLongTermRecommendationRecords.mockResolvedValueOnce([
+      { id: 'reviewed', payload: { evidence, reviewedAt: '2026-11-27T15:00:07.000Z' } },
+      { id: 'legacy', payload: { reviewedAt: '2026-11-26T15:00:00Z', evidence: {
+        issuer: evidence.issuer, decision: { recommendation: 'WAIT' },
+        sources: { filing: { sourceUrl: 'https://www.sec.gov/Archives/edgar/data/789019/000078901924000055/msft-20240630.htm' } },
+      } } },
+    ])
+    render()
+    const history = container.querySelector('details')
+    await act(async () => history.querySelector('button').click())
+    const evidencePanels = [...history.querySelectorAll('details')].filter((section) => section.querySelector('summary').textContent === 'Decision-time evidence')
+    expect(evidencePanels).toHaveLength(1)
+    const [review] = evidencePanels
+    expect(review.querySelector(`time[datetime="${asOf}"]`)).not.toBeNull()
+    expect(review.querySelector(`time[datetime="${companionDeadline}"]`)).not.toBeNull()
+    expect(review.textContent).toContain('Original quote from fixture-provider')
+    expect(review.textContent).toContain('Original proposed quantity 0.3 shares. Maximum entry price $141.00.')
+    expect(review.textContent).toContain('Original valuation estimate $150.00 to $240.00.')
+    expect(review.textContent).toContain('Price was below the reviewed maximum.')
+    expect(review.textContent).toContain('Demand was sensitive to weaker upgrades.')
+    expect(review.textContent).toContain('Cash flow falls in two consecutive annual filings.')
+    expect([...history.querySelectorAll('a')].map(({ href }) => href)).toEqual([filingUrl])
+    expect(container.textContent).not.toContain('Save Recommendation Review')
+  })
+
   it('loads only on explicit request and displays policy-gated WAIT without action controls', async () => {
     const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' },
