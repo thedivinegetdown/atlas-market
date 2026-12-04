@@ -123,12 +123,14 @@ describe('long-term Decision Intelligence presentation', () => {
     vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'INSUFFICIENT_EVIDENCE', recommendationEligibility: 'BLOCKED',
       evidenceQuality: { completeness: '4/6', consistency: 'INCOMPLETE', freshness: 'FRESH' }, price: null, valuation: null,
       missingEvidence: [{ key: 'reviewedThesis', reason: 'a matching immutable Human Save Review thesis version is required' },
+        { key: 'currentPrice', reason: 'The quote is too old to support a recommendation.' },
         { key: 'ownerAccountContext', reason: 'a separated Owner-reported Roth IRA snapshot is required' }],
       sizing: { status: 'WITHHELD', reason: 'required evidence is incomplete' } })
     render()
     await act(async () => container.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.textContent).toContain('INSUFFICIENT EVIDENCE')
     expect(container.textContent).toContain('reviewedThesis')
+    expect(container.textContent).toContain('The quote is too old to support a recommendation.')
     expect(container.textContent).toContain('Owner-reported Roth IRA snapshot')
     expect(container.textContent).toContain('Recommendation history is unavailable')
   })

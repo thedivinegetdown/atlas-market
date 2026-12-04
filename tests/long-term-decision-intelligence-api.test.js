@@ -112,13 +112,57 @@ describe('long-term Decision Intelligence API', () => {
       const handler = createLongTermDecisionIntelligenceHandler(options({ marketDataService }))
       const decision = async () => JSON.parse((await handler(event())).body).data.longTermDecisionIntelligence
       expect(await decision()).toMatchObject({ recommendation: 'BUY', price: { currency: 'USD', mic: 'XNAS', source: 'twelvedata' } })
-      for (let index = 0; index < 2; index += 1) {
+      for (const reason of ['The quote currency could not be verified as USD.', 'The provider quote could not be matched to the verified listing.']) {
         expect(await decision()).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
+          missingEvidence: [expect.objectContaining({ key: 'currentPrice', reason })],
           sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
       }
       expect(fetch).toHaveBeenCalledTimes(3)
       const url = new URL(fetch.mock.calls[0][0])
       expect([url.searchParams.get('exchange'), url.searchParams.get('mic_code')]).toEqual(['NASDAQ', 'XNAS'])
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    { case: 'rate-limited', httpStatus: 429, reason: 'The quote provider rate-limited the request.' },
+    { case: 'access-denied', httpStatus: 403, reason: 'The quote provider denied access to this request.' },
+    { case: 'access-denied in the response body', httpStatus: 200, providerCode: 403, reason: 'The quote provider denied access to this request.' },
+    { case: 'stale', quoteFields: { timestamp: Date.parse(RETRIEVED_AT) / 1000 - 180 }, reason: 'The quote is too old to support a recommendation.' },
+    { case: 'missing source time', quoteFields: { timestamp: undefined }, reason: 'The quote lacks a valid source observation timestamp.' },
+    { case: 'future source time', quoteFields: { timestamp: Date.parse(RETRIEVED_AT) / 1000 + 180 }, reason: 'The quote observation time could not be verified as current.' },
+  ])('shows a safe $case quote blocker in Research and discovery without account data', async ({ httpStatus, providerCode, quoteFields, reason }) => {
+    const providerMessage = 'fixture-raw-provider-detail'
+    const quote = { symbol: 'AAPL', exchange: 'NASDAQ', mic_code: 'XNAS', currency: 'USD',
+      close: '155', timestamp: Date.parse(RETRIEVED_AT) / 1000, ...quoteFields }
+    const fetch = vi.fn(async () => httpStatus
+      ? Response.json({ status: 'error', code: providerCode ?? httpStatus, message: providerMessage }, { status: httpStatus })
+      : Response.json(quote))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(RETRIEVED_AT))
+    vi.stubGlobal('fetch', fetch)
+    try {
+      const configured = options({ marketDataService: createMarketDataService({ twelveDataApiKey: 'fixture',
+        finnhubApiKey: '', logger: { info: vi.fn(), warn: vi.fn() } }),
+      accountContextRepository: { getLatest: async () => null } })
+      const decisionResponse = await createLongTermDecisionIntelligenceHandler(configured)(event())
+      expect(decisionResponse.statusCode).toBe(200)
+      expect(decisionResponse.body).not.toContain(providerMessage)
+      expect(JSON.parse(decisionResponse.body).data).toMatchObject({ recommendationReview: { eligibility: 'INELIGIBLE' },
+        longTermDecisionIntelligence: { recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
+          missingEvidence: expect.arrayContaining([{ key: 'currentPrice', reason }, expect.objectContaining({ key: 'ownerAccountContext' })]),
+          sizing: { proposedAmountUsd: null, proposedShareQuantity: null }, boundaries: { liveBrokerExecution: 'NEVER' } } })
+      const discoveryResponse = await createLongTermOpportunityDiscoveryHandler(configured)({
+        ...event(), queryStringParameters: { organizationId: 'org-a', symbols: 'AAPL' },
+      })
+      expect(discoveryResponse.statusCode).toBe(200)
+      expect(discoveryResponse.body).not.toContain(providerMessage)
+      expect(JSON.parse(discoveryResponse.body).data.longTermOpportunityDiscovery).toMatchObject({ qualified: [],
+        blocked: [{ symbol: 'AAPL', rankingScore: null, proposedPlan: null,
+          blockers: expect.arrayContaining([{ stage: 'dataFreshness', reason }]) }] })
+      expect(fetch).toHaveBeenCalledTimes(2)
     } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()
