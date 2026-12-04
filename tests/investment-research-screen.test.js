@@ -5,6 +5,9 @@ import { createFundamentalEvidenceService } from '../lib/research/fundamentalEvi
 import { createSecEdgarClient } from '../lib/research/secEdgarClient.js'
 import { getInvestmentResearchSuitability, hasQualifiedCompanyValuation } from '../lib/research/investmentResearchSuitability.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { microsoftAcquisitionFixture } from './fixtures/secMicrosoftEarningsFixture.js'
+import { getFundamentalResearchIdentity } from '../lib/research/fundamentalIssuerRegistry.js'
+import { buildLongTermDecisionIntelligence } from '../lib/intelligence/longTermDecisionIntelligence.js'
 
 const apple = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY,
   acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT })
@@ -54,6 +57,44 @@ describe('profile-driven investment research screening', () => {
     expect(await first({ ...apple, ratios: { ...apple.ratios, debtToEquity: null } })).toMatchObject({ quality: 'INSUFFICIENT_EVIDENCE' })
     expect(await first({ ...apple, ratios: { ...apple.ratios, operatingMargin: { ...apple.ratios.operatingMargin, value: -2 } } }))
       .toMatchObject({ quality: 'MISSES_INITIAL_CRITERIA' })
+  })
+
+  it('qualifies Microsoft annual research without treating missing current short-term borrowing as zero', async () => {
+    const acquisition = microsoftAcquisitionFixture({ complete: true })
+    const facts = acquisition.companyFacts.data.facts['us-gaap']
+    const annual = { form: '10-K', filed: '2026-07-29', accn: '0001193125-26-323660', end: '2026-06-30', fy: 2026, fp: 'FY' }
+    const quarter = { form: '10-Q', filed: '2026-10-28', accn: '0001193125-26-436133', end: '2026-09-30', fy: 2027, fp: 'Q1' }
+    const filings = acquisition.submissions.data.filings.recent
+    filings.form.push(quarter.form)
+    filings.accessionNumber.push(quarter.accn)
+    filings.filingDate.push(quarter.filed)
+    filings.reportDate.push(quarter.end)
+    filings.primaryDocument.push('msft-20260930.htm')
+    // The borrowing components reproduce the current filed periods. Other financials use the existing SEC-shaped fixture.
+    facts.LongTermDebtCurrent.units.USD = [{ ...annual, val: 9_227_000_000 }, { ...quarter, val: 4_391_000_000 }]
+    facts.LongTermDebtNoncurrent.units.USD = [{ ...annual, val: 31_067_000_000 }, { ...quarter, val: 31_090_000_000 }]
+    facts.LongTermDebt = { units: { USD: [{ ...annual, val: 40_294_000_000 }, { ...quarter, val: 35_481_000_000 }] } }
+    facts.CommercialPaper.units.USD = [{ form: '10-K', filed: '2025-07-30', accn: '0000950170-25-100235', end: '2025-06-30', fy: 2025, fp: 'FY', val: 0 }]
+    const now = '2026-12-04T20:15:01Z'
+    const packet = buildFundamentalEvidencePacket({ symbol: 'MSFT', identity: getFundamentalResearchIdentity('MSFT'), acquisition, generatedAt: now })
+    expect(packet).toMatchObject({ status: 'DEGRADED', freshness: { status: 'FRESH' },
+      completeness: { missing: ['debt.instant'] }, issues: ['debt_components_incomplete_or_misaligned'] })
+    expect(packet.metrics.debt.periods.instant).toBeNull()
+    const screen = await screenInvestmentResearch({ offset: 1, fundamentalService: { read: async (symbol) => symbol === 'MSFT' ? packet : {} }, now })
+    expect(screen.candidates[0]).toMatchObject({ symbol: 'MSFT', stage: 'RESEARCH_QUALIFIED', quality: 'INSUFFICIENT_EVIDENCE',
+      metrics: { operatingMargin: { end: '2026-06-30' }, freeCashFlowMargin: { end: '2026-06-30' }, debtToEquity: null },
+      reasons: ['Total debt-to-equity is unavailable without complete, aligned debt and equity evidence.'] })
+    expect(screen.boundaries).toMatchObject({ researchOnly: true, ranked: false, recommendationAuthority: false })
+    expect(buildLongTermDecisionIntelligence({ fundamentalEvidence: packet, generatedAt: now })).toMatchObject({
+      recommendation: 'INSUFFICIENT_EVIDENCE', missingEvidence: expect.arrayContaining([expect.objectContaining({ key: 'fundamentalEvidence' })]) })
+  })
+
+  it('rejects old annual operating observations even when the overall packet claims to be complete', async () => {
+    const original = apple.metrics.operatingIncome
+    const packet = { ...apple, metrics: { ...apple.metrics, operatingIncome: { ...original, periods: { ...original.periods,
+      annual: { ...original.periods.annual, accessionNumber: '0000320193-24-000999' } } } } }
+    const result = await screenInvestmentResearch({ offset: 0, fundamentalService: { read: async () => packet }, now: RETRIEVED_AT })
+    expect(result.candidates[0]).toMatchObject({ stage: 'SCREENED', quality: 'NOT_ASSESSED', metrics: null })
   })
 
   it('retains the interrupted issuer and preserves the SEC retry interval through normalization', async () => {

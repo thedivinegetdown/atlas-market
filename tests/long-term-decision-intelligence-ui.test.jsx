@@ -238,13 +238,16 @@ describe('long-term Decision Intelligence presentation', () => {
     loadObservations.mockResolvedValueOnce([{ ...savedObservation, payload: { ...savedObservation.payload, observation: {
       ...savedObservation.payload.observation,
       performance: { status: 'COMPARISON_AVAILABLE', method: 'SPLIT_ADJUSTED_WITH_CASH_DISTRIBUTIONS', evaluatedAt: observedAt,
-        target: { evidence: corporateActions }, benchmark: { evidence: corporateActions } },
+        target: { evidence: corporateActions }, benchmark: { evidence: corporateActions },
+        costs: { reference: 'fixture cost model', entryBasisPoints: 10, exitBasisPoints: 20 } },
     } } }])
     await act(async () => [...history.querySelectorAll('button')].find((button) => button.textContent === 'Load observations').click())
     const performance = history.querySelector('[aria-label="Sampled price performance"]')
     expect(performance.textContent).toContain('Latest AAPL unadjusted price move 10.00%')
     expect(performance.textContent).toContain('Latest AAPL cash-inclusive return 12.00% before costs.')
     expect(performance.textContent).toContain('VTI cash-inclusive return 6.00%. Difference from VTI 6.00 percentage points.')
+    expect(performance.textContent).toContain('Hypothetical return after modeled costs 11.67%. VTI after the same costs 5.68%. Difference 5.98 percentage points.')
+    expect(history.querySelector('[aria-label="WAIT comparison with cash"]').textContent).toContain('11.67 percentage points')
     expect(performance.textContent).toContain('Cash-inclusive drawdown requires at least two observations')
   })
 

@@ -92,7 +92,6 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
     const event = monitoring.event ?? (typeof record.id === 'string' && record.id ? evidenceGap : null)
     if (mode === 'scheduled') monitoring = { ...monitoring, boundaries: { ...monitoring.boundaries, manualCheck: false } }
     if (!event) return { monitoring, notificationStatus: 'NO_NOTIFICATION', manualCheck: mode === 'manual' }
-    if (mode === 'scheduled' && !(await checkDelivery?.())) return { monitoring, notificationStatus: 'suppressed', manualCheck: false }
     const notifications = notificationRepository ?? createInAppNotificationRepository({ database: repository })
     const preferences = preferenceRepository ?? createNotificationPreferenceRepository({ database: repository })
     const sourceId = allocationCheck || evidenceGap ? record.id : event.accessionNumber
@@ -107,16 +106,18 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
       : event.reasons.join(' ')
     const companions = monitoring.portfolioPricing?.positions?.map(({ mark }) => mark) ?? (monitoring.companion?.mark ? [monitoring.companion.mark] : [])
     const message = [quoteMessage, ...companions.map((mark) => `${mark.symbol} quote USD ${mark.value} at ${mark.asOf} (${mark.source}).`)].join(' ')
+    const notificationPreferences = await preferences.getPreferences(user.id)
+    if (mode === 'scheduled' && !(await checkDelivery?.())) return { monitoring, notificationStatus: 'suppressed', manualCheck: false }
     const notification = await createInAppNotification({ notification: {
       id: prefix + digest.slice(0, 32), tenantContext, userId: user.id, category: 'strategy research',
       severity: event.severity, title: concentrationCheck ? symbol + ' concentration above limit'
         : valuationCheck ? symbol + ' modeled valuation range needs review'
-          : vtiCheck ? 'VTI allocation above target'
+          : vtiCheck ? (monitoring.status === 'BELOW_TARGET' ? 'VTI allocation below target' : 'VTI allocation above target')
             : evidenceGap ? symbol + ' SEC evidence gap'
               : event.kind === 'ANNUAL_DILUTED_SHARE_COUNT_INCREASE' ? symbol + ' diluted share count needs review'
                 : symbol + ' fundamental evidence needs review', message,
       sourceEventReference: { eventType: event.kind, id: sourceId }, createdAt: monitoring.asOf,
-    }, preferences: await preferences.getPreferences(user.id) }, { repository: notifications, emitEvent: false, now: new Date(monitoring.asOf) })
+    }, preferences: notificationPreferences }, { repository: notifications, emitEvent: false, now: new Date(monitoring.asOf) })
     return { monitoring, notificationStatus: notification.status, manualCheck: mode === 'manual' }
   }
 }

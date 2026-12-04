@@ -4,6 +4,7 @@ import { loadAtlasGrounding } from '../../lib/ai/atlasServerGrounding.js'
 import { runGroundedAdvisory } from '../../lib/ai/atlasGroundedAdvisory.js'
 import { buildInvestmentResearchAdvisory } from '../../lib/ai/investmentResearchAdvisory.js'
 import { createInvestmentResearchRuntime, createInvestmentResearchUsageReservation } from '../../lib/ai/investmentResearchRuntime.js'
+import { createOllamaInvestmentResearchProvider } from '../../lib/ai/ollamaInvestmentResearchProvider.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { assertAllowedEnum, requireAccountContext } from '../../lib/security/securityPolicyEngine.js'
 import { apiFoundationEvent } from './_shared/persistenceApi.js'
@@ -23,7 +24,8 @@ export function createAtlasAiChatHandler(options = {}) {
       }
       const activation = options.investmentResearchActivation
       const investmentResearchRuntime = options.investmentResearchRuntime ?? (activation ? createInvestmentResearchRuntime({
-        ...activation, reserveUsage: activation.reserveUsage ?? createInvestmentResearchUsageReservation({ database: repository }),
+        ...activation, provider: activation.provider ?? createOllamaInvestmentResearchProvider(activation.ollama ?? undefined),
+        reserveUsage: activation.reserveUsage ?? createInvestmentResearchUsageReservation({ database: repository }),
       }) : null)
       return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, tenantContext, fundamentalService,
         runtime: investmentResearchRuntime }) }

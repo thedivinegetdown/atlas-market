@@ -122,6 +122,11 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(panel.textContent).toContain('Annual expense ratio 0.18%')
     expect(panel.textContent).toContain('Full portfolio overlap is unavailable')
     expect(panel.querySelector('a[href="/research/VTI"]')).not.toBeNull()
+    const overlap = [...panel.querySelectorAll('table')].find((table) => table.caption?.textContent === 'Weights of shared disclosed holdings')
+    expect(overlap.textContent).toContain('QQQ · 2026-11-03')
+    expect(overlap.textContent).toContain('VTI · 2026-08-31')
+    const apple = [...overlap.tBodies[0].rows].find((row) => row.cells[0].textContent === 'AAPL')
+    expect([...apple.cells].map((cell) => cell.textContent)).toEqual(['AAPL', '8.13%', '6.30%'])
     expect(container.querySelector('#valuation-evidence')).toBeNull()
     expect(container.querySelector('#long-term-decision-intelligence')).toBeNull()
     expect(workspaceApiClient.getResearchHistory).toHaveBeenCalledOnce()
@@ -194,7 +199,8 @@ describe('Owner Fundamental Evidence presentation', () => {
     const fund = getFundResearchEvidence('VTI', '2026-11-29T12:00:00Z')
     expect(fund).toMatchObject({ identity: { mic: 'ARCX', cusip: '922908769' }, indexName: 'Morningstar US Total Market Index',
       expensePercent: 0.03, shownWeightPercent: 21.67, holdingsFreshness: { status: 'AGING', ageDays: 90 },
-      overlap: { fullOverlapPercent: null, status: 'PARTIAL_DATED_SNAPSHOTS', otherSymbol: 'QQQ', sharedDisclosedSymbols: ['NVDA', 'AAPL', 'MSFT', 'AMZN'] } })
+      overlap: { fullOverlapPercent: null, status: 'PARTIAL_DATED_SNAPSHOTS', otherSymbol: 'QQQ', sharedDisclosedSymbols: ['NVDA', 'AAPL', 'MSFT', 'AMZN'],
+        sharedHoldings: expect.arrayContaining([{ symbol: 'AAPL', weightPercent: 6.3, otherWeightPercent: 8.13 }]) } })
     expect(getFundResearchEvidence('VOO')).toBeNull()
     expect(() => assertNotProvisionalEvidence({ quote: fund })).toThrow(/Fund Research/)
   })

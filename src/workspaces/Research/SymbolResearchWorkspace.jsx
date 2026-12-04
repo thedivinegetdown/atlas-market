@@ -366,9 +366,16 @@ function FundEvidencePanel({ fund }) {
     <p>Holdings shown represent {percent(fund.shownWeightPercent)} of the fund.
       {fund.holdings.reportedTopTenPercent != null ? ` The issuer reported ${percent(fund.holdings.reportedTopTenPercent)} in its top ten.` : ''}
       {' '}<a href={fund.holdings.sourceUrl} target="_blank" rel="noreferrer">Issuer holdings</a></p>
-    <p><strong>Shared disclosed holdings with <a href={`/research/${fund.overlap.otherSymbol}`}>{fund.overlap.otherSymbol}</a>:</strong>{' '}
-      {fund.overlap.sharedDisclosedSymbols.join(', ')}. Full portfolio overlap is unavailable because these partial snapshots are dated
-      {' '}{fund.holdings.asOfDate} and {fund.overlap.otherAsOfDate}.</p>
+    <p><strong>Shared disclosed holdings with <a href={`/research/${fund.overlap.otherSymbol}`}>{fund.overlap.otherSymbol}</a>.</strong>{' '}
+      Full portfolio overlap is unavailable. The disclosures cover part of each fund and have different reporting dates.</p>
+    <div className="fundamental-table-wrap"><table className="fundamental-table">
+      <caption>Weights of shared disclosed holdings</caption>
+      <thead><tr><th scope="col">Security</th><th scope="col">{fund.identity.symbol} · {fund.holdings.asOfDate}</th>
+        <th scope="col">{fund.overlap.otherSymbol} · {fund.overlap.otherAsOfDate}</th></tr></thead>
+      <tbody>{fund.overlap.sharedHoldings.map(({ symbol, weightPercent, otherWeightPercent }) =>
+        <tr key={symbol}><th scope="row">{symbol}</th><td>{percent(weightPercent)}</td><td>{percent(otherWeightPercent)}</td></tr>)}</tbody>
+    </table></div>
+    <p><a href={fund.overlap.otherSourceUrl} target="_blank" rel="noreferrer">{fund.overlap.otherSymbol} disclosed holdings source</a></p>
     <p className="research-boundary">Fund research evidence only. Portfolio exposure and expenses can change.</p>
   </WorkspacePanel>
 }
@@ -552,6 +559,10 @@ function ForwardPriceObservations({ symbol, record }) {
           : ` Difference from VTI ${summary.latest.relativeReturnPoints.toFixed(2)} percentage points.`}</p>
       {cashInclusive ? <><p>Latest {symbol} cash-inclusive return {percent(cashInclusive.targetReturnPercent)} before costs.
         {cashInclusive.benchmarkReturnPercent != null ? ` VTI cash-inclusive return ${percent(cashInclusive.benchmarkReturnPercent)}. Difference from VTI ${cashInclusive.relativeReturnPoints.toFixed(2)} percentage points.` : ''}</p>
+        {cashInclusive.executionCostScenario ? <p>Hypothetical return after modeled costs {percent(cashInclusive.executionCostScenario.targetReturnPercent)}.
+          {cashInclusive.executionCostScenario.relativeReturnPoints != null
+            ? ` VTI after the same costs ${percent(cashInclusive.executionCostScenario.benchmarkReturnPercent)}. Difference ${cashInclusive.executionCostScenario.relativeReturnPoints.toFixed(2)} percentage points.` : ''}
+          {' '}Assumed {cashInclusive.executionCostScenario.entryBasisPoints} basis points on entry and {cashInclusive.executionCostScenario.exitBasisPoints} on exit.</p> : null}
         <p>{cashInclusive.sampledDrawdownPercent == null ? 'Cash-inclusive drawdown requires at least two observations with consistent split and distribution evidence.'
           : `Sampled cash-inclusive drawdown ${percent(cashInclusive.sampledDrawdownPercent)} across the saved observations.`}</p></>
         : <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
@@ -561,7 +572,9 @@ function ForwardPriceObservations({ symbol, record }) {
       <h4>WAIT comparison with cash</h4>
       <p>As of {timestamp(summary.waitComparison.asOf)}, the difference between a hypothetical purchase at the reviewed quote and holding cash was{' '}
         <strong>{summary.waitComparison.investmentMinusCashPoints.toFixed(2)} percentage points</strong> (purchase minus cash).</p>
-      <p>Assumes {summary.waitComparison.cashReturnPercent}% interest on cash and excludes taxes and execution costs. {summary.waitComparison.basis === 'CASH_INCLUSIVE'
+      {summary.waitComparison.netInvestmentMinusCashPoints != null ? <p>After modeled execution costs, hypothetical purchase minus cash was{' '}
+        <strong>{summary.waitComparison.netInvestmentMinusCashPoints.toFixed(2)} percentage points</strong>.</p> : null}
+      <p>Assumes {summary.waitComparison.cashReturnPercent}% interest on cash. The before-cost comparison excludes taxes and execution costs. {summary.waitComparison.basis === 'CASH_INCLUSIVE'
         ? 'Includes verified splits and distributions held in cash.' : 'Uses price movement only. Splits and distributions are excluded.'}</p>
     </section> : null}
     {summary.samples.length ? <ul>{[...summary.samples].reverse().map((observation) => {

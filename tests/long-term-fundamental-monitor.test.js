@@ -287,6 +287,46 @@ describe('long-term fundamental monitoring', () => {
     expect(first).toMatchObject({ tenantScope: { organizationId: 'org-a', userId: user.id }, externalDelivery: false, brokerExecution: false })
   })
 
+  it.each(['membership', 'lease'])('suppresses scheduled in-app delivery when %s is lost during acquisition', async (revoked) => {
+    const configured = options()
+    const scope = { organizationId: 'org-a', teamWorkspaceId: null, userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
+    let acquired = false
+    configured.fundamentalService.read.mockImplementation(async () => {
+      acquired = true
+      return makePacket()
+    })
+    const claim = { id: 'fixture-schedule', scope, symbol: 'AAPL', checkType: 'fundamentals', ownerConfirmed: true }
+    const monitoringSchedules = { claimDue: vi.fn(async () => [claim]), isCurrent: vi.fn(async () => !(acquired && revoked === 'lease')),
+      finish: vi.fn(async () => true) }
+    const worker = createLongTermHoldingMonitoringWorker({ ...configured, monitoringSchedules, schedulingEnabled: true,
+      resolveAuthority: async () => ({ tenantContext: scope, user, role: acquired && revoked === 'membership' ? 'viewer' : 'owner' }),
+      reserveProviderCapacity: async () => ({ allowed: true }) })
+    expect(await worker()).toMatchObject({ status: 'COMPLETED', checked: 1, delivered: 0 })
+    expect(configured.fundamentalService.read).toHaveBeenCalledOnce()
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+    expect(monitoringSchedules.finish).toHaveBeenCalledWith(expect.objectContaining({ claim, outcome: 'suppressed' }))
+  })
+
+  it('deduplicates below-target VTI drift and preserves the separate above-target alert', async () => {
+    const configured = allocationOptions({ vtiTargetAllocationPercent: 85 })
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const check = () => handler(event({ symbol: 'VTI' }))
+    expect(JSON.parse((await check()).body).data).toMatchObject({ notificationStatus: 'created', monitoring: {
+      status: 'BELOW_TARGET', allocation: { currentPercent: 80, targetPercent: 85 },
+      boundaries: { humanReviewRequired: true, liveBrokerExecution: 'NEVER' },
+    } })
+    expect(JSON.parse((await check()).body).data.notificationStatus).toBe('duplicate')
+    const mark = await configured.marketDataService.getQuote.mock.results[0].value
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...mark, price: 650 })
+    expect(JSON.parse((await check()).body).data).toMatchObject({ notificationStatus: 'created', monitoring: { status: 'ABOVE_TARGET' } })
+    const [first, second, third] = configured.notificationRepository.create.mock.calls.map(([alert]) => alert)
+    expect(first).toMatchObject({ title: 'VTI allocation below target', sourceEventReference: {
+      eventType: 'VTI_ALLOCATION_BELOW_TARGET', id: 'reviewed-roth-snapshot',
+    }, externalDelivery: false })
+    expect(first.id).toBe(second.id)
+    expect(third.id).not.toBe(first.id)
+  })
+
   it('withholds stale prices and at-target notices, and honors notification preferences', async () => {
     const configured = allocationOptions({ vtiTargetAllocationPercent: 80 })
     const handler = createLongTermFundamentalMonitorHandler(configured)

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildInvestmentResearchAdvisory } from '../lib/ai/investmentResearchAdvisory.js'
+import { createInvestmentResearchRuntime } from '../lib/ai/investmentResearchRuntime.js'
+import { createOllamaInvestmentResearchProvider } from '../lib/ai/ollamaInvestmentResearchProvider.js'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
@@ -86,6 +88,63 @@ describe('grounded investment research', () => {
     expect(await buildInvestmentResearchAdvisory(input)).toMatchObject({ status: 'DEGRADED', reason: 'PROVIDER_TIMEOUT', highlights: [] })
     expect(input.runtime.provider.generateStructured).toHaveBeenCalledTimes(1)
     expect(input.runtime.provider.generateStructured.mock.calls[0][0].signal.aborted).toBe(true)
+  })
+})
+
+describe('approved local Ollama transport', () => {
+  const model = 'fixture-model:4b'
+  const digest = 'a'.repeat(64)
+  const approved = { model, digest, cpuOnlyLocalRuntimeApproved: true }
+  const installed = { model, digest, size: 1024 }
+  const reply = { model, done: true, done_reason: 'stop', eval_count: 21, message: { role: 'assistant',
+    content: JSON.stringify({ contract: CONTRACT, highlights: ['cash-conversion'] }) } }
+  const now = Date.parse(RETRIEVED_AT)
+  const approval = { enabled: true, reference: 'local-lab-only', organizationId: tenantContext.organizationId, ownerUserId: tenantContext.userId,
+    provider: 'ollama-local', model, expiresAt: new Date(now + 60_000).toISOString(), timeoutMs: 2500, maxOutputTokens: 100,
+    dailyRequests: 2, monthlyRequests: 10 }
+
+  it('keeps transport dormant until approved, validates the installed digest and applies the local CPU and token limits', async () => {
+    const fetchImpl = vi.fn().mockImplementationOnce(async () => Response.json({ models: [installed] }))
+      .mockImplementationOnce(async () => Response.json(reply))
+    expect(createOllamaInvestmentResearchProvider({ model, digest, fetchImpl })).toBeNull()
+    expect(createOllamaInvestmentResearchProvider({ ...approved, model: 'fixture-model:cloud', fetchImpl })).toBeNull()
+    expect(createOllamaInvestmentResearchProvider({ ...approved, port: '11434@provider.example', fetchImpl })).toBeNull()
+    expect(fetchImpl).not.toHaveBeenCalled()
+    const reserveUsage = vi.fn(async () => ({ reserved: true }))
+    const provider = createOllamaInvestmentResearchProvider({ ...approved, fetchImpl })
+    const runtime = createInvestmentResearchRuntime({ approval, provider, reserveUsage, clock: () => now })
+    const result = await buildInvestmentResearchAdvisory({ ...fixture(), runtime })
+    expect(result).toMatchObject({ status: 'AVAILABLE', model: { provider: 'ollama-local', name: model },
+      highlights: [{ id: 'cash-conversion', sources: expect.any(Array) }], boundaries: { recommendationAuthority: false } })
+    expect(reserveUsage).toHaveBeenCalledOnce()
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(['http://127.0.0.1:11434/api/tags', 'http://127.0.0.1:11434/api/chat'])
+    expect(fetchImpl.mock.calls.every(([, request]) => request.redirect === 'error' && request.signal instanceof AbortSignal)).toBe(true)
+    const input = JSON.parse(fetchImpl.mock.calls[1][1].body)
+    expect(input).toMatchObject({ model, stream: false, think: false,
+      options: { num_gpu: 0, num_predict: 100 }, format: { type: 'object', additionalProperties: false } })
+    expect(input.tools).toBeUndefined()
+    expect(input.format.properties.highlights.items.enum).toContain('cash-conversion')
+    expect(JSON.stringify(input)).not.toMatch(/test-owner-a|test-org-a|accountId|holdings/)
+  })
+
+  it.each([{ digest: 'c'.repeat(64) }, { remote_host: 'https://unapproved.example' }])(
+    'rejects a mismatched or externally hosted model before sending evidence', async (override) => {
+      const fetchImpl = vi.fn(async () => Response.json({ models: [{ ...installed, ...override }] }))
+      const provider = createOllamaInvestmentResearchProvider({ ...approved, port: 11435, fetchImpl })
+      const runtime = createInvestmentResearchRuntime({ approval, provider, reserveUsage: async () => ({ reserved: true }), clock: () => now })
+      expect(await buildInvestmentResearchAdvisory({ ...fixture(), runtime })).toMatchObject({ status: 'DEGRADED', highlights: [] })
+      expect(fetchImpl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:11435/api/tags', expect.objectContaining({ redirect: 'error' }))
+    },
+  )
+
+  it.each([{ eval_count: 101 }, { done_reason: 'length' }, { message: { ...reply.message, tool_calls: [{ function: { name: 'trade' } }] } },
+    { message: { ...reply.message, content: 'x'.repeat(70_000) } }])('withholds incomplete, oversized or tool-bearing output', async (override) => {
+    const fetchImpl = vi.fn().mockImplementationOnce(async () => Response.json({ models: [installed] }))
+      .mockImplementationOnce(async () => Response.json({ ...reply, ...override }))
+    const provider = createOllamaInvestmentResearchProvider({ ...approved, fetchImpl })
+    const runtime = createInvestmentResearchRuntime({ approval, provider, reserveUsage: async () => ({ reserved: true }), clock: () => now })
+    expect(await buildInvestmentResearchAdvisory({ ...fixture(), runtime })).toMatchObject({ status: 'DEGRADED', highlights: [] })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 })
 
