@@ -660,6 +660,12 @@ Offline release-preparation coverage sends fixture responses through the product
 
 - The existing opportunity score now requires the annual operating, net, and cash-flow margins to match annual revenue and its SEC filing period, accession, and source. Revenue growth needs aligned adjacent fiscal years in USD. Leverage needs a matching instant debt and equity pair from the latest supported balance sheet. Valuation and comparative research reuse the current issuer suitability boundary. Missing or incompatible observations withdraw the ranking and the Dashboard proposal.
 - Five focused suites passed 70 tests and targeted lint passed. Positive fixtures use the normalized Apple and Microsoft statements. Regressions keep a finite number in each mismatched observation while invalidating its filing, period, or unit. This checkpoint acquires no data, adds no issuers, and changes no recommendation formula or governed decision authority.
+- The first integrated run exercised 313 files. Three assertions failed in a comparator fixture whose synthetic annual revenue omitted the value and filing URL. Correcting the fixture preserved the assertions, and a new test checks rejection of a conflicting revenue filing URL. The comparison and discovery rerun passed all 40 tests across three files. Application code stayed identical through the correction.
+
+### Isolated scheduled alert delivery
+
+- A fresh loopback PostgreSQL 17 cluster ran all 80 migrations and the existing enroll, scheduled worker, and listing paths. Synthetic sessions used the standard authorization, CSRF, and database-backed organization membership checks. The first due invocation delivered one Apple financial-change alert to the enrolled Owner. The next due invocation suppressed the duplicate. A separate authenticated user could not read the alert, an anonymous request was denied, and withdrawal prevented a later check. The worker used the real PostgreSQL budget and repository, with fixture financial evidence and zero provider calls. The cluster stopped after the check.
+- Hosted trigger configuration, hosted delivery, and real forward monitoring still require a private scheduler, bounded provider capacity and explicit deployment authorization.
 
 ## Next bounded actions
 

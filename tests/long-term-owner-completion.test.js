@@ -15,7 +15,7 @@ function company(symbol, { start = '2025-09-28', end = '2026-09-27', filed = '20
   const accessionNumber = '0000000000-26-000001'
   const sourceUrl = `https://www.sec.gov/Archives/edgar/data/${Number(issuer.cik)}/000000000026000001/annual.htm`
   const filing = { reportDate: end, filed, accessionNumber, sourceUrl }
-  const annual = { start, end, unit: 'USD', taxonomy: 'us-gaap', accessionNumber }
+  const annual = { start, end, unit: 'USD', taxonomy: 'us-gaap', accessionNumber, sourceUrl, value: 1_000_000 }
   return { symbol, fundamentalEvidence: { symbol, issuer, identity: { valid: true }, status: 'AVAILABLE', freshness: { status: 'FRESH' },
     filings: { latest10K: filing }, metrics: { revenue: { periods: { annual } } },
     ratios: { operatingMargin: { ...annual, unit: 'percent', value: 20, sourceUrl } } },
@@ -57,6 +57,12 @@ describe('comparable operating-company research', () => {
     expect(comparison).toMatchObject({ metrics: ['operatingMargin'], companies: [
       { symbol: 'AAPL', marginOfSafety: null }, { symbol: 'MSFT', marginOfSafety: { value: 25 } },
     ] })
+  })
+
+  it('withholds company comparisons when annual revenue has a conflicting filing source', () => {
+    const apple = company('AAPL')
+    apple.fundamentalEvidence.metrics.revenue.periods.annual.sourceUrl = company('MSFT').fundamentalEvidence.filings.latest10K.sourceUrl
+    expect(compareLongTermCompanies([apple, company('MSFT')], NOW)).toBeNull()
   })
 })
 
