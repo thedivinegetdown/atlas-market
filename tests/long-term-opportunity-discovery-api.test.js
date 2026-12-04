@@ -15,17 +15,19 @@ const event = (query = {}) => ({ httpMethod: 'GET', headers: { authorization: 'B
 function composed(symbol, recommendation = 'BUY') {
   const issuer = getFundamentalIssuerRecord(symbol)
   const reviewFingerprint = `${symbol}-review-v1`
+  const price = { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z',
+    mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' }
   return { fundamentalEvidence: { symbol, status: 'AVAILABLE', freshness: { status: 'FRESH' }, identity: { valid: true },
     issuer: { symbol, cik: issuer.cik, name: issuer.issuer }, ratios: { operatingMargin: { value: 30 }, netMargin: { value: 20 },
       freeCashFlowMargin: { value: 25 }, debtToEquity: { value: 1 } }, growth: { revenue: { value: 8 } } },
   filingDocumentEvidence: { status: 'AVAILABLE', issuer: { symbol }, boundaries: { untrustedExternalContent: true } },
   valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version, intrinsicValueRange: { base: 200 } },
-  priceEvidence: { symbol, price: 140, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', asOf: '2026-11-29T12:00:00Z' } },
+  priceEvidence: { symbol, price: price.value, instrumentIdentity: { mic: price.mic, currency: price.currency },
+    provenance: { provider: price.source, dataStatus: 'LIVE', asOf: price.asOf, fallbackUsed: false } },
   quote: { symbol, price: 140, volume: 1_000_000, provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt: '2026-11-29T12:00:00Z' } },
   thesis: { symbol, reviewFingerprint }, thesisReview: { status: 'REVIEWED', reviewFingerprint, reviewedAt: '2026-11-29T12:00:00Z' },
   accountContext: { decisionDomain: 'LONG_TERM_INVESTMENT', accountId: 'fidelity-roth-ira', holdings: [] },
-  intelligence: { symbol, recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-    price: { asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' } } }
+  intelligence: { symbol, recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW', price } }
 }
 
 function options(overrides = {}) {

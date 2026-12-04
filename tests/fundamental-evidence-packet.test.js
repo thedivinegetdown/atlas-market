@@ -82,6 +82,17 @@ describe('Fundamental Evidence Packet normalization', () => {
     expect(packet.issues).toContain('growth_denominator_zero:netIncome')
   })
 
+  it('withholds year-over-year growth when a domestic filing history skips a fiscal year', () => {
+    const incomplete = appleAcquisitionFixture()
+    const revenue = incomplete.companyFacts.data.facts['us-gaap'].RevenueFromContractWithCustomerExcludingAssessedTax
+    revenue.units.USD = revenue.units.USD.filter(({ end }) => end !== '2023-09-30')
+    const packet = build(incomplete)
+    expect(packet.metrics.revenue.history.annual.map(({ end }) => end)).toEqual(['2024-09-28', '2022-09-24'])
+    expect(packet.growth.revenue).toBeNull()
+    expect(packet.issues).toContain('annual_growth_period_gap:revenue')
+    expect(packet.growth.operatingIncome).not.toBeNull()
+  })
+
   it('does not present sign-crossing losses as meaningful percentage growth', () => {
     const losses = appleAcquisitionFixture()
     losses.companyFacts.data.facts['us-gaap'].NetIncomeLoss.units.USD.find((item) => item.end === '2023-09-30').val = -1000
@@ -99,6 +110,18 @@ describe('Fundamental Evidence Packet normalization', () => {
     expect(packet.ratios.debtToEquity).toBeNull()
     expect(packet.issues).toContain('ratio_inputs_misaligned:operatingMargin')
     expect(packet.issues).toContain('ratio_denominator_zero:debtToEquity')
+  })
+
+  it('keeps negative equity and zero debt as facts without implying a favorable leverage ratio', () => {
+    const acquisition = appleAcquisitionFixture()
+    const facts = acquisition.companyFacts.data.facts['us-gaap']
+    facts.StockholdersEquity.units.USD[0].val = -75_000
+    for (const key of ['LongTermDebtCurrent', 'LongTermDebtNoncurrent', 'CommercialPaper']) facts[key].units.USD[0].val = 0
+    const packet = build(acquisition)
+    expect(packet.metrics.shareholdersEquity.periods.instant.value).toBe(-75_000)
+    expect(packet.metrics.debt.periods.instant.value).toBe(0)
+    expect(packet.ratios.debtToEquity).toBeNull()
+    expect(packet.issues).toContain('ratio_denominator_negative:debtToEquity')
   })
 
   it('fails closed on issuer identity mismatch', () => {

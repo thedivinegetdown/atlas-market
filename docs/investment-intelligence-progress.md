@@ -500,6 +500,12 @@ Offline release-preparation coverage sends fixture responses through the product
 - The Dashboard can show the policy's WAIT for an unheld company when every other holding in the scoped Roth IRA has a current mark. The discovery route verifies the same companion holdings used by sizing. The review can explain the entry-price constraint without generating purchase terms. Missing, incompatible or expired evidence continues to block the result.
 - The regression exercises the real pricing and long-term action policy through the authenticated discovery route with a synthetic portfolio. The same company moves from a supported WAIT to insufficient evidence after the VTI mark is removed. All 56 focused tests passed across six suites. Targeted lint, the API controls inventory, and an isolated production build passed. The checkpoint is the commit introducing this entry.
 
+### Align evidence used for opportunity ranking
+
+- Company rankings and market-based valuation comparisons require the same verified symbol, USD currency, exchange identifier, source, quote timestamp and price that the decision used. The existing account, research and companion quote deadlines still apply. Filed financial comparisons remain available when price-based comparisons are withheld.
+- Annual growth requires consecutive filed fiscal periods for domestic and foreign issuers. A gap leaves the historical observations available and withholds the growth rate. Negative equity stays visible as a filed fact while debt-to-equity is unavailable, including when debt is reported as zero.
+- Seven focused suites passed 78 tests through evidence normalization, Research, comparison, and the authenticated decision and discovery paths. Targeted lint and an isolated production build passed. The checkpoint is the commit introducing this entry.
+
 ## Next bounded actions
 
 1. Continue from the fully locally qualified Integrated Owner recommendation review checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

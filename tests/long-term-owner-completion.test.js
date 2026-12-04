@@ -23,7 +23,7 @@ function company(symbol, { start = '2025-09-28', end = '2026-09-27', filed = '20
   valuation: { symbol, status: 'AVAILABLE', assumptionProfileVersion: getValuationAssumptions(symbol).version, intrinsicValueRange: { base: 200 } },
   priceEvidence: { symbol, price: 150, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
     provenance: { provider: 'fixture', asOf: NOW, dataStatus: 'LIVE', fallbackUsed: false } },
-  decision: { price: { expiresAt: '2026-11-29T19:01:30Z' } } }
+  decision: { symbol, price: { value: 150, asOf: NOW, source: 'fixture', mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE', expiresAt: '2026-11-29T19:01:30Z' } } }
 }
 
 describe('comparable operating-company research', () => {
@@ -48,6 +48,15 @@ describe('comparable operating-company research', () => {
     const apple = company('AAPL')
     apple.valuation.assumptionProfileVersion = 'unqualified'
     expect(compareLongTermCompanies([apple, company('MSFT')], NOW).companies[0].marginOfSafety).toBeNull()
+  })
+
+  it('keeps filed comparisons available while withholding a model comparison based on another quote', () => {
+    const apple = company('AAPL')
+    apple.decision.price.value = 151
+    const comparison = compareLongTermCompanies([apple, company('MSFT')], NOW)
+    expect(comparison).toMatchObject({ metrics: ['operatingMargin'], companies: [
+      { symbol: 'AAPL', marginOfSafety: null }, { symbol: 'MSFT', marginOfSafety: { value: 25 } },
+    ] })
   })
 })
 

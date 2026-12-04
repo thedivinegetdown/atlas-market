@@ -11,14 +11,16 @@ function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const identities = { AAPL: ['0000320193', 'Apple Inc.'], MSFT: ['0000789019', 'MICROSOFT CORP'], NVDA: ['0001045810', 'NVIDIA CORP'] }
   const [cik, name] = identities[symbol] ?? ['0000000000', 'Unknown']
   const thesis = { reviewFingerprint: `${symbol}-review` }
+  const price = { value: 140, source: 'fixture-feed', asOf: NOW, expiresAt: '2026-11-29T12:01:30Z', mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' }
   return { symbol, fundamentalEvidence: { symbol, status: 'AVAILABLE', identity: { valid: true }, freshness: { status: 'FRESH' }, issuer: { symbol, cik, name },
     ratios: { operatingMargin: { value: 30 }, netMargin: { value: 24 }, freeCashFlowMargin: { value: 26 }, debtToEquity: { value: 1.2 } },
     growth: { revenue: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
     valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version,
-      intrinsicValueRange: { base: 200 } }, priceEvidence: { price: 140, provenance: { dataStatus: 'LIVE' } },
+      intrinsicValueRange: { base: 200 } }, priceEvidence: { symbol, price: price.value, instrumentIdentity: { mic: price.mic, currency: price.currency },
+      provenance: { dataStatus: 'LIVE', provider: price.source, asOf: price.asOf, fallbackUsed: false } },
     liquidityEvidence: { status: 'AVAILABLE', eligible: true }, portfolioCompatibility: { status: 'AVAILABLE', compatible: true }, thesis,
-    thesisReview: { status: 'REVIEWED', reviewFingerprint: thesis.reviewFingerprint }, decision: { recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-      price: { asOf: NOW, expiresAt: '2026-11-29T12:01:30Z' } }, ...overrides }
+    thesisReview: { status: 'REVIEWED', reviewFingerprint: thesis.reviewFingerprint }, decision: { symbol, recommendation, recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
+      price }, ...overrides }
 }
 
 describe('bounded long-term opportunity discovery', () => {
@@ -55,7 +57,8 @@ describe('bounded long-term opportunity discovery', () => {
     function holding(symbol, action, sizing) {
       const entry = candidate(symbol, action)
       return { ...entry, ownerHoldingPresent: true, fundamentalEvidence: { ...entry.fundamentalEvidence, identity: { valid: true } },
-        decision: { ...entry.decision, symbol, sizing,
+        priceEvidence: { ...entry.priceEvidence, price: 400, provenance: { ...entry.priceEvidence.provenance, provider: 'fixture-provider' } },
+        decision: { ...entry.decision, sizing,
           price: { ...entry.decision.price, value: 400, mic: 'XNAS', currency: 'USD', source: 'fixture-provider', dataStatus: 'LIVE' } } }
     }
     const hold = holding('AAPL', 'HOLD', { status: 'WITHHELD', reason: 'No current trim or add aligns with the policy.' })
@@ -103,7 +106,25 @@ describe('bounded long-term opportunity discovery', () => {
     const result = screen({ candidates: [entry] })
     expect(result.qualified).toEqual([])
     expect(result.blocked[0]).toMatchObject({ symbol: 'AAPL', proposedPlan: null,
-      blockers: [expect.objectContaining({ stage: 'dataFreshness' })] })
+      scoreComponents: { marginOfSafetyPercent: null },
+      blockers: [expect.objectContaining({ stage: 'dataFreshness' }), expect.objectContaining({ stage: 'valuation' })] })
+  })
+
+  it('withholds ranking and proposal terms when the quote differs from the reviewed decision or lacks verified provenance', () => {
+    const candidateWithQuote = candidate('AAPL')
+    const { priceEvidence } = candidateWithQuote
+    for (const incompatible of [
+      { ...priceEvidence, price: 139 },
+      { ...priceEvidence, instrumentIdentity: { ...priceEvidence.instrumentIdentity, currency: 'CAD' } },
+      { ...priceEvidence, provenance: { ...priceEvidence.provenance, asOf: '2026-11-29T11:59:50Z' } },
+      { ...priceEvidence, provenance: { ...priceEvidence.provenance, provider: 'alternate-feed' } },
+      { ...priceEvidence, provenance: { ...priceEvidence.provenance, fallbackUsed: true } },
+    ]) {
+      const result = screen({ candidates: [{ ...candidateWithQuote, priceEvidence: incompatible }] })
+      expect(result.qualified).toEqual([])
+      expect(result.blocked).toMatchObject([{ rankingScore: null, proposedPlan: null, summary: null,
+        blockers: expect.arrayContaining([expect.objectContaining({ stage: 'dataFreshness' })]) }])
+    }
   })
 
   it('fails closed for non-positive valuation inputs', () => {
