@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { buildLongTermOpportunityDiscovery } from '../lib/discovery/longTermOpportunityDiscovery.js'
+import { buildLongTermCapitalAlternatives } from '../lib/discovery/longTermCapitalAlternatives.js'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 const NOW = '2026-11-29T12:00:00Z'
 const screen = (input) => buildLongTermOpportunityDiscovery({ generatedAt: NOW, ...input })
+
+describe('comparisons of the same reported capital', () => {
+  it('requires a complete portfolio, two distinct eligible proposals and matching quantities at the limit', () => {
+    const overview = { accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', status: 'MARKED', ownerReported: true,
+      snapshotExpiresAt: '2026-11-29T12:00:15Z', asOfDate: '2026-11-29', cashUsd: 101.23 }
+    const apple = { symbol: 'AAPL', classification: 'QUALIFIED', recommendation: 'BUY', proposedPlan: { quoteExpiresAt: '2026-11-29T12:01:30Z',
+      proposedAmountUsd: 14.01, proposedShareQuantity: 0.1, limitPriceUsd: 140.1 } }
+    const microsoft = { ...apple, symbol: 'MSFT', recommendation: 'ADD', proposedPlan: { ...apple.proposedPlan,
+      quoteExpiresAt: '2026-11-29T12:00:59Z', proposedAmountUsd: 20.05, limitPriceUsd: 200.5 } }
+    const compare = (qualified = [apple, microsoft], portfolio = overview) => buildLongTermCapitalAlternatives({
+      overview: portfolio, qualified, generatedAt: NOW,
+    })
+    expect(compare()).toMatchObject({ availableCashUsd: 101.23, expiresAt: '2026-11-29T12:00:15.000Z',
+      alternatives: [{ symbol: 'AAPL', cashRemainingUsd: 87.22 }, { symbol: 'MSFT', cashRemainingUsd: 81.18 }] })
+    expect(compare([apple, microsoft], { ...overview, status: 'PARTIAL' })).toBeNull()
+    expect(compare([apple, microsoft], { ...overview, accountId: 'fidelity-individual' })).toBeNull()
+    expect(compare([apple, apple])).toBeNull()
+    expect(compare([apple, { ...microsoft, classification: 'WATCH' }])).toBeNull()
+    expect(compare([apple, { ...microsoft, proposedPlan: { ...microsoft.proposedPlan, proposedAmountUsd: 20.06 } }])).toBeNull()
+    expect(compare([apple, { ...microsoft, proposedPlan: { ...microsoft.proposedPlan, quoteExpiresAt: '2026-11-29T11:59:59.000Z' } }])).toBeNull()
+  })
+})
 
 function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const identities = { AAPL: ['0000320193', 'Apple Inc.'], MSFT: ['0000789019', 'MICROSOFT CORP'], NVDA: ['0001045810', 'NVIDIA CORP'] }

@@ -1,6 +1,7 @@
 import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermOpportunityDiscovery.js'
 import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch } from '../../lib/discovery/investmentResearchScreen.js'
 import { buildLongTermPortfolioOverview } from '../../lib/discovery/longTermPortfolioOverview.js'
+import { buildLongTermCapitalAlternatives } from '../../lib/discovery/longTermCapitalAlternatives.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer, createLongTermQuoteReader } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermFundDecision, validateAccountContext } from '../../lib/intelligence/longTermDecisionIntelligence.js'
@@ -96,7 +97,9 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
         && Number.isFinite(holding.quantity) && holding.quantity > 0),
     })) })
     const portfolioOverview = buildLongTermPortfolioOverview({ snapshot, candidates, fundDecision, generatedAt })
-    return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity, portfolioOverview }, requestedSymbols: symbols,
+    const capitalAlternatives = buildLongTermCapitalAlternatives({ overview: portfolioOverview, qualified: discovery.qualified,
+      fundDecision: fundAllocationOpportunity, generatedAt })
+    return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity, portfolioOverview, capitalAlternatives }, requestedSymbols: symbols,
       readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_LONG_TERM_RESEARCH_SYMBOLS,
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
   }, { allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-opportunity-discovery', env, ...options })

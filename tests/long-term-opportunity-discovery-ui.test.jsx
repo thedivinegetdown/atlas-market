@@ -222,6 +222,10 @@ describe('Owner long-term opportunity presentation', () => {
           vtiIssuerExposure: { sourceUrl: 'https://www.sec.gov/fixture-vti', asOfDate: '2026-09-30',
             expiresAt: '2026-11-29T12:00:00.500Z', beforePercent: 2, afterPercent: 11 } } }],
       watch: [], blocked: [], portfolioOverview: { cashUsd: 200, asOfDate: '2026-11-29', holdings: [] },
+      capitalAlternatives: { availableCashUsd: 200, asOfDate: '2026-11-29', expiresAt: '2026-11-29T12:00:01Z', alternatives: [
+        { symbol: 'MSFT', recommendation: 'BUY', proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, cashRemainingUsd: 155 },
+        { symbol: 'VTI', recommendation: 'ADD', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400, cashRemainingUsd: 160 },
+      ] },
       fundAllocationOpportunity: { recommendation: 'ADD',
         price: { expiresAt: quoteExpiresAt }, fundAllocation: { targetPercent: 60, currentPercent: 51 },
         portfolioPricing: { expiresAt: quoteExpiresAt, positions: [{ expiresAt: '2026-11-29T12:00:02Z' }] },
@@ -232,6 +236,10 @@ describe('Owner long-term opportunity presentation', () => {
         quoteExpiresAt: expiresAt,
         plannedSale: { estimatedGrossProceedsUsd: 100, proposedShareQuantity: 0.25, minimumPriceUsd: 370 } }] } }} />)
     const fund = view.querySelector('[aria-label="VTI allocation check"]')
+    const comparison = view.querySelector('[aria-label="Compare uses of reported cash"]')
+    expect(comparison.textContent).toContain('Keep cash · $200.00 remaining')
+    expect(comparison.textContent).toContain('$155.00 remaining before costs')
+    expect(comparison.textContent).toContain('$160.00 remaining before costs')
     expect(view.textContent).toContain('MSFT · BUY')
     expect(view.textContent).toContain('$45.00 proposed')
     expect(view.textContent).toContain('Quote $140.00 from identified-fixture')
@@ -245,6 +253,7 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).not.toContain('2.00% → 11.00%')
     expect(view.textContent).toContain('$45.00 proposed')
     act(() => vi.advanceTimersByTime(500))
+    expect(view.querySelector('[aria-label="Compare uses of reported cash"]')).toBeNull()
     expect(view.textContent).toContain('MSFT · Review needs refresh')
     expect(view.textContent).not.toContain('MSFT · BUY')
     expect(view.textContent).not.toContain('$45.00 proposed')

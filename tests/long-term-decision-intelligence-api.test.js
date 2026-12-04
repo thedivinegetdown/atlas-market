@@ -348,4 +348,36 @@ describe('long-term Decision Intelligence API', () => {
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI'])
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
   })
+
+  it('compares eligible AAPL and VTI plans against the same cash and the earliest required quote deadline', async () => {
+    let now = '2026-12-04T22:00:00.000Z'
+    const vtiTime = '2026-12-04T21:59:15.000Z'
+    const appleTime = '2026-12-04T21:59:50.000Z'
+    const getQuote = vi.fn(async (symbol) => symbol === 'VTI'
+      ? { ...companyQuote({ symbol, price: 200, observedAt: vtiTime }), instrumentIdentity: { mic: 'ARCX', currency: 'USD' } }
+      : { ...companyQuote({ price: valuation.intrinsicValueRange.base * 0.7, observedAt: appleTime }), volume: 1_000_000 })
+    const configured = options({ clock: () => now, marketDataService: { getQuote }, fundamentalService: {
+      readResearchEvidence: async () => ({ fundamentalEvidence: { ...fundamentalEvidence,
+        freshness: { ...fundamentalEvidence.freshness, freshThrough: '2026-12-05T23:59:59Z' } }, filingDocumentEvidence }),
+    }, accountContextRepository: { getLatest: vi.fn(async () => ({ id: 'synthetic-account-vti', payload: { snapshot: {
+      ...snapshot, asOfDate: '2026-12-04', cashUsd: 200, holdings: [{ symbol: 'VTI', quantity: 0.5 }],
+      vtiTargetAllocationPercent: 70, fractionalPlanningSymbols: ['AAPL', 'VTI'],
+    } } })) } })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const request = { ...event(), queryStringParameters: { organizationId: 'org-a', symbols: 'VTI,AAPL' } }
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    const { longTermOpportunityDiscovery: discovery } = JSON.parse(response.body).data
+    const { capitalAlternatives } = discovery
+    expect(capitalAlternatives).toMatchObject({ availableCashUsd: 200, asOfDate: '2026-12-04', expiresAt: '2026-12-04T22:00:45.000Z',
+      alternatives: [{ symbol: 'AAPL', recommendation: 'BUY', proposedAmountUsd: discovery.qualified[0].proposedPlan.proposedAmountUsd },
+        { symbol: 'VTI', recommendation: 'ADD', proposedAmountUsd: 50, proposedShareQuantity: 0.25, limitPriceUsd: 200, cashRemainingUsd: 150 }] })
+    expect(capitalAlternatives.alternatives[0].cashRemainingUsd).toBeCloseTo(200 - capitalAlternatives.alternatives[0].proposedAmountUsd)
+    expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['VTI', 'AAPL'])
+    expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
+
+    now = '2026-12-04T22:00:45.001Z'
+    const later = JSON.parse((await handler(request)).body).data.longTermOpportunityDiscovery
+    expect(later.capitalAlternatives).toBeNull()
+  })
 })

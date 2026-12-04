@@ -643,6 +643,12 @@ Offline release-preparation coverage sends fixture responses through the product
 - The Microsoft September 2026 10-Q confirms USD 35.481 billion of long-term debt including the current portion. The commercial-paper amounts elsewhere in that filing describe investments held as assets and do not fill the missing short-term borrowing component. The stricter total-debt and recommendation gates therefore remain. [Microsoft 10-Q](https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm)
 - Eight focused suites passed 89 tests. A final four-suite rerun passed 36 tests after adding the holding-weight evidence and independent Dashboard expiry check. Targeted lint, API controls, isolated production build and performance budget passed. Work stayed local, with the original checkout at the same HEAD and 70-entry status checksum. Hosted Owner acceptance remains open.
 
+### Compare qualified uses of the same reported cash
+
+- The existing Dashboard now compares keeping cash with multiple separately eligible company or VTI purchases. The table uses one scoped, fully marked Roth IRA snapshot. Each proposal shows its own limit, quantity, maximum modeled cash use and remaining cash before costs. The comparison reports each option independently and does not alter ranking, allocate cash or record a trade.
+- The comparative view expires at the earliest account, research, or quote deadline required by any included proposal. Independently current proposals remain visible. Missing or incomplete cash, inconsistent price and quantity, expired evidence, or fewer than two distinct eligible proposals suppress the comparison. No new provider calls are required.
+- Six focused suites passed 69 tests. The real authenticated discovery handler was exercised with synthetic holdings and quotes for simultaneous AAPL and VTI proposals, two provider-shaped quote reads, one scoped account read and withdrawal when the companion mark expired. Mounted tests verify comparison withdrawal while a longer-lived individual proposal remains. Targeted lint and API inventory passed.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

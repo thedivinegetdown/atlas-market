@@ -28,6 +28,7 @@ function useOpportunityClock(discovery) {
       ...(discovery.portfolioOverview?.holdings ?? []).map(({ mark }) => Date.parse(mark?.expiresAt)),
       Date.parse(discovery.portfolioOverview?.snapshotExpiresAt),
       Date.parse(discovery.portfolioOverview?.vtiLookThrough?.expiresAt),
+      Date.parse(discovery.capitalAlternatives?.expiresAt),
       ...(discovery.companyComparison?.companies ?? []).map(({ marginOfSafety }) => Date.parse(marginOfSafety?.expiresAt)),
       getLongTermQuoteDeadline(discovery.fundAllocationOpportunity),
     ])
@@ -98,6 +99,22 @@ function FundAllocationOpportunity({ decision, now, cashUsd }) {
     {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
       : !needsRefresh && decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
     <a href="/research/VTI">Open VTI Research</a>
+  </section>
+}
+
+function LongTermCapitalAlternatives({ comparison, now }) {
+  if (!comparison || !(Date.parse(comparison.expiresAt) >= now)) return null
+  return <section aria-label="Compare uses of reported cash">
+    <h3>Compare uses of reported cash</h3>
+    <p>Each option starts with the same {usd.format(comparison.availableCashUsd)} of reported cash. Compare them one at a time and re-evaluate after cash or holdings change.</p>
+    <ul>
+      <li><strong>Keep cash</strong> · {usd.format(comparison.availableCashUsd)} remaining.</li>
+      {comparison.alternatives.map(({ symbol, recommendation, proposedAmountUsd, proposedShareQuantity, limitPriceUsd, cashRemainingUsd }) => <li key={symbol}>
+        <a href={`/research/${symbol}`}>{symbol} · {display(recommendation)}</a>
+        {' · '}{usd.format(proposedAmountUsd)} at the limit · {proposedShareQuantity} shares · {usd.format(limitPriceUsd)} limit
+        {' · '}{usd.format(cashRemainingUsd)} remaining before costs.
+      </li>)}
+    </ul>
   </section>
 }
 
@@ -310,9 +327,10 @@ export function LongTermOpportunityPanel({ state } = {}) {
     <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || screen.loading || retryAt != null || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
-      {discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
+      {!discovery.capitalAlternatives && discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
         ? <p>Each proposal uses the same reported cash independently. Re-evaluate after any change to holdings or cash.</p> : null}
       <LongTermPortfolioOverview portfolio={discovery.portfolioOverview} now={now} />
+      <LongTermCapitalAlternatives comparison={discovery.capitalAlternatives} now={now} />
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} cashUsd={discovery.portfolioOverview?.cashUsd} />
       <LongTermHoldingReviews reviews={discovery.holdingReviews} now={now} />
       <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked
