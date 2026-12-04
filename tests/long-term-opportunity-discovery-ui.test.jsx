@@ -53,7 +53,8 @@ describe('Owner long-term opportunity presentation', () => {
   it('does not acquire evidence until the Owner explicitly requests it', async () => {
     const price = { value: 140, source: 'identified-fixture', asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() }
     const discovery = { evaluatedCount: 3, qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), summary: { price } }],
-      watch: [{ ...candidate('MSFT', 'WATCH', 'WAIT', 80), summary: { price } }], blocked: [candidate('NVDA', 'BLOCKED', 'INSUFFICIENT_EVIDENCE', null, [{ stage: 'riskLiquidity' }])] }
+      watch: [{ ...candidate('MSFT', 'WATCH', 'WAIT', 80), summary: { price } }],
+      blocked: [candidate('NVDA', 'BLOCKED', 'INSUFFICIENT_EVIDENCE', null, [{ stage: 'riskLiquidity', reason: 'Eligible liquidity evidence is required.' }])] }
     const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue(discovery)
     const view = render(<LongTermOpportunityPanel />)
     expect(request).not.toHaveBeenCalled()
@@ -63,7 +64,7 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).toContain('1 qualified · 1 watch · 1 blocked')
     expect(view.textContent).toContain('AAPL · BUY')
     expect(view.textContent).toContain('MSFT · WAIT')
-    expect(view.textContent).toContain('Blocked: riskLiquidity')
+    expect(view.textContent).toContain('Eligible liquidity evidence is required.')
     expect(view.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
     expect(view.textContent).toContain('live broker execution disabled')
   })
@@ -118,17 +119,24 @@ describe('Owner long-term opportunity presentation', () => {
     const expiresAt = '2026-11-29T12:01:30Z'
     const request = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockResolvedValue({ evaluatedCount: 2,
       qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
-        quoteExpiresAt: expiresAt } }],
-      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD', fundAllocation: { targetPercent: 60, currentPercent: 51 },
-        price: { expiresAt }, sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } } })
+        beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 9, quoteExpiresAt: expiresAt } }],
+      watch: [], blocked: [], portfolioOverview: { cashUsd: 200, asOfDate: '2026-11-29', holdings: [] },
+      fundAllocationOpportunity: { recommendation: 'ADD', fundAllocation: { targetPercent: 60, currentPercent: 51 },
+        price: { expiresAt }, sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400,
+          beforeIssuerAllocationPercent: 51, afterIssuerAllocationPercent: 59 } } })
     const view = render(<LongTermOpportunityPanel />)
     expect(request).not.toHaveBeenCalled()
     await act(async () => view.querySelector('button').click())
     const allocation = view.querySelector('[aria-label="VTI allocation check"]')
     expect(allocation.textContent).toContain('Reviewed target 60%')
     expect(allocation.textContent).toContain('$40.00 proposed · 0.1 shares · limit $400.00')
+    expect(allocation.textContent).toContain('from 51.00% to 59.00% at the quoted price')
+    expect(allocation.textContent).toContain('$160.00 before costs')
     expect(allocation.querySelector('a[href="/research/VTI"]')).not.toBeNull()
     expect(view.textContent).toContain('$45.00 proposed · 0.3 shares · limit $150.00')
+    expect(view.textContent).toContain('from 0.00% to 9.00% at the quoted price')
+    expect(view.textContent).toContain('$155.00 before costs')
+    expect(view.textContent).toContain('Each proposal uses the same reported cash independently.')
     expect(view.textContent).toContain('2 company candidates')
   })
 
@@ -160,11 +168,14 @@ describe('Owner long-term opportunity presentation', () => {
       qualified: [{ ...candidate('MSFT', 'QUALIFIED', 'BUY', 100),
         summary: { reasons: ['The modeled price meets the review range.'], risks: ['Future margins are uncertain.'],
           price: { value: 140, source: 'identified-fixture', asOf: '2026-11-29T12:00:00Z', expiresAt: quoteExpiresAt } },
-        proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:00:01Z' } }],
-      watch: [], blocked: [], fundAllocationOpportunity: { recommendation: 'ADD',
+        proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
+          beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 9, quoteExpiresAt: '2026-11-29T12:00:01Z' } }],
+      watch: [], blocked: [], portfolioOverview: { cashUsd: 200, asOfDate: '2026-11-29', holdings: [] },
+      fundAllocationOpportunity: { recommendation: 'ADD',
         price: { expiresAt: quoteExpiresAt }, fundAllocation: { targetPercent: 60, currentPercent: 51 },
         portfolioPricing: { expiresAt: quoteExpiresAt, positions: [{ expiresAt: '2026-11-29T12:00:02Z' }] },
-        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400 } },
+        sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 40, proposedShareQuantity: 0.1, limitPriceUsd: 400,
+          beforeIssuerAllocationPercent: 51, afterIssuerAllocationPercent: 59 } },
       holdingReviews: [{ symbol: 'AAPL', recommendation: 'REDUCE', reasons: ['Allocation exceeds the reviewed limit.'],
         price: { value: 400, source: 'fixture-provider', mic: 'XNAS', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
         quoteExpiresAt: expiresAt,
@@ -182,6 +193,8 @@ describe('Owner long-term opportunity presentation', () => {
     expect(view.textContent).toContain('MSFT · Review needs refresh')
     expect(view.textContent).not.toContain('MSFT · BUY')
     expect(view.textContent).not.toContain('$45.00 proposed')
+    expect(view.textContent).not.toContain('$155.00 before costs')
+    expect(view.textContent).not.toContain('from 0.00% to 9.00%')
     expect(view.textContent).not.toContain('margin of safety 30%')
     expect(view.textContent).not.toContain('Quote $140.00 from identified-fixture')
     expect(view.textContent).toContain('Future margins are uncertain.')
@@ -191,6 +204,8 @@ describe('Owner long-term opportunity presentation', () => {
     expect(fund.querySelector('strong').textContent).toBe('Review needs refresh')
     expect(fund.textContent).toContain('direct allocation unavailable')
     expect(fund.textContent).not.toContain('$40.00 proposed')
+    expect(fund.textContent).not.toContain('$160.00 before costs')
+    expect(fund.textContent).not.toContain('from 51.00% to 59.00%')
     expect(view.textContent).toContain('gross proceeds $100.00')
     act(() => vi.advanceTimersByTime(1000))
     expect(view.textContent).toContain('AAPL · Review needs refresh')

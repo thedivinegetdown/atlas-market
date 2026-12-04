@@ -136,7 +136,7 @@ describe('long-term opportunity discovery API', () => {
     const mark = { symbol: 'VTI', value: 400, mic: 'ARCX', currency: 'USD', asOf: '2026-11-29T12:00:00Z', source: 'fixture-provider', dataStatus: 'LIVE' }
     const accountContext = { ...composed('AAPL').accountContext, holdings: [{ symbol: 'VTI', quantity: 0.5 }] }
     const equitySizing = { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
-      afterIssuerAllocationPercent: 20 }
+      beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 20 }
     const decisionComposer = vi.fn(async ({ symbol, readQuote }) => {
       const portfolioMark = await readQuote('VTI')
       if (symbol === 'VTI') return { intelligence: { symbol, recommendation: 'ADD', price: mark, fundAllocation: { targetPercent: 60 } } }
@@ -154,6 +154,7 @@ describe('long-term opportunity discovery API', () => {
       longTermOpportunityDiscovery: { evaluatedCount: 2, fundAllocationOpportunity: { symbol: 'VTI', recommendation: 'ADD', fundAllocation: { targetPercent: 60 } } } })
     expect(data.longTermOpportunityDiscovery.qualified).toMatchObject([{ symbol: 'AAPL', proposedPlan: {
       proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150, quoteExpiresAt: '2026-11-29T12:01:20.000Z',
+      beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 20,
     } }])
     expect(decisionComposer.mock.calls.map(([input]) => input.symbol)).toEqual(['VTI', 'AAPL', 'MSFT'])
     expect(new Set(decisionComposer.mock.calls.map(([input]) => input.readQuote)).size).toBe(1)

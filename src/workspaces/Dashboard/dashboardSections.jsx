@@ -38,9 +38,16 @@ function useOpportunityClock(discovery) {
   return now
 }
 
-function OpportunitySizing({ plan }) {
-  return <p>{usd.format(plan.proposedAmountUsd)} proposed · {plan.proposedShareQuantity} shares · limit {usd.format(plan.limitPriceUsd)}.
-    {plan.quoteExpiresAt ? <> Proposal expires <time dateTime={plan.quoteExpiresAt}>{new Date(plan.quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p>
+function OpportunitySizing({ plan, cashUsd }) {
+  const { proposedAmountUsd, proposedShareQuantity, limitPriceUsd, quoteExpiresAt, beforeIssuerAllocationPercent, afterIssuerAllocationPercent } = plan
+  const allocationAvailable = [beforeIssuerAllocationPercent, afterIssuerAllocationPercent].every((value) => Number.isFinite(value) && value >= 0 && value <= 100)
+  return <>
+    <p>{usd.format(proposedAmountUsd)} proposed · {proposedShareQuantity} shares · limit {usd.format(limitPriceUsd)}.
+      {quoteExpiresAt ? <> Proposal expires <time dateTime={quoteExpiresAt}>{new Date(quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p>
+    {allocationAvailable ? <p>Estimated direct Roth IRA allocation goes from {beforeIssuerAllocationPercent.toFixed(2)}% to {afterIssuerAllocationPercent.toFixed(2)}% at the quoted price.</p> : null}
+    {Number.isFinite(cashUsd) && cashUsd >= proposedAmountUsd
+      ? <p>Reported cash remaining if this proposal is filled at its limit {usd.format(cashUsd - proposedAmountUsd)} before costs.</p> : null}
+  </>
 }
 
 function hasCurrentCandidateEvidence(candidate, now) {
@@ -58,23 +65,21 @@ function LongTermCandidateList({ title, candidates, now, cashUsd, blocked = fals
     const plan = current ? candidate.proposedPlan : null
     return <li key={candidate.symbol}>
       <strong>{candidate.symbol} · {blocked || current ? display(candidate.recommendation) : 'Review needs refresh'}</strong>
-      {blocked ? <p>Not ranked — required evidence is incomplete.</p> : current ? <p>Transparent score {candidate.rankingScore} · base-value margin of safety {candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.</p>
+      {blocked ? <p>Required evidence is incomplete.</p> : current ? <p>Transparent score {candidate.rankingScore} · base-value margin of safety {candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.</p>
         : <p>Refresh the evaluation for current proposal terms.</p>}
-      {plan ? <OpportunitySizing plan={plan} /> : null}
-      {plan && Number.isFinite(cashUsd) && cashUsd >= plan.proposedAmountUsd
-        ? <p>Reported cash remaining if this proposal is filled at its limit {usd.format(cashUsd - plan.proposedAmountUsd)}.</p> : null}
+      {plan ? <OpportunitySizing plan={plan} cashUsd={cashUsd} /> : null}
       {current && price ? <p>Quote {usd.format(price.value)} from {price.source}
         {' '}at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.</p> : null}
       {current ? candidate.summary?.reasons?.map((reason) => <p key={reason}>{reason}</p>) : null}
       {candidate.summary?.risks?.length ? <details><summary>Material risks</summary><ul>{candidate.summary.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></details> : null}
-      {candidate.blockers?.length ? <p>Blocked: {candidate.blockers.map((item) => display(item.stage)).join(' · ')}</p> : null}
+      {candidate.blockers?.length ? <ul>{candidate.blockers.map(({ stage, reason }) => <li key={stage}>{reason || display(stage)}</li>)}</ul> : null}
       <a href={`/research/${candidate.symbol}`}>Open {candidate.symbol} Research</a>
       {candidate.summary?.filingSourceUrl ? <> · <a href={candidate.summary.filingSourceUrl}>SEC filing</a></> : null}
     </li>
   })}</ol></section>
 }
 
-function FundAllocationOpportunity({ decision, now }) {
+function FundAllocationOpportunity({ decision, now, cashUsd }) {
   if (!decision) return null
   const sizing = decision.sizing
   const allocation = decision.fundAllocation
@@ -84,7 +89,8 @@ function FundAllocationOpportunity({ decision, now }) {
   return <section aria-label="VTI allocation check"><h3>VTI allocation check</h3>
     <strong>{needsRefresh ? 'Review needs refresh' : display(decision.recommendation)}</strong>
     {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null || !current ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
-    {current && sizing?.status === 'OWNER_REPORTED_CONTEXT' ? <OpportunitySizing plan={{ ...sizing, quoteExpiresAt: new Date(deadline).toISOString() }} /> : null}
+    {current && sizing?.status === 'OWNER_REPORTED_CONTEXT'
+      ? <OpportunitySizing plan={{ ...sizing, quoteExpiresAt: new Date(deadline).toISOString() }} cashUsd={cashUsd} /> : null}
     {needsRefresh ? <p>Refresh the evaluation for current proposal terms.</p> : null}
     {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
       : !needsRefresh && decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
@@ -245,7 +251,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
       {discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
         ? <p>Each proposal uses the same reported cash independently. Re-evaluate after any change to holdings or cash.</p> : null}
       <LongTermPortfolioOverview portfolio={discovery.portfolioOverview} now={now} />
-      <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} />
+      <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} cashUsd={discovery.portfolioOverview?.cashUsd} />
       <LongTermHoldingReviews reviews={discovery.holdingReviews} now={now} />
       <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked
         {discovery.holdingReviews?.length ? ` · ${discovery.holdingReviews.length} holding reviews` : ''}</strong> at evaluation, from {discovery.evaluatedCount} company candidates.</p>

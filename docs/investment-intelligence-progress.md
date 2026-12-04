@@ -473,6 +473,12 @@ Offline release-preparation coverage sends fixture responses through the product
 - The calculation uses the immutable decision action and the existing account-scoped observation filter. It cannot use conflicting marks, another review's observations, or an observation's claimed action to produce a WAIT comparison. No new data requests, writes, or decision permissions were added. A single comparison does not establish strategy reliability.
 - All 33 focused tests passed across four suites covering benchmark calculation, the authenticated records API, mounted Research, and mobile Research. Targeted lint, an isolated production build and the performance budget passed. The checkpoint is the commit introducing this entry. It is a local follow-up to the pinned private-preview candidate.
 
+### Dashboard portfolio impact and missing evidence
+
+- Current company and VTI purchase proposals show estimated direct Roth IRA allocation before and after, alongside cash left if filled at the limit. Each proposal uses the same reported cash independently. Allocation uses the decision engine's quoted-price estimates. Cash remaining uses the proposal amount at the limit. These estimates are withdrawn with the proposed amount and shares at the existing evidence deadline.
+- Blocked opportunities show the server's reasons through the existing discovery response and retain a link to Research. This change reuses the existing sizing outputs, scope and eligibility and performs no additional data acquisition or writes.
+- Five focused suites passed 51 tests, including the discovery API, mounted Dashboard, VTI allocation and recommendation Save Review. Targeted lint, an isolated production build and the performance budget passed. The checkpoint is the commit introducing this entry. Hosted acceptance is deferred.
+
 ## Next bounded actions
 
 1. Continue locally achievable release preparation from the clean development checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references. Full local qualification at `f77447b8e069fddd8a61a4f7b2d859e625e6a5de` predates the focused WAIT and quote-preparation checkpoints.
