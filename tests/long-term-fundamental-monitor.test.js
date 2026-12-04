@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildLongTermFundamentalMonitor } from '../lib/research/longTermFundamentalMonitor.js'
+import { createLongTermMonitoringProviderBudget } from '../lib/research/longTermMonitoringProviderBudget.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
@@ -285,6 +286,54 @@ describe('long-term fundamental monitoring', () => {
     expect(monitoringSchedules.finish.mock.calls.map(([{ outcome }]) => outcome)).toEqual(['created', 'duplicate'])
     const first = configured.notificationRepository.create.mock.calls[0][0]
     expect(first).toMatchObject({ tenantScope: { organizationId: 'org-a', userId: user.id }, externalDelivery: false, brokerExecution: false })
+  })
+
+  it('requires an approved durable allowance and skips acquisition when its shared reservation is denied', async () => {
+    const configured = options()
+    const scope = { organizationId: 'org-a', teamWorkspaceId: null, userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
+    const claim = { id: 'fixture-schedule', scope, symbol: 'AAPL', checkType: 'fundamentals', ownerConfirmed: true }
+    const monitoringSchedules = { claimDue: vi.fn(async () => [claim]), isCurrent: vi.fn(async () => true), finish: vi.fn(async () => true) }
+    const budgetId = 'long-term-monitor-provider-budget-v1'
+    const query = vi.fn().mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: budgetId }] })
+    const workerOptions = { ...configured, monitoringSchedules, schedulingEnabled: true, repository: { connected: true, query },
+      resolveAuthority: async () => ({ tenantContext: scope, user, role: 'owner' }) }
+    const providerAllowance = { approved: true, quotesPerMinute: 3, secPerMinute: 3, quotesPerDay: 12, secPerDay: 9 }
+
+    expect(await createLongTermHoldingMonitoringWorker(workerOptions)()).toMatchObject({ status: 'DISABLED' })
+    expect(await createLongTermHoldingMonitoringWorker({ ...workerOptions, providerAllowance, schedulingEnabled: false })())
+      .toMatchObject({ status: 'DISABLED' })
+    expect(monitoringSchedules.claimDue).not.toHaveBeenCalled()
+    const worker = createLongTermHoldingMonitoringWorker({ ...workerOptions, providerAllowance })
+    expect(await worker()).toMatchObject({ checked: 0, skipped: 1, delivered: 0 })
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('ON CONFLICT (id) DO UPDATE'), [budgetId, 0, 3, 3, 3, 12, 9])
+    expect(await worker()).toMatchObject({ checked: 1, delivered: 1 })
+  })
+
+  it('refuses malformed, oversized or unmetered reservations before querying persistence', async () => {
+    const database = { connected: true, query: vi.fn() }
+    const allowance = { quotesPerMinute: 2, secPerMinute: 0, quotesPerDay: 3, secPerDay: 0 }
+    expect(createLongTermMonitoringProviderBudget({ database, allowance })).toBeNull()
+    const reserve = createLongTermMonitoringProviderBudget({ database, allowance: { ...allowance, approved: true } })
+    for (const [maxQuoteRequests, maxSecRequests] of [[3, 0], [0, 0], [0, 1], [1.5, 0], [1, -1], [undefined, 1]]) {
+      expect(await reserve({ maxQuoteRequests, maxSecRequests })).toEqual({ allowed: false })
+    }
+    expect(database.query).not.toHaveBeenCalled()
+  })
+
+  it('skips acquisition if Owner authority is withdrawn while the budget is reserved', async () => {
+    const configured = options()
+    const scope = { organizationId: 'org-a', userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
+    const claim = { id: 'fixture-schedule', scope, symbol: 'AAPL', checkType: 'fundamentals', ownerConfirmed: true }
+    const monitoringSchedules = { claimDue: vi.fn(async () => [claim]), isCurrent: vi.fn(async () => true), finish: vi.fn(async () => true) }
+    let membershipRevoked = false
+    const worker = createLongTermHoldingMonitoringWorker({ ...configured, monitoringSchedules, schedulingEnabled: true,
+      resolveAuthority: async () => ({ tenantContext: scope, user, role: membershipRevoked ? 'viewer' : 'owner' }),
+      reserveProviderCapacity: async () => { membershipRevoked = true; return { allowed: true } } })
+    expect(await worker()).toMatchObject({ checked: 0, skipped: 1, delivered: 0 })
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+    expect(monitoringSchedules.finish).toHaveBeenCalledWith(expect.objectContaining({ claim, disabled: true, outcome: 'SKIPPED' }))
   })
 
   it.each(['membership', 'lease'])('suppresses scheduled in-app delivery when %s is lost during acquisition', async (revoked) => {

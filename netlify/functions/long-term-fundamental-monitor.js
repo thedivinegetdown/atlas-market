@@ -15,6 +15,7 @@ import { buildCompanyConcentrationMonitor, buildCompanyValuationMonitor, buildFu
 import { getValuationAssumptions } from '../../lib/research/valuationAssumptions.js'
 import { buildValuationAnalysis } from '../../lib/research/valuationEngine.js'
 import { createLongTermMonitoringScheduleRepository, runLongTermHoldingMonitorBatch } from '../../lib/research/longTermMonitoringSchedule.js'
+import { createLongTermMonitoringProviderBudget } from '../../lib/research/longTermMonitoringProviderBudget.js'
 import { createInAppNotification, createInAppNotificationRepository } from '../../lib/system/inAppNotificationService.js'
 import { createNotificationPreferenceRepository } from '../../lib/system/notificationPreferenceService.js'
 import { requireSymbol } from '../../lib/workspace/validators.js'
@@ -167,8 +168,11 @@ export function createLongTermFundamentalMonitorHandler(options = {}) {
 export function createLongTermHoldingMonitoringWorker(options = {}) {
   const monitor = createLongTermHoldingMonitor(options)
   const schedules = options.monitoringSchedules ?? createLongTermMonitoringScheduleRepository({ database: options.repository })
+  const reserveProviderCapacity = options.reserveProviderCapacity ?? createLongTermMonitoringProviderBudget({
+    database: options.repository, allowance: options.providerAllowance,
+  })
   return () => runLongTermHoldingMonitorBatch({ enabled: options.schedulingEnabled, schedules, monitor,
-    resolveAuthority: options.resolveAuthority, reserveProviderCapacity: options.reserveProviderCapacity, repository: options.repository, clock: options.clock })
+    resolveAuthority: options.resolveAuthority, reserveProviderCapacity, repository: options.repository, clock: options.clock })
 }
 
 export const handler = createLongTermFundamentalMonitorHandler()
