@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildCanonicalPaperOutcomes, latestCanonicalOutcomes } from '../lib/analytics/canonicalPaperOutcomes.js'
 import { reviewPaperPerformance } from '../lib/analytics/paperPerformanceReview.js'
 import { createCanonicalPaperLedgerRepository } from '../lib/opportunities/persistence/canonicalPaperLedgerRepository.js'
+import { createPaperPerformanceReviewHandler } from '../netlify/functions/paper-performance-review.js'
+import { createPaperLearningHandler } from '../netlify/functions/paper-learning.js'
 
 const at = (hour) => `2026-09-24T${String(hour).padStart(2, '0')}:00:00.000Z`
 const attribution = (overrides = {}) => ({ strategyFingerprint: 'strategy-a', policyFingerprint: 'policy-a', evaluationFingerprint: 'evaluation-a', experimentId: null, observationId: null, manifestFingerprint: null, ...overrides })
@@ -33,6 +35,16 @@ function roundTrip({ id = 'a', positionId = `position-${id}`, entryFee = 1, exit
   ]
 }
 
+function historicalFixture() {
+  const cutoff = new Date(at(10))
+  const [knownEntry, knownClose] = roundTrip({ id: 'known', start: 8 })
+  const [lateEntry, lateClose] = roundTrip({ id: 'late-recording', start: 6, pnl: -9_000, attrs: attribution({ policyFingerprint: 'later-policy' }) })
+  const [futureEntry, futureClose] = roundTrip({ id: 'later-evidence', start: 10, pnl: -8_000 })
+  return [knownEntry, knownClose, lateEntry, lateClose, futureEntry, futureClose].map((row) => ({ ...row,
+    createdAt: row === lateClose ? new Date(cutoff.getTime() + 1) : row === knownClose || row === futureClose ? cutoff : row.evidenceTimestamp,
+  }))
+}
+
 describe('Gap 3 canonical outcome contract', () => {
   it('reconciles a full round trip to canonical cash including both-side fees and immutable R', () => {
     const measurement = buildCanonicalPaperOutcomes(roundTrip())
@@ -57,6 +69,27 @@ describe('Gap 3 canonical outcome contract', () => {
     const measurement = buildCanonicalPaperOutcomes([...roundTrip({ id: 'winner', pnl: 100, start: 8 }), ...roundTrip({ id: 'loser', pnl: -50, start: 12 })])
     expect(measurement.outcomes.map((outcome) => outcome.netPnl)).toEqual([97, -53])
     expect(latestCanonicalOutcomes(measurement, 1).map((outcome) => outcome.id)).toEqual(['paper-outcome-loser-entry'])
+  })
+
+  it('reconstructs only executions whose recording and source timestamps were visible at the exact cutoff', () => {
+    const rows = historicalFixture()
+    const measurement = buildCanonicalPaperOutcomes(rows, { asOf: at(10) })
+    expect(measurement.outcomes.map(({ id }) => id)).toEqual(['paper-outcome-known-entry'])
+    expect(measurement.history).toMatchObject({ asOf: at(10), latest: false, returnedCount: 4 })
+    expect(measurement.equityChronology.status).toBe('COMPLETE')
+    expect(measurement.equityChronology.points.map(({ executionId }) => executionId)).not.toContain('late-recording-close')
+    expect(measurement.equityChronology.points.map(({ executionId }) => executionId)).not.toContain('later-evidence-close')
+    expect(buildCanonicalPaperOutcomes(rows).outcomes).toHaveLength(3)
+  })
+
+  it('withholds historical account drawdown when an execution lacks a verifiable recording time', () => {
+    const rows = historicalFixture()
+    rows[3].createdAt = null
+    const measurement = buildCanonicalPaperOutcomes(rows, { asOf: at(10) })
+    expect(measurement.history).toMatchObject({ status: 'INCOMPLETE', latest: false })
+    expect(measurement.outcomes).toHaveLength(1)
+    const review = reviewPaperPerformance(measurement.outcomes, { asOf: at(10), equityChronology: measurement.equityChronology })
+    expect(review.performance).toMatchObject({ netRealizedPnl: 97, drawdownStatus: 'UNAVAILABLE', maximumDrawdownPct: null })
   })
 
   it('fails R closed when immutable entry risk is missing', () => {
@@ -114,5 +147,35 @@ describe('Gap 3 canonical outcome contract', () => {
     expect(complete).toMatchObject({ history: { status: 'COMPLETE', returnedCount: 205 }, executions: expect.any(Array) })
     expect(latest).toMatchObject({ history: { status: 'WINDOWED', returnedCount: 5, hasEarlier: true, latest: true } })
     expect(latest.executions.map((row) => row.executionId)).toEqual(['execution-200', 'execution-201', 'execution-202', 'execution-203', 'execution-204'])
+  })
+})
+
+describe('historical paper reports', () => {
+  it.each([createPaperPerformanceReviewHandler, createPaperLearningHandler])('replays scoped history before calculating results', async (createHandler) => {
+    const readExecutionHistory = vi.fn(async () => ({ executions: historicalFixture(), history: { status: 'COMPLETE', returnedCount: 6, latest: true } }))
+    const getForwardObservationManifest = vi.fn()
+    const user = { id: 'user-a', status: 'active' }
+    const handler = createHandler({ env: { NODE_ENV: 'test' }, ledgerRepository: { persistenceMode: 'postgresql', readExecutionHistory },
+      opportunityRepository: { getForwardObservationManifest },
+      authProvider: { authenticate: async () => ({ ok: true, user, session: { userId: user.id, status: 'active', expiresAt: '2099-01-01T00:00:00Z' } }) },
+      authorizationService: { assert: () => ({ allowed: true }) },
+      organizationMembershipRepository: { getMembership: async () => ({ organizationId: 'org-a', userId: user.id, role: 'viewer', status: 'active' }) },
+      repositoryFactory: () => ({ end: vi.fn() }), logger: { info: vi.fn(), error: vi.fn() },
+    })
+    const request = { httpMethod: 'GET', headers: { authorization: 'Bearer test-token' },
+      queryStringParameters: { organizationId: 'org-a', accountId: 'paper-portfolio', asOf: '2026-09-24T06:00:00-04:00' } }
+    for (const asOf of ['2026-09-24', '2026-09-24T10:00:00', '2026-02-30T10:00:00Z']) {
+      expect((await handler({ ...request, queryStringParameters: { ...request.queryStringParameters, asOf } })).statusCode).toBe(400)
+    }
+    expect(readExecutionHistory).not.toHaveBeenCalled()
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    const { data } = JSON.parse(response.body)
+    expect(data).toMatchObject({ asOf: at(10), sample: { completedTrades: 1 },
+      history: { status: 'COMPLETE', returnedCount: 4, latest: false, asOf: at(10) }, forwardObservation: null })
+    expect(data.outcomeContract.equityChronology.points.map(({ executionId }) => executionId)).not.toContain('late-recording-close')
+    expect(getForwardObservationManifest).not.toHaveBeenCalled()
+    expect(readExecutionHistory).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ accountId: 'paper-portfolio', userId: user.id,
+      tenantContext: expect.objectContaining({ organizationId: 'org-a' }) }))
   })
 })

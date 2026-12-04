@@ -875,8 +875,14 @@ describe('PI.3 migration and integration boundaries', () => {
   })
 
   it('routes PA.3 and PA.5 to immutable realized executions without changing formulas', () => {
-    expect(pa3 + pa5).toContain('ledger.listExecutions')
-    expect(pa3 + pa5).not.toContain('listPaperPositionAggregates')
+    const measurement = readFileSync('netlify/functions/_shared/paperPerformanceMeasurement.js', 'utf8')
+    expect(pa3).toContain('await readPaperPerformanceMeasurement(')
+    expect(pa5).toContain('await readPaperPerformanceMeasurement(')
+    expect(measurement).toContain('resolveCanonicalPaperLedgerRepository(')
+    expect(measurement).toContain('ledger.readExecutionHistory(context)')
+    expect(measurement).toContain('ledger.listExecutions(context)')
+    expect(measurement).toContain('buildCanonicalPaperOutcomes(executions, { history, asOf })')
+    expect(pa3 + pa5 + measurement).not.toContain('listPaperPositionAggregates')
     expect(readFileSync('lib/analytics/paperPerformanceReviewEngine.js', 'utf8')).toContain("PAPER_PERFORMANCE_REVIEW_VERSION='paper-performance-review-v1'")
   })
 
