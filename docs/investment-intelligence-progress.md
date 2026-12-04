@@ -513,6 +513,11 @@ Offline release-preparation coverage sends fixture responses through the product
 - Five focused suites passed 46 tests. The split fixture produces a 55% decline in raw quotes and a roughly 8.33% cash-inclusive drawdown over the same observed marks. Tests also verify aligned VTI return and rejection of conflicting or missing action history. No live corporate-action reader is configured.
 - Combined local release verification passed with 2,416 tests in 313 files and one skip. The API control inventory, lint, build, performance budget, migration safety, sensitive scan and generated artifact checks passed. Lint had 23 warnings within the baseline of 26. The isolated build entry is `index-Bbml7hPe.js`. The fully verified checkpoint is the commit introducing this section.
 
+### Annual margins for supported foreign issuers
+
+- Sea and Check Point now show consolidated annual operating, net-income and free-cash-flow margins through the existing Research page. The shared operating-margin calculation requires aligned USD inputs tied to the exact supported 20-F and retains each formula, reporting period and filing link. A prior annual observation or interim disclosure cannot substitute for a missing input. These research profiles remain ineligible for valuation and recommendations.
+- Six focused suites passed 50 tests, including cross-period and wrong-currency withholding and the authenticated research-only boundary. Targeted lint, API inventory, an isolated production build and the performance budget passed. The checkpoint is the commit introducing this entry. Results use existing filing-based and synthetic fixtures.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

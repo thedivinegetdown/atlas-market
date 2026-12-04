@@ -188,7 +188,9 @@ function FundamentalEvidencePanel({ evidence, error, loading, symbol }) {
         {!annualOnly ? <><td><FundamentalObservation observation={metric.periods?.quarterly} /></td><td><FundamentalObservation observation={metric.periods?.yearToDate} /></td></> : null}</tr>)}</tbody>
     </table></div> : <p className="research-insufficient" role="status">No compatible duration facts are available.</p>}
     {instantMetrics.length ? <div className="fundamental-instant-grid">{instantMetrics.map((metric) => <article key={metric.key}><span>{metric.label}</span><FundamentalObservation observation={metric.periods?.instant} />{metric.definition ? <small>{metric.definition}</small> : null}</article>)}</div> : null}
-    {ratios.length ? <div className="fundamental-instant-grid" aria-label="Derived financial ratios">{ratios.map((ratio) => <article key={ratio.key}><span>{ratio.label}</span><FundamentalObservation observation={ratio} /></article>)}</div> : null}
+    {ratios.length ? <div className="fundamental-instant-grid" aria-label={annualOnly ? 'Annual consolidated margins from Form 20-F' : 'Derived financial ratios'}>{ratios.map((ratio) => <article key={ratio.key}>
+      <span>{ratio.label}</span><FundamentalObservation observation={ratio} />
+    </article>)}</div> : null}
     {growth.length ? <div className="fundamental-instant-grid" aria-label="Annual financial growth">{growth.map((item) => <article key={item.key}><span>{item.label}</span><strong>{financialValue(item)}</strong><small>{item.priorEnd} to {item.latestEnd} · Derived: {item.derivation.formula}</small></article>)}</div> : null}
     {annualHistory.length ? <details><summary>Annual SEC evidence history</summary><div className="fundamental-table-wrap"><table className="fundamental-table">
       <thead><tr><th>Metric</th><th>Filed annual observations</th></tr></thead>
