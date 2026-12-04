@@ -117,17 +117,46 @@ function LongTermHoldingReviews({ reviews, now }) {
   })}</ul></section>
 }
 
+const SCREEN_METRIC_LABELS = {
+  operatingMargin: 'Operating margin',
+  freeCashFlowMargin: 'Free cash flow margin',
+  revenueGrowth: 'Revenue growth',
+  debtToEquity: 'Debt to equity',
+}
+const screenNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
+function ScreenFinancialEvidence({ metrics }) {
+  return <details>
+    <summary>Financial metrics and sources</summary>
+    <dl>{Object.entries(SCREEN_METRIC_LABELS).map(([key, label]) => {
+      const metric = metrics[key]
+      const hasValue = Number.isFinite(metric?.value) && ['percent', 'ratio'].includes(metric.unit) && metric.end
+      const filingSource = typeof metric?.sourceUrl === 'string' && metric.sourceUrl.startsWith('https://www.sec.gov/Archives/edgar/data/')
+      return <div key={key}>
+        <dt>{label}</dt>
+        <dd>{hasValue ? <>
+          {screenNumber.format(metric.value)}{metric.unit === 'percent' ? '%' : '×'}
+          {' · '}{metric.start ? <><time dateTime={metric.start}>{metric.start}</time>{' to '}</> : 'As of '}
+          <time dateTime={metric.end}>{metric.end}</time>
+          {filingSource ? <>{' · '}<a href={metric.sourceUrl}>SEC filing</a></> : null}
+        </> : 'Unavailable'}</dd>
+      </div>
+    })}</dl>
+  </details>
+}
+
 function InvestmentResearchScreen({ result }) {
   const qualified = result.candidates.filter(({ stage }) => stage === 'RESEARCH_QUALIFIED').length
   return <section aria-label="Investment research screening">
     <p role="status">{result.candidates.length} of {result.universeSize} registered securities screened · {qualified} research-qualified at screening.
       {result.status === 'PROVIDER_PAUSED' ? ' SEC requests paused after a rate limit or timeout.' : ''}
       {result.pausedSymbol ? ` Resume at ${result.pausedSymbol}.` : ''}</p>
-    <ul>{result.candidates.map(({ symbol, issuer, stage, quality, reasons, asOf, sourceUrl, fund, suitability }) => <li key={symbol}>
+    <ul>{result.candidates.map(({ symbol, issuer, stage, quality, metrics, reasons, asOf, sourceUrl, fund, suitability }) => <li key={symbol}>
       <strong>{symbol} · {issuer}</strong>
       <p>{display(stage)} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
       {suitability.companyDecisionModel ? <p>Valuation model available in Research.</p> : null}
       {quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
+      {metrics ? <ScreenFinancialEvidence metrics={metrics} /> : null}
       {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
       {reasons.map((reason) => <p key={reason}>{reason}</p>)}
       <p><a href={`/research/${symbol}`}>Open {symbol} Research</a>{' · '}<a href={sourceUrl}>Source evidence</a></p>
@@ -254,7 +283,17 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const discovery = resolved.discovery
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
-    <p>Atlas evaluates a bounded verified issuer set only when requested. Missing evidence blocks ranking; this does not scan the market continuously.</p>
+    {!state ? <details open><summary>Screen companies and ETFs</summary>
+      <p>Review filings and fund disclosures without entering account details.</p>
+      <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
+        {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
+          : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`
+            : screen.result?.nextOffset != null ? 'Screen next securities' : screen.result ? 'Start research screening again' : 'Screen research candidates'}
+      </button>
+      {screen.error ? <p role="alert">{screen.error}</p> : null}
+      {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
+    </details> : null}
+    <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals.</p>
     {!state ? <details><summary>Choose research symbols ({symbols.length} of {MAX_LONG_TERM_RESEARCH_SYMBOLS})</summary>
       <fieldset disabled={resolved.isLoading}><legend>Choose up to {MAX_LONG_TERM_RESEARCH_SYMBOLS} verified symbols</legend><ul>
         {DISCOVERY_SYMBOLS.map(({ symbol, issuer }) => <li key={symbol}><label>
@@ -281,15 +320,6 @@ export function LongTermOpportunityPanel({ state } = {}) {
       </div>
       <LongTermCompanyComparison comparison={discovery.companyComparison} now={now} />
     </> : <p>Long-term discovery has not been run from this Dashboard session.</p>}
-    {!state ? <details><summary>Screen the registered research universe</summary>
-      {screen.error ? <p role="alert">{screen.error}</p> : null}
-      {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
-      <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
-        {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
-          : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`
-            : screen.result?.nextOffset != null ? 'Screen next securities' : screen.result ? 'Start research screening again' : 'Screen research candidates'}
-      </button>
-    </details> : null}
     <p>Review proposals in Research before deciding whether to act manually in Fidelity. Atlas keeps live broker execution disabled.</p>
   </WorkspacePanel>
 }

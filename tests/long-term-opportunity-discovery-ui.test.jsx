@@ -3,10 +3,17 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createWorkspaceApiClient, workspaceApiClient } from '../src/api/workspaceApiClient.js'
 import { LongTermOpportunityPanel } from '../src/workspaces/Dashboard/dashboardSections.jsx'
+import { screenInvestmentResearch } from '../lib/discovery/investmentResearchScreen.js'
+import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 
 let root; let container
 function render(element) { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); act(() => root.render(element)); return container }
 afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.restoreAllMocks(); vi.useRealTimers(); root = null; container = null })
+
+function portfolioEvaluationButton(view) {
+  return [...view.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Evaluate long-term opportunities')
+}
 
 function candidate(symbol, classification, recommendation, rankingScore = null, blockers = []) {
   return { symbol, classification, recommendation, rankingScore, blockers,
@@ -44,7 +51,7 @@ describe('Owner long-term opportunity presentation', () => {
     expect(result.textContent).toContain('2 of 13 registered securities screened · 2 research-qualified at screening')
     expect(result.textContent).toContain('SEC requests paused after a rate limit or timeout. Resume at NVDA.')
     expect(button.disabled).toBe(true)
-    expect(view.querySelector('button').disabled).toBe(true)
+    expect(portfolioEvaluationButton(view).disabled).toBe(true)
     act(() => vi.advanceTimersByTime(119_999))
     expect(button.disabled).toBe(true)
     act(() => vi.advanceTimersByTime(1))
@@ -64,6 +71,34 @@ describe('Owner long-term opportunity presentation', () => {
     expect(decisions).not.toHaveBeenCalled()
   })
 
+  it('shows account-independent screening first and displays the dated evidence returned by the screen', async () => {
+    const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, generatedAt: RETRIEVED_AT,
+      acquisition: appleAcquisitionFixture() })
+    const read = vi.fn(async (symbol) => symbol === 'AAPL'
+      ? { ...packet, ratios: { ...packet.ratios, debtToEquity: null } } : {})
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockImplementation((offset) =>
+      screenInvestmentResearch({ offset, fundamentalService: { read }, now: RETRIEVED_AT }))
+    const evaluate = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
+    const view = render(<LongTermOpportunityPanel />)
+    const button = view.querySelector('button')
+    expect(button.textContent.trim()).toBe('Screen research candidates')
+    expect(button.closest('details').open).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+    await act(async () => button.click())
+    expect(screen).toHaveBeenCalledExactlyOnceWith(0)
+    expect(read.mock.calls).toEqual([['AAPL'], ['MSFT']])
+    expect(evaluate).not.toHaveBeenCalled()
+    const result = view.querySelector('[aria-label="Investment research screening"]')
+    const figures = result.querySelector('dl')
+    const margin = packet.ratios.operatingMargin
+    expect(figures.textContent).toContain('Operating margin')
+    expect(figures.querySelector('dd').textContent).toContain(`${margin.start} to ${margin.end}`)
+    expect(figures.querySelector('a').getAttribute('href')).toBe(margin.sourceUrl)
+    expect([...figures.querySelectorAll('dd')].at(-1).textContent).toBe('Unavailable')
+    expect(result.textContent).toContain('INSUFFICIENT EVIDENCE')
+    expect(result.textContent).not.toMatch(/proposed amount|\bBUY\b|\bSELL\b/)
+  })
+
   it('does not acquire evidence until the Owner explicitly requests it', async () => {
     const price = { value: 140, source: 'identified-fixture', asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() }
     const discovery = { evaluatedCount: 3, qualified: [{ ...candidate('AAPL', 'QUALIFIED', 'BUY', 100), summary: { price } }],
@@ -73,7 +108,7 @@ describe('Owner long-term opportunity presentation', () => {
     const view = render(<LongTermOpportunityPanel />)
     expect(request).not.toHaveBeenCalled()
     expect(view.textContent).toContain('has not been run')
-    await act(async () => { view.querySelector('button').click(); await new Promise((resolve) => globalThis.setTimeout(resolve, 0)) })
+    await act(async () => { portfolioEvaluationButton(view).click(); await new Promise((resolve) => globalThis.setTimeout(resolve, 0)) })
     expect(request).toHaveBeenCalledOnce()
     expect(view.textContent).toContain('1 qualified · 1 watch · 1 blocked')
     expect(view.textContent).toContain('AAPL · BUY')
@@ -86,7 +121,7 @@ describe('Owner long-term opportunity presentation', () => {
   it('shows an explicit unavailable state without fabricating candidates', async () => {
     vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery').mockRejectedValue(new Error('evidence unavailable'))
     const view = render(<LongTermOpportunityPanel />)
-    await act(async () => { view.querySelector('button').click(); await new Promise((resolve) => globalThis.setTimeout(resolve, 0)) })
+    await act(async () => { portfolioEvaluationButton(view).click(); await new Promise((resolve) => globalThis.setTimeout(resolve, 0)) })
     expect(view.querySelector('[role="alert"]').textContent).toContain('evidence unavailable')
     expect(view.textContent).not.toContain('qualified ·')
   })
@@ -106,7 +141,7 @@ describe('Owner long-term opportunity presentation', () => {
     act(() => option('NVDA').click())
     expect(option('MSFT').disabled).toBe(true)
     expect(request).not.toHaveBeenCalled()
-    await act(async () => view.querySelector('button').click())
+    await act(async () => portfolioEvaluationButton(view).click())
     expect(request).toHaveBeenCalledExactlyOnceWith(['VTI', 'AAPL', 'NVDA'])
     expect(view.textContent).toContain('2 company candidates')
     act(() => option('NVDA').click())
@@ -140,7 +175,7 @@ describe('Owner long-term opportunity presentation', () => {
           beforeIssuerAllocationPercent: 51, afterIssuerAllocationPercent: 59 } } })
     const view = render(<LongTermOpportunityPanel />)
     expect(request).not.toHaveBeenCalled()
-    await act(async () => view.querySelector('button').click())
+    await act(async () => portfolioEvaluationButton(view).click())
     const allocation = view.querySelector('[aria-label="VTI allocation check"]')
     expect(allocation.textContent).toContain('Reviewed target 60%')
     expect(allocation.textContent).toContain('$40.00 proposed · 0.1 shares · limit $400.00')
