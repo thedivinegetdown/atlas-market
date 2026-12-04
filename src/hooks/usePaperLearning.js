@@ -1,2 +1,9 @@
-import{useCallback,useEffect,useState}from'react';import{workspaceApiClient}from'../api/workspaceApiClient.js'
-export function usePaperLearning(){const[evidence,setEvidence]=useState(null),[isLoading,setIsLoading]=useState(true),[error,setError]=useState(null);const refresh=useCallback(async()=>{try{setEvidence(await workspaceApiClient.getPaperLearningEvidence())}catch(e){setError(e instanceof Error?e.message:'Unable to load paper learning evidence')}finally{setIsLoading(false)}},[]);useEffect(()=>{const timer=setTimeout(()=>void refresh(),0);return()=>clearTimeout(timer)},[refresh]);return{evidence,isLoading,error,refresh}}
+import { workspaceApiClient } from '../api/workspaceApiClient.js'
+import { usePaperReport } from './usePaperPerformanceReview.js'
+
+const loadLearning = (options) => workspaceApiClient.getPaperLearningEvidence(options)
+
+export function usePaperLearning(options = {}) {
+  const { value, ...state } = usePaperReport(loadLearning, { ...options, fallback: 'Unable to load paper learning evidence' })
+  return { evidence: value, ...state }
+}

@@ -624,6 +624,12 @@ Offline release-preparation coverage sends fixture responses through the product
 - The existing Decision Quality panel now receives a risk-multiple summary from the tenant-scoped Paper Performance Review API. It compares reconciled net simulated P&L with immutable entry risk. Missing risk, unreconciled outcomes and mixed attribution prevent a pooled result. No raw ledger outcomes are added to the response. Historical reports derive the summary from the same cutoff-filtered ledger used for other performance figures.
 - The follow-on passed 129 focused tests across seven files with one opt-in PostgreSQL test skipped. Targeted lint, API controls, isolated production build and performance budget passed. The full qualification above applies to the preceding combined application candidate. No production deployment or records changed, and the protected original retains its HEAD and unchanged 70-entry inventory.
 
+### Use the historical cutoff in Reports
+
+- The existing Reports workspace now opens the latest paper view and supports a completed UTC date through the end of that day. Performance and Decision Quality share one authenticated read. Paper Learning uses the same cutoff in its own read. Changing the active date hides earlier results, and late responses cannot overwrite the new view.
+- The client requires the requested cutoff and historical marker in both replies and rejects current forward-evidence state in historical replies. The page identifies incomplete history and displays unavailable drawdown as such. No current strategy, portfolio, or execution settings changed.
+- Seven focused suites passed 64 tests. Mounted regression coverage traverses the real workspace API client, including shared query bounds, stale response rejection, returning to latest, and an older server that does not honor the date. Targeted lint, API controls, isolated production build and performance budget passed. This is a local checkpoint, separate from hosted Owner acceptance.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

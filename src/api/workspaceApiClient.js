@@ -72,6 +72,15 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
     csrfState = null
   }
 
+  async function readPaperReport(path, asOf, fallbackMessage) {
+    const report = await request(path, { organizationId: 'org-atlas-local', accountId: 'paper-portfolio', asOf }, fallbackMessage)
+    if (asOf && (report?.history?.latest !== false || report.history.asOf !== asOf || report.forwardObservation != null)) {
+      throw new Error('The server did not confirm the historical report cutoff.')
+    }
+    if (!asOf && report?.history?.asOf) throw new Error('The server did not return the latest paper report.')
+    return report
+  }
+
   async function establishCsrf(transport, accessToken) {
     if (!accessToken) throw new Error('Authentication is required before a mutation')
     if (csrfState?.accessToken === accessToken && csrfState.expiresAt > Date.now() + 5_000) return csrfState.token
@@ -316,11 +325,11 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
     getPortfolioSummary() {
       return request('paper-workspace-projection', { organizationId: 'org-atlas-local', accountId: 'paper-portfolio' }, 'Unable to load portfolio summary')
     },
-    getPaperPerformanceReview() {
-      return request('paper-performance-review', { organizationId: 'org-atlas-local', accountId: 'paper-portfolio' }, 'Unable to load paper performance review')
+    getPaperPerformanceReview({ asOf } = {}) {
+      return readPaperReport('paper-performance-review', asOf, 'Unable to load paper performance review')
     },
-    getPaperLearningEvidence() {
-      return request('paper-learning', { organizationId: 'org-atlas-local', accountId: 'paper-portfolio' }, 'Unable to load paper learning evidence')
+    getPaperLearningEvidence({ asOf } = {}) {
+      return readPaperReport('paper-learning', asOf, 'Unable to load paper learning evidence')
     },
     getPaperExitPositions() {
       return request('paper-position-exit', { organizationId: 'org-atlas-local', accountId: 'paper-portfolio' }, 'Unable to load simulated paper positions')

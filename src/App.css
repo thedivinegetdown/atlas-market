@@ -764,8 +764,10 @@ h1 {
 .investment-workflow-card span,.investment-workflow-card p { color:var(--text-muted); }
 .investment-workflow-card p { margin:0; line-height:1.5; }
 .owner-portfolio-form,.owner-holdings,.owner-input-review { display:grid; gap:.75rem; }
-.owner-portfolio-form > label,.owner-holding-row label { display:grid; gap:.3rem; color:var(--text-muted); font-size:.8rem; }
-.owner-portfolio-form input { min-width:0; min-height:42px; padding:.55rem .65rem; border:1px solid var(--border); border-radius:7px; background:#07101d; color:var(--text-strong); }
+.paper-report-filter { display:flex; flex-wrap:wrap; align-items:end; gap:.65rem; }
+.paper-report-filter input { color-scheme:dark; }
+.owner-portfolio-form > label,.owner-holding-row label,.paper-report-filter > label { display:grid; gap:.3rem; color:var(--text-muted); font-size:.8rem; }
+.owner-portfolio-form input,.paper-report-filter input { min-width:0; min-height:42px; padding:.55rem .65rem; border:1px solid var(--border); border-radius:7px; background:#07101d; color:var(--text-strong); }
 .owner-holdings { grid-column:1 / -1; }
 .owner-holdings > div:first-child { display:flex; justify-content:space-between; align-items:center; gap:.75rem; }
 .owner-holding-row { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:.65rem; align-items:end; padding:.75rem; border:1px solid var(--border); border-radius:8px; }
