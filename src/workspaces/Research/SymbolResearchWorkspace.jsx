@@ -534,9 +534,10 @@ export function LongTermDecisionPanel({ symbol }) {
   const [error, setError] = useState(null)
   const [confirming, setConfirming] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null)
-  const [historyError, setHistoryError] = useState(false)
+  const [historyStatus, setHistoryStatus] = useState('idle')
   const [checkedAt, setCheckedAt] = useState(Date.now)
   const requestPending = useRef(false)
+  const busy = loading || historyStatus === 'loading'
   const deadline = getLongTermQuoteDeadline(decision)
   const reviewEligible = decision?.recommendationReview?.eligibility === 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW'
   const hasQuoteTerms = Boolean(decision?.price || decision?.sizing?.status === 'OWNER_REPORTED_CONTEXT' || reviewEligible)
@@ -549,6 +550,24 @@ export function LongTermDecisionPanel({ symbol }) {
     }, Math.max(0, deadline - Math.max(Date.now(), checkedAt) + 1))
     return () => clearTimeout(timer)
   }, [checkedAt, deadline])
+  const readHistory = async () => {
+    setHistoryStatus('loading')
+    try {
+      setHistory(await workspaceApiClient.getLongTermRecommendationRecords(symbol))
+      setHistoryStatus('available')
+    } catch {
+      setHistoryStatus('unavailable')
+    }
+  }
+  const loadHistory = async () => {
+    if (requestPending.current) return
+    requestPending.current = true
+    try {
+      await readHistory()
+    } finally {
+      requestPending.current = false
+    }
+  }
   const evaluate = async () => {
     if (requestPending.current) return
     requestPending.current = true
@@ -557,16 +576,14 @@ export function LongTermDecisionPanel({ symbol }) {
     setDecision(null)
     setSaveStatus(null)
     setConfirming(false)
-    const [evaluation, records] = await Promise.allSettled([
-      workspaceApiClient.getLongTermDecisionIntelligence(symbol), workspaceApiClient.getLongTermRecommendationRecords(symbol),
+    const [evaluation] = await Promise.allSettled([
+      workspaceApiClient.getLongTermDecisionIntelligence(symbol), readHistory(),
     ])
     if (evaluation.status === 'fulfilled') {
       setCheckedAt(Math.max(Date.now(), Date.parse(evaluation.value?.generatedAt) || 0))
       setDecision(evaluation.value)
     }
     else setError(evaluation.reason?.message ?? 'Long-term Decision Intelligence is unavailable')
-    setHistoryError(records.status === 'rejected')
-    if (records.status === 'fulfilled') setHistory(records.value)
     requestPending.current = false
     setLoading(false)
   }
@@ -597,7 +614,7 @@ export function LongTermDecisionPanel({ symbol }) {
   }
   return <WorkspacePanel id="long-term-decision-intelligence" className="symbol-research-panel" title="Long-term Decision Intelligence" subtitle="Server-owned evidence · Human Save Review">
     <p className="research-evidence-note">Atlas evaluates current evidence on demand. Save Review confirms the displayed decision fingerprint.</p>
-    {!decision ? <button type="button" disabled={loading} onClick={evaluate}>{loading ? 'Evaluating current evidence…' : 'Evaluate long-term evidence'}</button> : null}
+    {!decision ? <button type="button" disabled={busy} onClick={evaluate}>{loading ? 'Evaluating current evidence…' : 'Evaluate long-term evidence'}</button> : null}
     {error ? <p className="research-insufficient" role="alert">UNAVAILABLE — {error}</p> : null}
     {decision ? <>
       <section className="fundamental-status" aria-label={`Long-term recommendation ${decision.recommendation}`}>
@@ -655,8 +672,8 @@ export function LongTermDecisionPanel({ symbol }) {
         {' Review and execute manually through Fidelity.'}</p> : null}
       <section className="thesis-review" aria-label="Recommendation Human Save Review"><div><strong>Recommendation Human Save Review</strong>
         <p>Save the immutable decision-time evidence for later simulated performance evaluation. This does not record an actual Fidelity investment.</p>
-        <small>{history.length} saved recommendation record{history.length === 1 ? '' : 's'} for {symbol}.</small></div>
-        <button type="button" disabled={loading || !canReview} onClick={() => setConfirming(true)}>Save Recommendation Review</button>
+        {historyStatus === 'available' ? <small>{history.length} saved recommendation record{history.length === 1 ? '' : 's'} for {symbol}.</small> : null}</div>
+        <button type="button" disabled={busy || !canReview} onClick={() => setConfirming(true)}>Save Recommendation Review</button>
       </section>
       {saveStatus ? <p role="status">{saveStatus}</p> : null}
       {confirming && canReview ? <div className="thesis-review-dialog" role="dialog" aria-modal="true" aria-labelledby="recommendation-review-title">
@@ -666,15 +683,19 @@ export function LongTermDecisionPanel({ symbol }) {
         <div><button type="button" onClick={saveReview}>Confirm Save Review</button><button type="button" onClick={() => setConfirming(false)}>Cancel</button></div>
       </div> : null}
       <p className="research-boundary"><strong>Authority boundary:</strong> deterministic eligibility only; AI override disabled; human review required; recommendation authority disabled; no broker connected; live broker execution NEVER.</p>
-      <button type="button" disabled={loading || (confirming && canReview)} onClick={evaluate}>{loading ? 'Saving recommendation review…' : 'Refresh long-term evidence'}</button>
+      <button type="button" disabled={busy || (confirming && canReview)} onClick={evaluate}>{loading ? 'Saving recommendation review…' : 'Refresh long-term evidence'}</button>
     </> : null}
-    {historyError ? <p role="status">Recommendation history is unavailable. Evaluate again to retry the history read.</p> : null}
-    {history.length ? <details><summary>Saved recommendations for {symbol}</summary>
-      <ul>{history.map((record) => <li key={record.id}><strong>{record.payload?.evidence?.decision?.recommendation ?? 'Unavailable'}</strong>
+    <details><summary>Saved recommendations for {symbol}</summary>
+      <button type="button" disabled={busy || (confirming && canReview)} onClick={loadHistory}>
+        {historyStatus === 'loading' ? 'Loading saved reviews…' : historyStatus === 'available' ? 'Refresh saved reviews' : 'Load saved reviews'}
+      </button>
+      {historyStatus === 'unavailable' ? <p role="status">Recommendation history is unavailable. Try loading saved reviews again.</p> : null}
+      {historyStatus === 'available' && !history.length ? <p role="status">No saved recommendation reviews for {symbol}.</p> : null}
+      {history.length ? <ul>{history.map((record) => <li key={record.id}><strong>{record.payload?.evidence?.decision?.recommendation ?? 'Unavailable'}</strong>
         {' · '}{timestamp(record.payload?.reviewedAt ?? record.created_at)} · Identified price {currency(record.payload?.evidence?.sources?.price?.value)}
         {record.payload?.evidence?.decision?.sizing?.proposedAmountUsd != null ? ` · ${currency(record.payload.evidence.decision.sizing.proposedAmountUsd)} proposed` : ''}
-        <ForwardPriceObservations symbol={symbol} record={record} /></li>)}</ul>
-    </details> : null}
+        <ForwardPriceObservations symbol={symbol} record={record} /></li>)}</ul> : null}
+    </details>
   </WorkspacePanel>
 }
 

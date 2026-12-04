@@ -28,6 +28,40 @@ afterEach(() => {
 })
 
 describe('long-term Decision Intelligence presentation', () => {
+  it('loads and retries saved recommendation history without evaluating or saving a current decision', async () => {
+    const evaluate = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockRejectedValue(new Error('quotes unavailable'))
+    const save = vi.spyOn(workspaceApiClient, 'saveLongTermRecommendationRecord').mockRejectedValue(new Error('unexpected save'))
+    const records = workspaceApiClient.getLongTermRecommendationRecords
+      .mockRejectedValueOnce(new Error('history unavailable'))
+      .mockResolvedValueOnce([{ id: 'saved-aapl', payload: { reviewedAt: '2026-11-27T15:00:00Z', evidence: {
+        decision: { recommendation: 'WAIT' }, sources: { price: { value: 190 } },
+      } } }])
+      .mockRejectedValueOnce(new Error('history refresh unavailable'))
+      .mockResolvedValueOnce([])
+    render()
+    const history = container.querySelector('details')
+    expect(history.querySelector('summary').textContent).toBe('Saved recommendations for AAPL')
+    act(() => history.querySelector('summary').click())
+    expect(records).not.toHaveBeenCalled()
+    const load = history.querySelector('button')
+    await act(async () => { load.click(); load.click() })
+    expect(records).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(history.textContent).toContain('Recommendation history is unavailable')
+    await act(async () => load.click())
+    expect(history.textContent).toContain('Identified price $190.00')
+    expect(history.textContent).toContain('Forward price observations')
+    expect(history.textContent).not.toContain('Recommendation history is unavailable')
+    expect(load.textContent.trim()).toBe('Refresh saved reviews')
+    await act(async () => load.click())
+    expect(history.textContent).toContain('Identified price $190.00')
+    expect(history.textContent).toContain('Recommendation history is unavailable')
+    await act(async () => load.click())
+    expect(history.textContent).toContain('No saved recommendation reviews for AAPL')
+    expect(history.textContent).not.toContain('Identified price $190.00')
+    expect(evaluate).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('loads only on explicit request and displays policy-gated WAIT without action controls', async () => {
     const request = vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'WAIT', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' },

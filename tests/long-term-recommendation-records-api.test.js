@@ -39,13 +39,17 @@ describe('long-term recommendation records API', () => {
     const configured = options()
     const handler = createLongTermRecommendationRecordsHandler(configured)
     expect((await handler({ ...event(), headers: {} })).statusCode).toBe(401)
+    expect((await handler(event({ query: { organizationId: 'other-org' } }))).statusCode).toBe(403)
     const response = await handler(event())
     expect(response.statusCode).toBe(200)
     expect(JSON.parse(response.body).data).toMatchObject({ symbol: 'AAPL', accountId: 'fidelity-roth-ira', readOnly: true,
       simulatedPerformanceOnly: true, actualOwnerInvestment: false, records: [] })
-    expect(configured.recommendationRepository.listHistory).toHaveBeenCalledWith({ symbol: 'AAPL', scope: expect.objectContaining({
+    expect(configured.recommendationRepository.listHistory).toHaveBeenCalledExactlyOnceWith({ symbol: 'AAPL', scope: expect.objectContaining({
       organizationId: 'org-a', userId: 'local-development:local-operator', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }), limit: undefined })
     expect(configured.decisionComposer).not.toHaveBeenCalled()
+    expect(configured.marketDataService.getQuote).not.toHaveBeenCalled()
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.recommendationRepository.saveReviewed).not.toHaveBeenCalled()
   })
 
   it('regenerates eligible evidence server-side and appends only after exact Save Review', async () => {
