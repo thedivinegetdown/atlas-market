@@ -4,6 +4,7 @@ import { buildLongTermPortfolioOverview } from '../../lib/discovery/longTermPort
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer, createLongTermQuoteReader } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermFundDecision, validateAccountContext } from '../../lib/intelligence/longTermDecisionIntelligence.js'
+import { getOtherHoldingsValue } from '../../lib/intelligence/longTermPortfolioPricing.js'
 import { getLongTermQuoteDeadline } from '../../lib/intelligence/longTermQuoteDeadline.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
@@ -34,7 +35,9 @@ function suppliedLiquidityEvidence(quote) {
 function portfolioCompatibility(accountContext, decision) {
   const available = accountContext?.decisionDomain === DECISION_DOMAIN && accountContext?.accountId === ACCOUNT_ID && Array.isArray(accountContext?.holdings)
   const supportsPosition = decision?.recommendation === 'ADD' || (decision?.recommendation === 'BUY' && !!decision.portfolioPricing)
-  const compatible = available && (accountContext.holdings.length === 0 || (supportsPosition
+  const waitHasPortfolioPricing = decision?.recommendation === 'WAIT'
+    && getOtherHoldingsValue(decision.symbol, accountContext?.holdings, decision.portfolioPricing) !== null
+  const compatible = available && (accountContext.holdings.length === 0 || waitHasPortfolioPricing || (supportsPosition
     && decision.sizing?.status === 'OWNER_REPORTED_CONTEXT' && Number.isFinite(decision.sizing.afterIssuerAllocationPercent)))
   return Object.freeze({ status: available ? 'AVAILABLE' : 'UNAVAILABLE', compatible,
     reason: compatible ? 'the approved decision policy has sufficient allocation evidence' : 'current holding values and Roth IRA context are required' })

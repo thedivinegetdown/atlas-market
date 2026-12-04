@@ -495,6 +495,11 @@ Offline release-preparation coverage sends fixture responses through the product
 - A rate limit or timeout returns completed candidates and leaves the next offset at the interrupted issuer. The Dashboard counts completed checks, keeps previously returned evidence and shows where to resume. It pauses Owner-triggered evaluation and screening from the same panel for at least 60 seconds or the longer SEC Retry-After, then waits for an explicit click. The server retains its existing per-instance pacing and the two-issuer batch limit.
 - All 53 focused tests passed across six suites. An offline SEC-shaped 429 passed through the real client, normalization and screening path with the retry interval intact. Tests verified that a timeout preserves the earlier completed issuer, that ETF evidence remains independent, and that the Dashboard resumes at the same symbol without automatic retries. Targeted lint, an isolated production build and the performance budget passed. The checkpoint is the commit introducing this entry.
 
+### Preserve evidence-backed WAIT reviews in discovery
+
+- The Dashboard can show the policy's WAIT for an unheld company when every other holding in the scoped Roth IRA has a current mark. The discovery route verifies the same companion holdings used by sizing. The review can explain the entry-price constraint without generating purchase terms. Missing, incompatible or expired evidence continues to block the result.
+- The regression exercises the real pricing and long-term action policy through the authenticated discovery route with a synthetic portfolio. The same company moves from a supported WAIT to insufficient evidence after the VTI mark is removed. All 56 focused tests passed across six suites. Targeted lint, the API controls inventory, and an isolated production build passed. The checkpoint is the commit introducing this entry.
+
 ## Next bounded actions
 
 1. Continue from the fully locally qualified Integrated Owner recommendation review checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

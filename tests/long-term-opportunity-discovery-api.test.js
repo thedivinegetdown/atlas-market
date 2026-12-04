@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createLongTermOpportunityDiscoveryHandler } from '../netlify/functions/long-term-opportunity-discovery.js'
+import { evaluateLongTermActionPolicy } from '../lib/intelligence/longTermActionPolicy.js'
+import { validatePortfolioMark } from '../lib/intelligence/longTermDecisionIntelligence.js'
+import { buildLongTermPortfolioPricing } from '../lib/intelligence/longTermPortfolioPricing.js'
 import { getFundamentalIssuerRecord } from '../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 
@@ -214,6 +217,46 @@ describe('long-term opportunity discovery API', () => {
     expect(discovery.qualified).toEqual([])
     expect(discovery.blocked[0]).toMatchObject({ symbol: 'AAPL', rankingScore: null })
     expect(discovery.blocked[0].blockers.map((item) => item.stage)).toEqual(['riskLiquidity', 'portfolioCompatibility'])
+  })
+
+  it('preserves a policy WAIT with all scoped holding marks and withholds it when a mark is missing', async () => {
+    const now = '2026-11-29T12:00:00Z'
+    const snapshot = { ...composed('AAPL').accountContext, asOfDate: '2026-11-29', cashUsd: 120,
+      holdings: [{ symbol: 'MSFT', quantity: 0.2 }, { symbol: 'VTI', quantity: 0.2 }],
+      evidenceClassification: 'OWNER_REPORTED_UNVERIFIED', boundaries: { brokerageConnected: false, liveBrokerExecution: 'NEVER' } }
+    const mark = { asOf: now, source: 'fixture-provider', currency: 'USD', dataStatus: 'LIVE' }
+    const msft = { ...mark, symbol: 'MSFT', mic: 'XNAS', value: 400 }
+    const vti = { ...mark, symbol: 'VTI', mic: 'ARCX', value: 320 }
+    let portfolioMarks = { MSFT: msft, VTI: vti }
+    const decisionComposer = vi.fn(async ({ symbol, accountRecord }) => {
+      const candidate = composed(symbol, 'WAIT')
+      const accountContext = accountRecord.payload.snapshot
+      const portfolioPricing = buildLongTermPortfolioPricing({ symbol, holdings: accountContext.holdings, marks: portfolioMarks,
+        targetAsOf: now, generatedAt: now, validateMark: validatePortfolioMark })
+      const instrumentIdentity = { currency: 'USD', mic: 'XNAS' }
+      const priceEvidence = { ...candidate.priceEvidence, price: 170, instrumentIdentity,
+        provenance: { ...candidate.priceEvidence.provenance, fallbackUsed: false } }
+      const action = evaluateLongTermActionPolicy({ eligibility: { symbol, recommendation: 'WAIT', evidenceQuality: { completeness: '6/6' } },
+        valuation: candidate.valuation, priceEvidence, accountContext, additionalHolding: portfolioPricing })
+      return { ...candidate, priceEvidence, quote: { ...candidate.quote, price: 170, instrumentIdentity }, accountContext, intelligence: { ...candidate.intelligence,
+        price: { ...mark, value: 170, mic: 'XNAS', expiresAt: '2026-11-29T12:01:30Z' }, portfolioPricing,
+        recommendation: action.recommendation, recommendationEligibility: action.eligibility, sizing: action.sizing, actionReasons: action.reasons } }
+    })
+    const configured = options({ decisionComposer })
+    configured.accountContextRepository.getLatest.mockResolvedValue({ payload: { snapshot } })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const response = await handler(event())
+    expect(response.statusCode).toBe(200)
+    const discovery = JSON.parse(response.body).data.longTermOpportunityDiscovery
+    expect(discovery.qualified).toEqual([])
+    expect(discovery.watch).toMatchObject([{ symbol: 'AAPL', recommendation: 'WAIT', proposedPlan: null,
+      summary: { reasons: ['The price exceeds the entry ceiling for a 25% margin of safety.'] }, blockers: [] }])
+
+    portfolioMarks = { MSFT: msft }
+    const incomplete = JSON.parse((await handler(event())).body).data.longTermOpportunityDiscovery
+    expect(incomplete.watch).toEqual([])
+    expect(incomplete.blocked).toMatchObject([{ symbol: 'AAPL', recommendation: 'INSUFFICIENT_EVIDENCE', proposedPlan: null,
+      blockers: expect.arrayContaining([expect.objectContaining({ stage: 'portfolioCompatibility' })]) }])
   })
 
   it('includes a scoped held-company sale review without treating it as a ranked purchase', async () => {
