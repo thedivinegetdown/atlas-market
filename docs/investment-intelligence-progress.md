@@ -532,6 +532,13 @@ Offline release-preparation coverage sends fixture responses through the product
 - Built 289 Netlify functions locally in the isolated, ignored `.netlify/local-release-package-81942c9da76e4e52bf8bc858715b3a43` directory. Verified the research, discovery, decisions and saved-record functions and the qualified frontend entry checksum. The package separates the previously staged test database migration artifact from the intended production upload.
 - Production Functions metadata showed the existing database, Netlify Identity and Twelve Data settings. `SEC_USER_AGENT` was absent at both project and shared scope. Production configuration approval was requested for that single SEC setting using the previously supplied contact. Production upload is pending that approval and scoped configuration. No provider requests, hosting mutations or production storage writes were made in this preflight.
 
+### Production publication, December 4, 2026
+
+- The Owner approved the missing SEC identification setting. Netlify stores `SEC_USER_AGENT` as a project secret with a value only in the production context. The plan applies the secret across Builds, Functions and Runtime.
+- Published application candidate `c1eba0829609bd23764529858f99e657218f21fa` to the existing Atlas site as Netlify deploy `6b130bc7f668fdc2e753843f` at 18:56 UTC. The isolated release package verified all 289 function archives, and Netlify completed with no pending files or functions. The previous restore reference is `6adf9588ae09aeb3655f6dc6`. No push, migrations, production record writes or private preview changes accompanied this publication.
+- The live homepage and `/research/AAPL` returned HTTP 200 and reference the qualified bundle. The deployed bundle matched SHA-256 `14b62850df9349bc66b3cf54e6032eb97a197c999b78d0545650ee8a80091f24`. Unauthenticated requests to Fundamental Evidence, long-term opportunity discovery and recommendation records each returned HTTP 401 with the authentication-required error. These checks establish publication and session gating. Signed-in Owner workflows, current provider evidence and Save Review are separate acceptance checks.
+- The protected checkout still has HEAD `f1c5faa1593b8ed9c9d1051b5d8ba2b46a3be6f0` and its same 70 status entries, verified by the unchanged status inventory checksum.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.
