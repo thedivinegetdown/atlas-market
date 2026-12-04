@@ -144,15 +144,15 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
   })
 
   it('expires VTI proposals when fund holdings age out while the quote is still current', async () => {
-    let now = '2026-12-29T23:59:55.000Z'
+    let now = '2027-01-28T23:59:55.000Z'
     const currentQuote = quote({ provenance: { ...quote().provenance, observedAt: now } })
     const configured = { ...configuration({ now, marketQuote: currentQuote }), clock: () => now }
     const evaluate = createLongTermDecisionIntelligenceHandler(configured)
     const result = body(await evaluate(request()))
     expect(result.longTermDecisionIntelligence).toMatchObject({ recommendation: 'BUY',
-      researchExpiresAt: '2026-12-29T23:59:59.999Z', price: { expiresAt: '2026-12-30T00:01:25.000Z' } })
-    expect(getLongTermQuoteDeadline(result.longTermDecisionIntelligence)).toBe(Date.parse('2026-12-29T23:59:59.999Z'))
-    now = '2026-12-30T00:00:00.000Z'
+      researchExpiresAt: '2027-01-28T23:59:59.999Z', price: { expiresAt: '2027-01-29T00:01:25.000Z' } })
+    expect(getLongTermQuoteDeadline(result.longTermDecisionIntelligence)).toBe(Date.parse('2027-01-28T23:59:59.999Z'))
+    now = '2027-01-29T00:00:00.000Z'
     const records = { saveReviewed: vi.fn() }
     const save = createLongTermRecommendationRecordsHandler({ ...configured, recommendationRepository: records })
     const response = await save({ httpMethod: 'POST', headers: { authorization: 'Bearer fixture-token', 'content-type': 'application/json',

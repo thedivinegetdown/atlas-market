@@ -111,6 +111,8 @@ describe('Owner Fundamental Evidence presentation', () => {
   })
 
   it('renders ETF-specific evidence while skipping company research and decision surfaces', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T21:51:00.000Z'))
     vi.spyOn(workspaceApiClient, 'getResearchHistory').mockResolvedValue({})
     vi.spyOn(workspaceApiClient, 'getGovernedReviewPreparationStatus').mockResolvedValue({})
     const companyResearch = vi.spyOn(workspaceApiClient, 'getFundamentalResearchEvidence').mockResolvedValue({})
@@ -124,9 +126,9 @@ describe('Owner Fundamental Evidence presentation', () => {
     expect(panel.querySelector('a[href="/research/VTI"]')).not.toBeNull()
     const overlap = [...panel.querySelectorAll('table')].find((table) => table.caption?.textContent === 'Weights of shared disclosed holdings')
     expect(overlap.textContent).toContain('QQQ · 2026-11-03')
-    expect(overlap.textContent).toContain('VTI · 2026-08-31')
+    expect(overlap.textContent).toContain('VTI · 2026-09-30')
     const apple = [...overlap.tBodies[0].rows].find((row) => row.cells[0].textContent === 'AAPL')
-    expect([...apple.cells].map((cell) => cell.textContent)).toEqual(['AAPL', '8.13%', '6.30%'])
+    expect([...apple.cells].map((cell) => cell.textContent)).toEqual(['AAPL', '8.13%', '6.64%'])
     expect(container.querySelector('#valuation-evidence')).toBeNull()
     expect(container.querySelector('#long-term-decision-intelligence')).toBeNull()
     expect(workspaceApiClient.getResearchHistory).toHaveBeenCalledOnce()
@@ -203,5 +205,17 @@ describe('Owner Fundamental Evidence presentation', () => {
         sharedHoldings: expect.arrayContaining([{ symbol: 'AAPL', weightPercent: 6.3, otherWeightPercent: 8.13 }]) } })
     expect(getFundResearchEvidence('VOO')).toBeNull()
     expect(() => assertNotProvisionalEvidence({ quote: fund })).toThrow(/Fund Research/)
+  })
+
+  it('uses the SEC-filed VTI holdings only from their review and retains the prior snapshot for older evaluations', () => {
+    const before = getFundResearchEvidence('VTI', '2026-12-04T21:50:30.999Z')
+    const after = getFundResearchEvidence('VTI', '2026-12-04T21:50:31.000Z')
+    expect(before.holdings.asOfDate).toBe('2026-08-31')
+    expect(after.holdings).toMatchObject({ asOfDate: '2026-09-30', coverage: 'DISCLOSED_TOP_HOLDINGS',
+      sourceUrl: 'https://www.sec.gov/Archives/edgar/data/36405/000003640526000663/vg_morntotalstockmkt.htm' })
+    expect(after.holdings.holdings.map(({ symbol, weightPercent }) => [symbol, weightPercent]))
+      .toEqual([['NVDA', 7.15], ['AAPL', 6.64], ['MSFT', 5.2], ['AMZN', 3.31]])
+    expect(after).toMatchObject({ shownWeightPercent: 22.3, holdingsFreshness: { status: 'AGING', usableThrough: '2027-01-28T23:59:59.999Z' },
+      overlap: { otherAsOfDate: '2026-11-03', fullOverlapPercent: null } })
   })
 })

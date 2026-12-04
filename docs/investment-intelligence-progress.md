@@ -630,6 +630,12 @@ Offline release-preparation coverage sends fixture responses through the product
 - The client requires the requested cutoff and historical marker in both replies and rejects current forward-evidence state in historical replies. The page identifies incomplete history and displays unavailable drawdown as such. No current strategy, portfolio, or execution settings changed.
 - Seven focused suites passed 64 tests. Mounted regression coverage traverses the real workspace API client, including shared query bounds, stale response rejection, returning to latest, and an older server that does not honor the date. Targeted lint, API controls, isolated production build and performance budget passed. This is a local checkpoint, separate from hosted Owner acceptance.
 
+### Refresh VTI holdings evidence from the SEC-filed schedule
+
+- The local candidate uses the Vanguard Schedule of Investments dated September 30, 2026 from the recorded review time on December 4, 2026 at 21:50:31 UTC. The existing August 31 snapshot still applies to earlier evaluations. The filed holding values divided by the net assets in the same schedule produce the displayed weights. The four retained positions are NVDA 7.15%, AAPL 6.64%, MSFT 5.20%, and AMZN 3.31%. Atlas displays these as a partial disclosure. Full VTI and QQQ overlap remains unavailable. [Vanguard SEC-filed schedule](https://www.sec.gov/Archives/edgar/data/36405/000003640526000663/vg_morntotalstockmkt.htm)
+- Research screening and new saved recommendation evidence carry the selected holdings source URL and reporting date. The existing 120-day policy makes the new holdings snapshot usable through January 28, 2027 UTC. It still withdraws actionable terms and blocks Save Review on expiration, including with a current quote. Fee evidence, account and price gates, source isolation, and human approval are preserved.
+- Seven focused suites passed 82 tests. Targeted lint, API controls, isolated production build and performance budget passed. No live quote request, provider activation, or production deployment occurred. The protected original checkout retained its original HEAD and 70-entry inventory.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.
