@@ -74,7 +74,9 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       const initial = evidence?.sources?.price
       const providerIdentity = fundAllocation ? null : getLongTermCompanyProviderIdentity(validation.symbol)
       const quote = providerIdentity?.compatibleMics.includes(initial?.mic) && initial?.currency === 'USD'
-        ? toLongTermCompanyPriceEvidence(await marketDataService.getQuote(validation.symbol, { providerIdentity })) : null
+        ? toLongTermCompanyPriceEvidence(await marketDataService.getQuote(validation.symbol, {
+          providerIdentity: { ...providerIdentity, compatibleMics: [initial.mic] },
+        })) : null
       const targetMark = fundAllocation ? await acquireLongTermVtiMark({ marketDataService, clock })
         : validatePrice(validation.symbol, quote, clock()) ? { symbol: quote.symbol, value: quote.price, source: quote.provenance.provider,
           dataStatus: quote.provenance.dataStatus, asOf: quote.provenance.asOf, mic: quote.instrumentIdentity.mic,

@@ -98,7 +98,7 @@ describe('long-term Decision Intelligence API', () => {
   })
 
   it('accepts binding from the real quote adapter and rejects currency and listing mismatches', async () => {
-    const quote = { symbol: 'AAPL', exchange: 'NASDAQ', mic_code: 'XNAS', currency: 'USD',
+    const quote = { symbol: 'AAPL', exchange: 'NASDAQ', mic_code: 'XNGS', currency: 'USD',
       close: String(valuation.intrinsicValueRange.base * 0.7), timestamp: Date.parse(RETRIEVED_AT) / 1000 }
     const fetch = vi.fn()
       .mockImplementationOnce(async () => Response.json(quote))
@@ -111,7 +111,7 @@ describe('long-term Decision Intelligence API', () => {
       const marketDataService = createMarketDataService({ twelveDataApiKey: 'fixture', finnhubApiKey: '', logger: { info: vi.fn(), warn: vi.fn() } })
       const handler = createLongTermDecisionIntelligenceHandler(options({ marketDataService }))
       const decision = async () => JSON.parse((await handler(event())).body).data.longTermDecisionIntelligence
-      expect(await decision()).toMatchObject({ recommendation: 'BUY', price: { currency: 'USD', mic: 'XNAS', source: 'twelvedata' } })
+      expect(await decision()).toMatchObject({ recommendation: 'BUY', price: { currency: 'USD', mic: 'XNGS', source: 'twelvedata' } })
       for (const reason of ['The quote currency could not be verified as USD.', 'The provider quote could not be matched to the verified listing.']) {
         expect(await decision()).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
           missingEvidence: [expect.objectContaining({ key: 'currentPrice', reason })],
@@ -119,7 +119,7 @@ describe('long-term Decision Intelligence API', () => {
       }
       expect(fetch).toHaveBeenCalledTimes(3)
       const url = new URL(fetch.mock.calls[0][0])
-      expect([url.searchParams.get('exchange'), url.searchParams.get('mic_code')]).toEqual(['NASDAQ', 'XNAS'])
+      expect([url.searchParams.get('exchange'), url.searchParams.get('mic_code')]).toEqual(['NASDAQ', 'XNGS'])
     } finally {
       vi.unstubAllGlobals()
       vi.useRealTimers()
@@ -323,7 +323,7 @@ describe('long-term Decision Intelligence API', () => {
     expect((await compose(input)).intelligence).toMatchObject({
       recommendation: 'BUY', portfolioPricing: { marketValueUsd: 100, fundLookthroughIncluded: false },
     })
-    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] } })
+    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNGS', 'XNAS'] } })
     expect((await compose({ ...input, portfolioMark: { ...input.portfolioMark, mic: 'XNAS' } })).intelligence)
       .toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { status: 'WITHHELD' } })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'AAPL'])

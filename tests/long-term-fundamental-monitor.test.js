@@ -319,7 +319,7 @@ describe('long-term fundamental monitoring', () => {
     expect(JSON.parse(initial.body).data).toMatchObject({ notificationStatus: 'created', monitoring: { status: 'ABOVE_LIMIT',
       allocation: { currentPercent: 50, limitPercent: 25 }, price: { source: 'test-feed', asOf: ALLOCATION_TIME },
       boundaries: { humanReviewRequired: true, automaticExecution: false, liveBrokerExecution: 'NEVER' } } })
-    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] } })
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNGS', 'XNAS'] } })
     expect(JSON.parse((await handler(concentrationEvent())).body).data.notificationStatus).toBe('duplicate')
     expect(configured.notificationRepository.create).toHaveBeenCalledWith(expect.objectContaining({
       title: 'AAPL concentration above limit', sourceEventReference: { eventType: 'COMPANY_CONCENTRATION_ABOVE_LIMIT', id: 'reviewed-roth-snapshot' },
@@ -404,7 +404,7 @@ describe('long-term fundamental monitoring', () => {
     })
     expect(configured.fundamentalService.read).toHaveBeenCalledExactlyOnceWith('AAPL')
     expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', expect.objectContaining({
-      providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] },
+      providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNGS', 'XNAS'] },
     }))
     expect(JSON.parse((await handler(request)).body).data.notificationStatus).toBe('duplicate')
     const alerts = configured.notificationRepository.create.mock.calls.map(([alert]) => alert)

@@ -145,15 +145,18 @@ describe('long-term recommendation records API', () => {
     expect((await createLongTermRecommendationRecordsHandler(options())(event({ method: 'DELETE' }))).statusCode).toBe(405)
   })
 
-  it('captures a later quote only after scoped lookup and explicit Owner authorization', async () => {
+  it.each(['XNAS', 'XNGS'])('captures a later %s quote only after a scoped, explicit Owner request', async (mic) => {
     const observedAt = '2026-11-30T20:00:10Z'
-    const record = { id: RECORD_ID, payload: { evidence: buildLongTermRecommendationEvidence({ composed: composed(), accountRecord }) } }
+    const originalDecision = composed()
+    originalDecision.intelligence.price.mic = mic
+    const record = { id: RECORD_ID, payload: { evidence: buildLongTermRecommendationEvidence({ composed: originalDecision, accountRecord }) } }
     const configured = options({ clock: () => observedAt, recommendationRepository: {
       findReviewed: vi.fn(async () => record), listObservations: vi.fn(async () => []),
       saveObservation: vi.fn(async ({ observation }) => ({ record: { id: 'observation-1', payload: { observation } } })),
     } })
-    configured.marketDataService.getQuote.mockResolvedValue({ symbol: 'AAPL', price: 147, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
-      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt, fallbackUsed: false } })
+    const laterQuote = { symbol: 'AAPL', price: 147, instrumentIdentity: { mic, currency: 'USD' },
+      provenance: { provider: 'fixture-provider', dataStatus: 'LIVE', observedAt, fallbackUsed: false } }
+    configured.marketDataService.getQuote.mockResolvedValue(laterQuote)
     const handler = createLongTermRecommendationRecordsHandler(configured)
     const body = { organizationId: 'org-a', operation: 'observe', symbol: 'AAPL', recordId: RECORD_ID, observationConfirmed: true }
     const read = await handler(event({ query: { recordId: RECORD_ID } }))
@@ -164,7 +167,7 @@ describe('long-term recommendation records API', () => {
     const { observation } = JSON.parse(response.body).data
     expect(observation.status).toBe('TARGET_ONLY')
     expect(observation.targetReturnPercent).toBeCloseTo(5)
-    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNAS'] } })
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: [mic] } })
     expect(configured.recommendationRepository.findReviewed).toHaveBeenLastCalledWith({ recordId: RECORD_ID, symbol: 'AAPL',
       scope: expect.objectContaining({ organizationId: 'org-a', userId: 'local-development:local-operator', accountId: 'fidelity-roth-ira' }) })
     expect(configured.recommendationRepository.saveObservation).toHaveBeenCalledOnce()
@@ -183,6 +186,11 @@ describe('long-term recommendation records API', () => {
     const legacy = await handler(event({ method: 'POST', body }))
     expect(JSON.parse(legacy.body).data).toMatchObject({ savedObservation: null, observation: { reason: 'decision_time_quote_identity_required' } })
     expect(configured.marketDataService.getQuote).toHaveBeenCalledTimes(1)
+
+    configured.marketDataService.getQuote.mockResolvedValueOnce({ ...laterQuote,
+      instrumentIdentity: { ...laterQuote.instrumentIdentity, mic: mic === 'XNAS' ? 'XNGS' : 'XNAS' } })
+    const mismatched = await handler(event({ method: 'POST', body }))
+    expect(JSON.parse(mismatched.body).data).toMatchObject({ savedObservation: null, observation: { reason: 'qualified_forward_target_quote_required' } })
     expect(configured.recommendationRepository.saveObservation).toHaveBeenCalledTimes(1)
   })
 })

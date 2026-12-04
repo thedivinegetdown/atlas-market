@@ -68,15 +68,17 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     vi.setSystemTime(new Date(NOW))
     const quotes = {
       VTI: { exchange: 'NYSE ARCA', mic_code: 'ARCX', currency: 'USD', close: '320', last_quote_at: '2026-11-29T18:59:57Z' },
-      AAPL: { exchange: 'NASDAQ', mic_code: 'XNAS', currency: 'USD', close: '200', last_quote_at: '2026-11-29T18:59:15Z' },
-      MSFT: { exchange: 'NASDAQ', mic_code: 'XNAS', currency: scenario === 'foreign currency' ? 'CAD' : 'USD', close: '400', last_quote_at: '2026-11-29T18:59:50Z' },
+      AAPL: { exchange: 'NASDAQ', mic_code: 'XNGS', currency: 'USD', close: '200', last_quote_at: '2026-11-29T18:59:15Z' },
+      MSFT: { exchange: 'NASDAQ', mic_code: 'XNGS', currency: scenario === 'foreign currency' ? 'CAD' : 'USD', close: '400', last_quote_at: '2026-11-29T18:59:50Z' },
     }
     const requested = []
     vi.stubGlobal('fetch', vi.fn(async (url) => {
       const { hostname, pathname, searchParams } = new URL(url)
       const symbol = searchParams.get('symbol')
-      requested.push({ hostname, pathname, symbol, mic: searchParams.get('mic_code') })
-      return { ok: true, status: 200, json: async () => ({ symbol, ...quotes[symbol] }) }
+      const mic = searchParams.get('mic_code')
+      requested.push({ hostname, pathname, symbol, mic })
+      if (mic !== quotes[symbol]?.mic_code) return Response.json({ status: 'error', code: 404 }, { status: 404 })
+      return Response.json({ symbol, ...quotes[symbol] })
     }))
     try {
       const configured = configuration({ target: 50, cashUsd: 120,
@@ -94,16 +96,17 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
       }
       expect(requested).toEqual([
         { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'VTI', mic: 'ARCX' },
-        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'AAPL', mic: 'XNAS' },
-        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'MSFT', mic: 'XNAS' },
+        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'AAPL', mic: 'XNGS' },
+        { hostname: 'api.twelvedata.com', pathname: '/quote', symbol: 'MSFT', mic: 'XNGS' },
       ])
       if (scenario === 'foreign currency') {
         expect(decision).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', portfolioPricing: null,
           sizing: { proposedAmountUsd: null }, missingEvidence: expect.arrayContaining([expect.objectContaining({ key: 'pricedPortfolio' })]) })
       } else {
         expect(decision).toMatchObject({ recommendation: 'ADD', price: { mic: 'ARCX', currency: 'USD', source: 'twelvedata' },
-          portfolioPricing: { marketValueUsd: 130 },
-          sizing: { proposedAmountUsd: 29.76, proposedShareQuantity: 0.093, limitPriceUsd: 320 } })
+          portfolioPricing: { marketValueUsd: 130, positions: [
+            { symbol: 'AAPL', mark: { mic: 'XNGS' } }, { symbol: 'MSFT', mark: { mic: 'XNGS' } },
+          ] }, sizing: { proposedAmountUsd: 29.76, proposedShareQuantity: 0.093, limitPriceUsd: 320 } })
         expect(decision.fundAllocation.currentPercent).toBeCloseTo(64 / 314 * 100)
         expect(getLongTermQuoteDeadline(decision)).toBe(Date.parse('2026-11-29T19:00:45Z'))
         expect(recommendationReview.eligibility).toBe('ELIGIBLE_FOR_HUMAN_SAVE_REVIEW')
