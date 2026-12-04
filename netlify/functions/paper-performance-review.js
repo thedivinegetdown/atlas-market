@@ -1,3 +1,4 @@
+import { summarizePaperRiskMultiples } from '../../lib/analytics/decisionQualityMonitor.js'
 import { reviewPaperPerformance } from '../../lib/analytics/paperPerformanceReview.js'
 import { buildForwardObservationStatus } from '../../lib/opportunities/forwardTest/forwardObservationEngine.js'
 import { resolveCanonicalPaperEvidenceRepository } from '../../lib/opportunities/persistence/canonicalPaperEvidenceRepository.js'
@@ -29,9 +30,12 @@ export function createPaperPerformanceReviewHandler({ ledgerRepository: provided
     const { asOf, measurement } = await readPaperPerformanceMeasurement({ context, repository,
       ledgerRepository: providedLedgerRepository, env, asOf: query.asOf })
     const review = reviewPaperPerformance(measurement.outcomes, { asOf, cohortIsolation: true, equityChronology: measurement.equityChronology })
+    const reconciledOutcomes = review.cohortIsolation.status === 'COMPATIBLE'
+      ? measurement.comparableOutcomes.filter(({ pnlReconciliation }) => pnlReconciliation.status === 'RECONCILED') : []
+    const rNormalized = summarizePaperRiskMultiples(reconciledOutcomes, review.sample.completedTrades)
     const outcomeContract = { version: measurement.version, excludedOutcomes: measurement.excludedOutcomes,
       equityChronology: measurement.equityChronology, boundaries: measurement.boundaries }
-    if (asOf) return { ...review, history: measurement.history, outcomeContract, forwardObservation: null }
+    if (asOf) return { ...review, rNormalized, history: measurement.history, outcomeContract, forwardObservation: null }
     const evidenceRepository = opportunityRepository ?? (env.NODE_ENV === 'test' ? null : resolveCanonicalPaperEvidenceRepository({ persistenceRepository: repository, env }))
     const observation = evidenceRepository ? await evidenceRepository.getForwardObservationManifest({ ...context, experimentId: 'EDGE.2' }) : null
     const activation = evaluateEdge2Activation(evidenceRepository ? await evidenceRepository.getEdge2ActivationManifest?.(context) : null, { accountId })
@@ -40,6 +44,7 @@ export function createPaperPerformanceReviewHandler({ ledgerRepository: provided
     const cohortReview = reviewPaperPerformance(cohortOutcomes, { asOf: review.asOf, cohortIsolation: true, equityChronology: measurement.equityChronology })
     return {
       ...review,
+      rNormalized,
       history: measurement.history,
       outcomeContract,
       forwardObservation: buildForwardObservationStatus({ manifest: observation?.manifest, manifestStatus: observation?.status, snapshots, outcomes: cohortOutcomes, performanceReview: cohortReview, experimentId: 'EDGE.2', activationDecision: activation }),

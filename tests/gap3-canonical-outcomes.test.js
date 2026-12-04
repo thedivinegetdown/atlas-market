@@ -173,9 +173,18 @@ describe('historical paper reports', () => {
     const { data } = JSON.parse(response.body)
     expect(data).toMatchObject({ asOf: at(10), sample: { completedTrades: 1 },
       history: { status: 'COMPLETE', returnedCount: 4, latest: false, asOf: at(10) }, forwardObservation: null })
+    if (createHandler === createPaperPerformanceReviewHandler) {
+      expect(data.rNormalized).toMatchObject({ status: 'AVAILABLE', validOutcomes: 1, metrics: { averageR: 4.85 } })
+      const latest = JSON.parse((await handler({ ...request, queryStringParameters: {
+        organizationId: 'org-a', accountId: 'paper-portfolio', asOf: at(12),
+      } })).body).data
+      expect(latest.cohortIsolation.status).toBe('INCOMPATIBLE')
+      expect(latest.rNormalized).toMatchObject({ status: 'UNAVAILABLE', metrics: null })
+      expect(readExecutionHistory).toHaveBeenCalledTimes(2)
+    } else expect(readExecutionHistory).toHaveBeenCalledOnce()
     expect(data.outcomeContract.equityChronology.points.map(({ executionId }) => executionId)).not.toContain('late-recording-close')
     expect(getForwardObservationManifest).not.toHaveBeenCalled()
-    expect(readExecutionHistory).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ accountId: 'paper-portfolio', userId: user.id,
+    expect(readExecutionHistory).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'paper-portfolio', userId: user.id,
       tenantContext: expect.objectContaining({ organizationId: 'org-a' }) }))
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDecisionQualityMonitor } from '../lib/analytics/decisionQualityMonitor.js'
+import { buildDecisionQualityMonitor, summarizePaperRiskMultiples } from '../lib/analytics/decisionQualityMonitor.js'
 
 function outcome(pnl, index, extra = {}) {
   const qualifiedTradePlan = extra.qualifiedTradePlan ?? { risk: { maximumPlannedLoss: 100 }, integrity: { strategyFingerprint: 'strategy-a', policyFingerprint: 'policy-a' } }
@@ -23,6 +23,9 @@ describe('decision quality monitor', () => {
   it('keeps R unavailable and trend conservative without complete immutable risk evidence', () => {
     const monitor = buildDecisionQualityMonitor({ outcomes: [outcome(100, 0, { qualifiedTradePlan: {}, immutablePlannedRisk: null })], generatedAt: '2026-08-27T00:00:00.000Z' })
     expect(monitor.status).toBe('INSUFFICIENT_SAMPLE'); expect(monitor.rNormalized.status).toBe('UNAVAILABLE'); expect(monitor.recentTrend).toBe('INSUFFICIENT_DATA')
+  })
+  it('withholds pooled R when one or more reviewed outcomes were excluded from normalization', () => {
+    expect(summarizePaperRiskMultiples([outcome(100, 0)], 2)).toMatchObject({ status: 'UNAVAILABLE', validOutcomes: 1, metrics: null })
   })
   it('does not silently merge incompatible fingerprints or mutate outcomes', () => {
     const outcomes = [outcome(50, 0), outcome(-20, 1, { qualifiedTradePlan: { risk: { maximumPlannedLoss: 100 }, integrity: { strategyFingerprint: 'strategy-b', policyFingerprint: 'policy-b' } } })]; const before = JSON.stringify(outcomes)

@@ -616,6 +616,14 @@ Offline release-preparation coverage sends fixture responses through the product
 - Historical views identify the cutoff and suppress account drawdown when timing or ledger coverage is incomplete. Current forward-evidence manifests are omitted from historical output. Requests without a cutoff keep the existing current paper review and governed forward-evidence boundary. Auth, tenant and paper account scope, scoring, execution, and storage are unchanged.
 - Six focused suites passed 126 tests with one opt-in PostgreSQL integration test skipped. Tests cover an execution recorded one millisecond after the cutoff, a later source timestamp, incomplete chronology, both authenticated routes, and latest forward-evidence behavior. Targeted lint and the API controls inventory passed.
 
+- A fresh isolated PostgreSQL instance verified both cutoff-aware handlers using the production ledger repository and synthetic identities. Native PostgreSQL timestamp precision preserved the one-millisecond recording boundary. A separate tenant, a late-recorded close and a later source-time close were excluded, and the historical equity points contained no later losses.
+- Combined application candidate `1dea8feb706856613a8a3adbc2254480299f9f3d` passed full release verification with 2,444 passing tests in 313 files and one skip. Configuration, API controls, lint, production build, performance budget, migration safety, sensitive-material scan and generated artifact checks all passed. Lint had 23 warnings within the 26-warning baseline.
+
+### Surface verified paper-risk multiples in Decision Quality
+
+- The existing Decision Quality panel now receives a risk-multiple summary from the tenant-scoped Paper Performance Review API. It compares reconciled net simulated P&L with immutable entry risk. Missing risk, unreconciled outcomes and mixed attribution prevent a pooled result. No raw ledger outcomes are added to the response. Historical reports derive the summary from the same cutoff-filtered ledger used for other performance figures.
+- The follow-on passed 129 focused tests across seven files with one opt-in PostgreSQL test skipped. Targeted lint, API controls, isolated production build and performance budget passed. The full qualification above applies to the preceding combined application candidate. No production deployment or records changed, and the protected original retains its HEAD and unchanged 70-entry inventory.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.
