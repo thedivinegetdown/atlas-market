@@ -573,6 +573,13 @@ Offline release-preparation coverage sends fixture responses through the product
 - Eight focused suites passed 86 tests, including scoped Save Review and recommendation history contracts. Targeted lint, the API controls inventory, isolated production build and performance budget passed. Local build entry: `index-CqNIe1P2.js`. Full qualification and authenticated validation are pending for this Dashboard checkpoint. The published quote repair remains live. No account inputs, provider requests, production records, configuration or deployments changed.
 - No approved local PostgreSQL listener or native tooling was available for a real isolated persistence round trip. Existing synthetic tests verify the read and write contracts. Hosted Save Review and reload remain open. The deferred private preview was left outside this checkpoint.
 
+### Production research Dashboard and authenticated verification, December 4, 2026
+
+- Published `00163326eb0220bc3caf1942d45ea925e7194bcc` as Netlify deployment `6b131cd4879061d9e39f47e4` at 20:04:40 UTC. The previous restore reference is `6b131873f6f600b41500b5b6`. The release reused all 289 verified backend bundles, including the live quote correction. The production entry and Dashboard chunk matched the qualified build. The research-screen endpoint returned authentication-required HTTP 401 without a session.
+- Full qualification passed with 2,425 tests across 313 files and one skip. Lint stayed at 23 warnings within the 26-warning baseline. API controls, production build, performance, migration safety, sensitive-material and artifact checks passed.
+- The signed-in Dashboard opened with screening first. One bounded, read-only screen completed two of 13 registered securities with no portfolio evaluation. Apple qualified and showed dated operating margin, free cash flow margin, revenue growth and debt-to-equity observations with SEC filing links. Microsoft remained SCREENED because fresh, complete annual evidence did not qualify. Both Research links were visible. At the 390 CSS pixel viewport, the result and expanded metrics fit without document-level horizontal overflow. The rest of the registered universe was outside this live check.
+- The Owner's account inputs stayed blank. No production records, hosting settings or original checkout files changed. Hosted Save Review persistence remains open for isolated testing.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.
