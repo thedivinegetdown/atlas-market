@@ -3,8 +3,10 @@ import { createLongTermOpportunityDiscoveryHandler } from '../netlify/functions/
 import { evaluateLongTermActionPolicy } from '../lib/intelligence/longTermActionPolicy.js'
 import { validatePortfolioMark } from '../lib/intelligence/longTermDecisionIntelligence.js'
 import { buildLongTermPortfolioPricing } from '../lib/intelligence/longTermPortfolioPricing.js'
-import { getFundamentalIssuerRecord } from '../lib/research/fundamentalIssuerRegistry.js'
+import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
+import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { microsoftEarningsPacket } from './fixtures/secMicrosoftEarningsFixture.js'
 
 const authentication = { authenticate: async () => ({ ok: true, user: { id: 'user-a', status: 'active' },
   session: { id: 'session-a', userId: 'user-a', status: 'active', expiresAt: '2099-01-01T00:00:00.000Z' } }) }
@@ -13,13 +15,12 @@ const event = (query = {}) => ({ httpMethod: 'GET', headers: { authorization: 'B
   queryStringParameters: { organizationId: 'org-a', symbols: 'AAPL', ...query } })
 
 function composed(symbol, recommendation = 'BUY') {
-  const issuer = getFundamentalIssuerRecord(symbol)
   const reviewFingerprint = `${symbol}-review-v1`
   const price = { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z',
     mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' }
-  return { fundamentalEvidence: { symbol, status: 'AVAILABLE', freshness: { status: 'FRESH' }, identity: { valid: true },
-    issuer: { symbol, cik: issuer.cik, name: issuer.issuer }, ratios: { operatingMargin: { value: 30 }, netMargin: { value: 20 },
-      freeCashFlowMargin: { value: 25 }, debtToEquity: { value: 1 } }, growth: { revenue: { value: 8 } } },
+  const fundamentalEvidence = symbol === 'AAPL' ? buildFundamentalEvidencePacket({ symbol, identity: APPLE_IDENTITY,
+    acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT }) : microsoftEarningsPacket({ complete: true })
+  return { fundamentalEvidence,
   filingDocumentEvidence: { status: 'AVAILABLE', issuer: { symbol }, boundaries: { untrustedExternalContent: true } },
   valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version, intrinsicValueRange: { base: 200 } },
   priceEvidence: { symbol, price: price.value, instrumentIdentity: { mic: price.mic, currency: price.currency },

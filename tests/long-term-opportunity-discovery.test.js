@@ -4,6 +4,7 @@ import { buildLongTermCapitalAlternatives } from '../lib/discovery/longTermCapit
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { microsoftEarningsPacket } from './fixtures/secMicrosoftEarningsFixture.js'
 
 const NOW = '2026-11-29T12:00:00Z'
 const screen = (input) => buildLongTermOpportunityDiscovery({ generatedAt: NOW, ...input })
@@ -35,9 +36,10 @@ function candidate(symbol, recommendation = 'BUY', overrides = {}) {
   const [cik, name] = identities[symbol] ?? ['0000000000', 'Unknown']
   const thesis = { reviewFingerprint: `${symbol}-review` }
   const price = { value: 140, source: 'fixture-feed', asOf: NOW, expiresAt: '2026-11-29T12:01:30Z', mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' }
-  return { symbol, fundamentalEvidence: { symbol, status: 'AVAILABLE', identity: { valid: true }, freshness: { status: 'FRESH' }, issuer: { symbol, cik, name },
-    ratios: { operatingMargin: { value: 30 }, netMargin: { value: 24 }, freeCashFlowMargin: { value: 26 }, debtToEquity: { value: 1.2 } },
-    growth: { revenue: { value: 8 } } }, filingDocumentEvidence: { status: 'AVAILABLE' },
+  const fundamentalEvidence = symbol === 'AAPL' ? buildFundamentalEvidencePacket({ symbol, identity: APPLE_IDENTITY,
+    acquisition: appleAcquisitionFixture(), generatedAt: RETRIEVED_AT }) : symbol === 'MSFT' ? microsoftEarningsPacket({ complete: true })
+      : { symbol, status: 'AVAILABLE', identity: { valid: true }, freshness: { status: 'FRESH' }, issuer: { symbol, cik, name } }
+  return { symbol, fundamentalEvidence, filingDocumentEvidence: { status: 'AVAILABLE' },
     valuation: { status: 'AVAILABLE', symbol, assumptionProfileVersion: getValuationAssumptions(symbol)?.version,
       intrinsicValueRange: { base: 200 } }, priceEvidence: { symbol, price: price.value, instrumentIdentity: { mic: price.mic, currency: price.currency },
       provenance: { dataStatus: 'LIVE', provider: price.source, asOf: price.asOf, fallbackUsed: false } },
@@ -169,6 +171,23 @@ describe('bounded long-term opportunity discovery', () => {
     expect(packet.growth.revenue).toBeDefined()
     expect(result.blocked).toEqual([])
     expect(result.qualified[0]).toMatchObject({ symbol: 'AAPL', scoreComponents: { financialQuality: 50 } })
+  })
+
+  it.each([
+    ['operatingMargin', (packet) => { packet.ratios.operatingMargin.accessionNumber = 'other-accession' }],
+    ['netMargin', (packet) => { packet.ratios.netMargin.sourceUrl = 'https://example.test/unverified' }],
+    ['freeCashFlowMargin', (packet) => { packet.ratios.freeCashFlowMargin.start = '2024-06-30' }],
+    ['revenueGrowth', (packet) => { packet.growth.revenue.derivation.inputs.prior.unit = 'CAD' }],
+    ['debtToEquity', (packet) => { packet.ratios.debtToEquity.derivation.inputs.denominator.end = '2024-12-31' }],
+  ])('withholds ranking when %s has incompatible financial evidence', (key, alter) => {
+    const entry = candidate('AAPL')
+    entry.fundamentalEvidence = structuredClone(entry.fundamentalEvidence)
+    alter(entry.fundamentalEvidence)
+    const result = screen({ candidates: [entry] })
+    expect(result.qualified).toEqual([])
+    expect(result.blocked[0]).toMatchObject({ rankingScore: null, proposedPlan: null, scoreComponents: {
+      financialQuality: null, financialMetrics: expect.arrayContaining([expect.objectContaining({ key, value: null })]),
+    }, blockers: [expect.objectContaining({ stage: 'financialQuality' })] })
   })
 
   it('bounds supplied candidates without performing acquisition or mutating inputs', () => {

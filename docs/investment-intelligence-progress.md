@@ -656,8 +656,13 @@ Offline release-preparation coverage sends fixture responses through the product
 - The report runs on request through the existing authenticated recommendation-records endpoint. It makes one scoped database read with no provider request, review mutation, or change to governed paper reports. An unavailable repository is shown separately from an empty report.
 - Five focused suites passed all 46 tests. Targeted lint, API control inventory, isolated production build and performance budget passed. A fresh loopback PostgreSQL 17 cluster verified the repository query in a read-only transaction. Duplicate observations counted once, and cross-tenant and cross-account records, an earlier observation and a record one millisecond after the cutoff were excluded. The isolated cluster stopped after the check. No production operation occurred.
 
+### Bind discovery ranking to financial reporting evidence
+
+- The existing opportunity score now requires the annual operating, net, and cash-flow margins to match annual revenue and its SEC filing period, accession, and source. Revenue growth needs aligned adjacent fiscal years in USD. Leverage needs a matching instant debt and equity pair from the latest supported balance sheet. Valuation and comparative research reuse the current issuer suitability boundary. Missing or incompatible observations withdraw the ranking and the Dashboard proposal.
+- Five focused suites passed 70 tests and targeted lint passed. Positive fixtures use the normalized Apple and Microsoft statements. Regressions keep a finite number in each mismatched observation while invalidating its filing, period, or unit. This checkpoint acquires no data, adds no issuers, and changes no recommendation formula or governed decision authority.
+
 ## Next bounded actions
 
-1. Continue from the locally qualified application candidate `613fff2bb0e1254442692490d0b818ad4b33a840`. Preserve the earlier candidate `c67495bdd46b4513169b671d576f77d657878756` and unpublished deployment `6b116436b47b07e7c19716ea` as acceptance references.
+1. Continue from the latest documented local checkpoint. The last full verifier result applies to `613fff2bb0e1254442692490d0b818ad4b33a840`. Preserve the earlier candidate `c67495bdd46b4513169b671d576f77d657878756` and unpublished deployment `6b116436b47b07e7c19716ea` as acceptance references.
 2. The signed-in production quote check is complete. Qualify personalized sizing and hosted Save Review with synthetic balances and holdings, hosted sign-in and isolated test persistence. Actual Fidelity account inputs are optional for acceptance.
-3. Qualify the AI runtime, corporate-action reader and scheduled monitoring only under their existing activation requirements. Track abstentions and swing performance with adequate observations before making strategy claims.
+3. Qualify the AI runtime, corporate-action reader and scheduled monitoring only under their existing activation requirements. Use Reports to identify saved investment reviews that lack a price observation. Additional observations, corporate-action coverage and longer samples are required for performance claims.
