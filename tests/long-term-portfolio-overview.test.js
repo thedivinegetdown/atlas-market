@@ -19,13 +19,25 @@ describe('read-only long-term portfolio overview', () => {
     expect(summary).toMatchObject({ status: 'MARKED', cashUsd: 100, totalMarkedValueUsd: 400,
       holdings: [{ symbol: 'AAPL', valueUsd: 100, directAllocationPercent: 25 }, { symbol: 'VTI', valueUsd: 200, directAllocationPercent: 50 }],
       vtiLookThrough: { lowerBound: true, coverage: 'DISCLOSED_TOP_HOLDINGS', asOfDate: '2026-08-31' } })
-    expect(summary.vtiLookThrough.exposure[0].throughVtiPercent).toBeCloseTo(3.15)
-    expect(summary.vtiLookThrough.exposure[0].minimumCombinedPercent).toBeCloseTo(28.15)
+    const apple = summary.vtiLookThrough.exposure.find(({ symbol }) => symbol === 'AAPL')
+    expect(apple.throughVtiPercent).toBeCloseTo(3.15)
+    expect(apple.minimumCombinedPercent).toBeCloseTo(28.15)
     expect(summary.downsideScenarios).toEqual([
       { holdingsDeclinePercent: 10, lossUsd: 30, accountDeclinePercent: 7.5, scenarioValueUsd: 370 },
       { holdingsDeclinePercent: 20, lossUsd: 60, accountDeclinePercent: 15, scenarioValueUsd: 340 },
       { holdingsDeclinePercent: 30, lossUsd: 90, accountDeclinePercent: 22.5, scenarioValueUsd: 310 },
     ])
+  })
+
+  it('shows the disclosed issuer exposures when the account holds only VTI', () => {
+    const vtiOnly = { ...snapshot, holdings: [{ symbol: 'VTI', quantity: 0.5 }] }
+    const overview = buildLongTermPortfolioOverview({ snapshot: vtiOnly, candidates: [], fundDecision, generatedAt })
+    expect(overview.totalMarkedValueUsd).toBe(300)
+    expect(overview.vtiLookThrough.exposure.map(({ symbol }) => symbol)).toEqual(['NVDA', 'AAPL', 'MSFT', 'AMZN'])
+    const apple = overview.vtiLookThrough.exposure.find(({ symbol }) => symbol === 'AAPL')
+    expect(apple.directHoldingPresent).toBe(false)
+    expect(apple.throughVtiPercent).toBeCloseTo(4.2)
+    expect(apple.minimumCombinedPercent).toBe(apple.throughVtiPercent)
   })
 
   it('withholds denominators for incomplete marks, stale snapshot dates and other accounts', () => {

@@ -636,6 +636,13 @@ Offline release-preparation coverage sends fixture responses through the product
 - Research screening and new saved recommendation evidence carry the selected holdings source URL and reporting date. The existing 120-day policy makes the new holdings snapshot usable through January 28, 2027 UTC. It still withdraws actionable terms and blocks Save Review on expiration, including with a current quote. Fee evidence, account and price gates, source isolation, and human approval are preserved.
 - Seven focused suites passed 82 tests. Targeted lint, API controls, isolated production build and performance budget passed. No live quote request, provider activation, or production deployment occurred. The protected original checkout retained its original HEAD and 70-entry inventory.
 
+### Show disclosed VTI exposure alongside company proposals
+
+- The Roth IRA overview now shows the four disclosed VTI company exposures when VTI is the only holding. It distinguishes direct holdings from exposure through a fund and keeps the source date and partial coverage visible. Exposure disappears when the account snapshot, a required holding mark or the dated disclosure expires.
+- Eligible company proposals in Research and Dashboard show estimated before-and-after exposure using the same marked portfolio as the sizing calculation. The estimate includes the direct position and the disclosed VTI weighting at the quoted price. Save Review retains the estimate, holding weight and dated source in its immutable evidence. There is no extra quote or filing request. The direct issuer allocation policy still determines sizing, and an expired holdings disclosure withdraws the estimate separately from the quote deadline.
+- The Microsoft September 2026 10-Q confirms USD 35.481 billion of long-term debt including the current portion. The commercial-paper amounts elsewhere in that filing describe investments held as assets and do not fill the missing short-term borrowing component. The stricter total-debt and recommendation gates therefore remain. [Microsoft 10-Q](https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm)
+- Eight focused suites passed 89 tests. A final four-suite rerun passed 36 tests after adding the holding-weight evidence and independent Dashboard expiry check. Targeted lint, API controls, isolated production build and performance budget passed. Work stayed local, with the original checkout at the same HEAD and 70-entry status checksum. Hosted Owner acceptance remains open.
+
 ## Next bounded actions
 
 1. Continue from the latest documented local checkpoint. Preserve the pinned application candidate `c67495bdd46b4513169b671d576f77d657878756` and stalled deployment `6b116436b47b07e7c19716ea` as acceptance references.

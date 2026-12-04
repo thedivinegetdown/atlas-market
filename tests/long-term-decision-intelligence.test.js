@@ -5,6 +5,7 @@ import { buildStructuredInvestmentThesis } from '../lib/research/investmentThesi
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { buildLongTermDecisionIntelligence } from '../lib/intelligence/longTermDecisionIntelligence.js'
+import { buildLongTermRecommendationEvidence } from '../lib/intelligence/longTermRecommendationEvidence.js'
 import { LONG_TERM_ACTION_POLICY } from '../lib/intelligence/longTermActionPolicy.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { INVESTMENT_THESIS_EXIT_RULE } from '../lib/research/investmentThesisExitRule.js'
@@ -81,6 +82,30 @@ describe('long-term Decision Intelligence foundation', () => {
     expect(result).toMatchObject({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: expect.any(Number) }, nextAction: 'HUMAN_REVIEW_REQUIRED',
       boundaries: { recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' } })
+  })
+
+  it('shows the impact of a qualified proposal on direct plus disclosed VTI exposure without changing the proposed terms', () => {
+    const inputs = evidence()
+    const price = inputs.valuation.intrinsicValueRange.base * 0.7
+    const evaluate = (now) => buildLongTermDecisionIntelligence({ ...inputs, generatedAt: now, actionPolicy: LONG_TERM_ACTION_POLICY,
+      fundamentalEvidence: { ...inputs.fundamentalEvidence, freshness: { ...inputs.fundamentalEvidence.freshness, freshThrough: now } },
+      accountContext: { ...inputs.accountContext, asOfDate: now.slice(0, 10), holdings: [{ symbol: 'VTI', quantity: 0.5 }] },
+      priceEvidence: { ...inputs.priceEvidence, price, provenance: { ...inputs.priceEvidence.provenance, asOf: now } },
+      portfolioMark: { symbol: 'VTI', mic: 'ARCX', currency: 'USD', source: 'identified-test-provider', asOf: now, value: 200, dataStatus: 'LIVE' },
+    })
+    const now = '2026-12-04T22:00:00Z'
+    const result = evaluate(now)
+    expect(result.recommendation).toBe('BUY')
+    const { vtiIssuerExposure } = result
+    expect(vtiIssuerExposure).toMatchObject({ asOfDate: '2026-09-30', expiresAt: '2027-01-28T23:59:59.999Z', holdingWeightPercent: 6.64,
+      sourceUrl: expect.stringContaining('000003640526000663') })
+    expect(vtiIssuerExposure.throughVtiPercent).toBeCloseTo(6.64 / 300 * 100)
+    expect(vtiIssuerExposure.beforePercent).toBe(vtiIssuerExposure.throughVtiPercent)
+    expect(vtiIssuerExposure.afterPercent).toBeCloseTo((6.64 + result.sizing.proposedShareQuantity * price) / 300 * 100)
+    const saved = buildLongTermRecommendationEvidence({ composed: { ...inputs, generatedAt: now, intelligence: result } })
+    expect(saved.decision.vtiIssuerExposure).toEqual(vtiIssuerExposure)
+    const expired = evaluate('2027-01-29T00:00:00Z')
+    expect(expired).toMatchObject({ recommendation: 'BUY', sizing: result.sizing, vtiIssuerExposure: null })
   })
 
   it.each([

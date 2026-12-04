@@ -263,6 +263,8 @@ describe('long-term Decision Intelligence presentation', () => {
       price: { value: 140, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
       portfolioPricing: { marketValueUsd: 100, expiresAt: '2026-11-29T12:00:01Z',
         mark: { symbol: 'VTI', source: 'fixture-provider', value: 200, asOf: '2026-11-29T11:58:31Z' } },
+      vtiIssuerExposure: { sourceUrl: 'https://www.sec.gov/fixture-vti', asOfDate: '2026-09-30',
+        expiresAt: '2026-11-29T12:00:00.500Z', beforePercent: 6, afterPercent: 18 },
       sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 49, proposedShareQuantity: 0.35, limitPriceUsd: 141 },
       actionReasons: ['The decision satisfied its gates at evaluation time.'], missingEvidence: [],
       recommendationReview: { eligibility: 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW', reviewFingerprint: 'review-fingerprint' } }
@@ -272,9 +274,14 @@ describe('long-term Decision Intelligence presentation', () => {
     render()
     await act(async () => button('Evaluate long-term evidence').click())
     expect(container.textContent).toContain('$49.00 proposed')
+    expect(container.textContent).toContain('6.00% → 18.00%')
+    expect(container.querySelector('a[href="https://www.sec.gov/fixture-vti"]')).not.toBeNull()
     act(() => button('Save Recommendation Review').click())
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
-    act(() => vi.advanceTimersByTime(1001))
+    act(() => vi.advanceTimersByTime(501))
+    expect(container.querySelector('a[href="https://www.sec.gov/fixture-vti"]')).toBeNull()
+    expect(container.textContent).toContain('$49.00 proposed')
+    act(() => vi.advanceTimersByTime(500))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(container.textContent).not.toContain('$49.00 proposed')
     expect(container.textContent).not.toContain('Maximum entry price')

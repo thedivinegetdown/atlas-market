@@ -218,7 +218,9 @@ describe('Owner long-term opportunity presentation', () => {
         summary: { reasons: ['The modeled price meets the review range.'], risks: ['Future margins are uncertain.'],
           price: { value: 140, source: 'identified-fixture', asOf: '2026-11-29T12:00:00Z', expiresAt: quoteExpiresAt } },
         proposedPlan: { proposedAmountUsd: 45, proposedShareQuantity: 0.3, limitPriceUsd: 150,
-          beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 9, quoteExpiresAt: '2026-11-29T12:00:01Z' } }],
+          beforeIssuerAllocationPercent: 0, afterIssuerAllocationPercent: 9, quoteExpiresAt: '2026-11-29T12:00:01Z',
+          vtiIssuerExposure: { sourceUrl: 'https://www.sec.gov/fixture-vti', asOfDate: '2026-09-30',
+            expiresAt: '2026-11-29T12:00:00.500Z', beforePercent: 2, afterPercent: 11 } } }],
       watch: [], blocked: [], portfolioOverview: { cashUsd: 200, asOfDate: '2026-11-29', holdings: [] },
       fundAllocationOpportunity: { recommendation: 'ADD',
         price: { expiresAt: quoteExpiresAt }, fundAllocation: { targetPercent: 60, currentPercent: 51 },
@@ -238,7 +240,11 @@ describe('Owner long-term opportunity presentation', () => {
     expect(fund.textContent).toContain('$40.00 proposed')
     expect(view.textContent).toContain('AAPL · REDUCE')
     expect(view.textContent).toContain('gross proceeds $100.00')
-    act(() => vi.advanceTimersByTime(1001))
+    expect(view.textContent).toContain('2.00% → 11.00%')
+    act(() => vi.advanceTimersByTime(501))
+    expect(view.textContent).not.toContain('2.00% → 11.00%')
+    expect(view.textContent).toContain('$45.00 proposed')
+    act(() => vi.advanceTimersByTime(500))
     expect(view.textContent).toContain('MSFT · Review needs refresh')
     expect(view.textContent).not.toContain('MSFT · BUY')
     expect(view.textContent).not.toContain('$45.00 proposed')

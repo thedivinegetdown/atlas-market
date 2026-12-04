@@ -7,6 +7,7 @@ import { AlertsPanel, DiagnosticsPanel, MarketOverviewPanel, PortfolioSummaryPan
 import { MetricCard, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useDailyBriefing } from '../../hooks/useDailyBriefing.js'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
+import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
@@ -20,6 +21,7 @@ function useOpportunityClock(discovery) {
     const checkedAt = Math.max(Date.now(), Date.parse(discovery.generatedAt) || 0)
     const deadlines = new Set([
       ...discovery.qualified.map(({ proposedPlan }) => Date.parse(proposedPlan?.quoteExpiresAt)),
+      ...discovery.qualified.map(({ proposedPlan }) => Date.parse(proposedPlan?.vtiIssuerExposure?.expiresAt)),
       ...discovery.watch.map(({ proposedPlan }) => Date.parse(proposedPlan?.quoteExpiresAt)),
       ...[...discovery.qualified, ...discovery.watch].map(({ summary }) => Date.parse(summary?.price?.expiresAt)),
       ...(discovery.holdingReviews ?? []).map(({ quoteExpiresAt }) => Date.parse(quoteExpiresAt)),
@@ -38,13 +40,14 @@ function useOpportunityClock(discovery) {
   return now
 }
 
-function OpportunitySizing({ plan, cashUsd }) {
+function OpportunitySizing({ plan, cashUsd, now }) {
   const { proposedAmountUsd, proposedShareQuantity, limitPriceUsd, quoteExpiresAt, beforeIssuerAllocationPercent, afterIssuerAllocationPercent } = plan
   const allocationAvailable = [beforeIssuerAllocationPercent, afterIssuerAllocationPercent].every((value) => Number.isFinite(value) && value >= 0 && value <= 100)
   return <>
     <p>{usd.format(proposedAmountUsd)} proposed · {proposedShareQuantity} shares · limit {usd.format(limitPriceUsd)}.
       {quoteExpiresAt ? <> Proposal expires <time dateTime={quoteExpiresAt}>{new Date(quoteExpiresAt).toLocaleTimeString()}</time>.</> : null}</p>
     {allocationAvailable ? <p>Estimated direct Roth IRA allocation goes from {beforeIssuerAllocationPercent.toFixed(2)}% to {afterIssuerAllocationPercent.toFixed(2)}% at the quoted price.</p> : null}
+    <VtiIssuerExposure exposure={plan.vtiIssuerExposure} now={now} />
     {Number.isFinite(cashUsd) && cashUsd >= proposedAmountUsd
       ? <p>Reported cash remaining if this proposal is filled at its limit {usd.format(cashUsd - proposedAmountUsd)} before costs.</p> : null}
   </>
@@ -67,7 +70,7 @@ function LongTermCandidateList({ title, candidates, now, cashUsd, blocked = fals
       <strong>{candidate.symbol} · {blocked || current ? display(candidate.recommendation) : 'Review needs refresh'}</strong>
       {blocked ? <p>Required evidence is incomplete.</p> : current ? <p>Transparent score {candidate.rankingScore} · base-value margin of safety {candidate.scoreComponents?.marginOfSafetyPercent ?? 'unavailable'}%.</p>
         : <p>Refresh the evaluation for current proposal terms.</p>}
-      {plan ? <OpportunitySizing plan={plan} cashUsd={cashUsd} /> : null}
+      {plan ? <OpportunitySizing plan={plan} cashUsd={cashUsd} now={now} /> : null}
       {current && price ? <p>Quote {usd.format(price.value)} from {price.source}
         {' '}at <time dateTime={price.asOf}>{new Date(price.asOf).toLocaleString()}</time>.</p> : null}
       {current ? candidate.summary?.reasons?.map((reason) => <p key={reason}>{reason}</p>) : null}
@@ -90,7 +93,7 @@ function FundAllocationOpportunity({ decision, now, cashUsd }) {
     <strong>{needsRefresh ? 'Review needs refresh' : display(decision.recommendation)}</strong>
     {allocation ? <p>Reviewed target {allocation.targetPercent}% · direct allocation {allocation.currentPercent == null || !current ? 'unavailable' : `${allocation.currentPercent.toFixed(2)}%`}.</p> : null}
     {current && sizing?.status === 'OWNER_REPORTED_CONTEXT'
-      ? <OpportunitySizing plan={{ ...sizing, quoteExpiresAt: new Date(deadline).toISOString() }} cashUsd={cashUsd} /> : null}
+      ? <OpportunitySizing plan={{ ...sizing, quoteExpiresAt: new Date(deadline).toISOString() }} cashUsd={cashUsd} now={now} /> : null}
     {needsRefresh ? <p>Refresh the evaluation for current proposal terms.</p> : null}
     {decision.missingEvidence?.length ? <ul>{decision.missingEvidence.map(({ key, reason }) => <li key={key}>{reason}</li>)}</ul>
       : !needsRefresh && decision.actionReasons?.length ? <p>{decision.actionReasons[0]}</p> : null}
@@ -194,8 +197,9 @@ function LongTermPortfolioOverview({ portfolio, now }) {
     </details> : null}
     {marksCurrent && exposureCurrent ? <details><summary>Disclosed VTI exposure</summary>
       <p>Exposure implied by the partial holdings snapshot dated <time dateTime={exposure.asOfDate}>{exposure.asOfDate}</time>. Weights may have changed since that date.</p>
-      <ul>{exposure.exposure.map(({ symbol, throughVtiPercent, minimumCombinedPercent }) => <li key={symbol}>
-        {symbol} · {throughVtiPercent.toFixed(2)}% through disclosed VTI holdings · {minimumCombinedPercent.toFixed(2)}% including the direct holding
+      <ul>{exposure.exposure.map(({ symbol, throughVtiPercent, minimumCombinedPercent, directHoldingPresent }) => <li key={symbol}>
+        {symbol} · {throughVtiPercent.toFixed(2)}% through disclosed VTI holdings
+        {directHoldingPresent === false ? ' · no direct holding reported' : ` · ${minimumCombinedPercent.toFixed(2)}% including the direct holding`}
       </li>)}</ul>
       <a href={exposure.sourceUrl}>VTI holdings source</a>
     </details> : null}

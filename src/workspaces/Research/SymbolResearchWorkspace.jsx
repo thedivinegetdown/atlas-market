@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
+import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
@@ -491,7 +492,7 @@ function SavedRecommendationEvidence({ evidence }) {
   const hasRisks = Array.isArray(risks) && risks.length > 0
   const hasCriteria = Array.isArray(invalidationCriteria) && invalidationCriteria.length > 0
   if (!quoteDated && deadline == null && !hasQuantity && !hasValuation && !hasFundTarget && !hasReasons && !hasRisks && !hasCriteria
-    && !filingIdentified && !executionCosts) return null
+    && !filingIdentified && !executionCosts && !decision?.vtiIssuerExposure) return null
 
   return <details><summary>Decision-time evidence</summary>
     {quoteDated ? <p>Original quote from {price.source} at{' '}
@@ -505,6 +506,7 @@ function SavedRecommendationEvidence({ evidence }) {
       Original valuation estimate {currency(valuationRange.low)} to {currency(valuationRange.high)}.</p> : null}
     {executionCosts ? <p>Modeled execution costs saved with this review. {executionCosts.entryBasisPoints} basis points on entry and{' '}
       {executionCosts.exitBasisPoints} on exit.</p> : null}
+    <VtiIssuerExposure exposure={decision?.vtiIssuerExposure} now={Date.parse(evidence.observedAt)} />
     {hasFundTarget ? <p>Original reviewed VTI target {percent(fundAllocation.targetPercent)}.
       {Number.isFinite(fundAllocation.currentPercent) ? ` Direct allocation at review ${percent(fundAllocation.currentPercent)}.` : ''}</p> : null}
     {hasReasons ? <><strong>Why Atlas made this recommendation</strong>
@@ -613,17 +615,20 @@ export function LongTermDecisionPanel({ symbol }) {
   const requestPending = useRef(false)
   const busy = loading || historyStatus === 'loading'
   const deadline = getLongTermQuoteDeadline(decision)
+  const disclosureDeadline = Date.parse(decision?.vtiIssuerExposure?.expiresAt)
+  const nextExpiry = deadline != null && disclosureDeadline >= checkedAt ? Math.min(deadline, disclosureDeadline) : deadline
+  const exposureCurrent = disclosureDeadline >= checkedAt
   const reviewEligible = decision?.recommendationReview?.eligibility === 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW'
   const hasQuoteTerms = Boolean(decision?.price || decision?.sizing?.status === 'OWNER_REPORTED_CONTEXT' || reviewEligible)
   const quoteExpired = hasQuoteTerms && (deadline == null || checkedAt > deadline)
   const canReview = reviewEligible && !quoteExpired
   useEffect(() => {
-    if (deadline == null || checkedAt > deadline) return
+    if (nextExpiry == null || checkedAt > nextExpiry) return
     const timer = setTimeout(() => {
-      setCheckedAt(Math.max(Date.now(), deadline + 1))
-    }, Math.max(0, deadline - Math.max(Date.now(), checkedAt) + 1))
+      setCheckedAt(Math.max(Date.now(), nextExpiry + 1))
+    }, Math.max(0, nextExpiry - Math.max(Date.now(), checkedAt) + 1))
     return () => clearTimeout(timer)
-  }, [checkedAt, deadline])
+  }, [checkedAt, nextExpiry])
   const readHistory = async () => {
     setHistoryStatus('loading')
     try {
@@ -704,7 +709,7 @@ export function LongTermDecisionPanel({ symbol }) {
         <ul>{(decision.portfolioPricing.positions ?? [decision.portfolioPricing]).map(({ mark, marketValueUsd }) => <li key={mark.symbol}>
           <strong>{mark.symbol}</strong>{' · '}{currency(marketValueUsd)} at {currency(mark.value)} per share · {mark.source}
           {' · '}{timestamp(mark.asOf)}.</li>)}</ul>
-        <p>Fund holdings and indirect issuer exposure are unavailable in this calculation.</p>
+        {exposureCurrent ? null : <p>Fund holdings and indirect issuer exposure are unavailable in this calculation.</p>}
       </div> : null}
       {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
       {decision.fundAllocation ? <p>Reviewed VTI target <strong>{percent(decision.fundAllocation.targetPercent)}</strong> · direct allocation{' '}
@@ -744,6 +749,7 @@ export function LongTermDecisionPanel({ symbol }) {
         {decision.sizing.limitPriceUsd != null ? ` ${decision.sizing.side === 'SELL' ? 'Minimum reduction price' : 'Maximum entry price'} ${currency(decision.sizing.limitPriceUsd)}.` : ''}
         {decision.sizing.beforeIssuerAllocationPercent != null ? ` Estimated direct issuer allocation at the identified price: ${percent(decision.sizing.beforeIssuerAllocationPercent)} → ${percent(decision.sizing.afterIssuerAllocationPercent)}.` : ''}
         {' Review and execute manually through Fidelity.'}</p> : null}
+      {!quoteExpired ? <VtiIssuerExposure exposure={decision.vtiIssuerExposure} now={checkedAt} /> : null}
       <section className="thesis-review" aria-label="Recommendation Human Save Review"><div><strong>Recommendation Human Save Review</strong>
         <p>Save the immutable decision-time evidence for later simulated performance evaluation. This does not record an actual Fidelity investment.</p>
         {historyStatus === 'available' ? <small>{history.length} saved recommendation record{history.length === 1 ? '' : 's'} for {symbol}.</small> : null}</div>
