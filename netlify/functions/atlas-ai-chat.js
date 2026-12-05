@@ -4,6 +4,7 @@ import { loadAtlasGrounding } from '../../lib/ai/atlasServerGrounding.js'
 import { runGroundedAdvisory } from '../../lib/ai/atlasGroundedAdvisory.js'
 import { buildInvestmentResearchAdvisory } from '../../lib/ai/investmentResearchAdvisory.js'
 import { createInvestmentResearchRuntime, createInvestmentResearchUsageReservation } from '../../lib/ai/investmentResearchRuntime.js'
+import { readLocalInvestmentResearchPilot } from '../../lib/ai/localInvestmentResearchPilot.js'
 import { createOllamaInvestmentResearchProvider } from '../../lib/ai/ollamaInvestmentResearchProvider.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { assertAllowedEnum, requireAccountContext } from '../../lib/security/securityPolicyEngine.js'
@@ -12,7 +13,7 @@ import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 
 export function createAtlasAiChatHandler(options = {}) {
   const fundamentalService = options.fundamentalService ?? createFundamentalEvidenceService()
-  return createOrganizationAuthenticatedApiHandler(async ({ requestId, body, query, membership, tenantContext, repository }) => {
+  return createOrganizationAuthenticatedApiHandler(async ({ requestId, body, query, membership, tenantContext, repository, event }) => {
     if (body.requestCategory === 'investment_research') {
       if (!['owner', 'admin'].includes(membership?.role)) {
         throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Atlas AI access denied', { statusCode: 403, publicMessage: 'atlas ai access denied' })
@@ -22,7 +23,8 @@ export function createAtlasAiChatHandler(options = {}) {
         throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Investment research accepts a registered symbol only', { statusCode: 400,
           publicMessage: 'investment research accepts a registered symbol only' })
       }
-      const activation = options.investmentResearchActivation
+      const activation = options.investmentResearchActivation ?? (membership.role === 'owner'
+        ? readLocalInvestmentResearchPilot(options.env ?? process.env, event.rawUrl) : null)
       const investmentResearchRuntime = options.investmentResearchRuntime ?? (activation ? createInvestmentResearchRuntime({
         ...activation, provider: activation.provider ?? createOllamaInvestmentResearchProvider(activation.ollama ?? undefined),
         reserveUsage: activation.reserveUsage ?? createInvestmentResearchUsageReservation({ database: repository }),

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildInvestmentResearchAdvisory } from '../lib/ai/investmentResearchAdvisory.js'
 import { createInvestmentResearchRuntime } from '../lib/ai/investmentResearchRuntime.js'
+import { readLocalInvestmentResearchPilot } from '../lib/ai/localInvestmentResearchPilot.js'
 import { createOllamaInvestmentResearchProvider } from '../lib/ai/ollamaInvestmentResearchProvider.js'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvidence.js'
@@ -181,5 +182,90 @@ describe('investment research AI API security', () => {
     expect(runtime.authorizeRequest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tenantContext: expect.objectContaining(tenantContext) }))
     expect(ledgerRepository.readAccountSnapshot).not.toHaveBeenCalled()
     expect(ledgerRepository.commitEntry).not.toHaveBeenCalled()
+  })
+})
+
+describe('local investment research pilot configuration', () => {
+  const origin = 'http://127.0.0.1:8888'
+  const requestUrl = `${origin}/.netlify/functions/atlas-ai-chat`
+  const model = 'fixture-model:4b'
+  const digest = 'e'.repeat(64)
+  function pilotSettings(overrides = {}) {
+    return { enabled: true, cpuOnlyLocalRuntimeApproved: true, reference: 'synthetic-approval', organizationId: tenantContext.organizationId,
+      ownerUserId: tenantContext.userId, model, digest, port: 11435, expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      timeoutMs: 2500, maxOutputTokens: 100, dailyRequests: 1, monthlyRequests: 2, ...overrides }
+  }
+  const environment = (settings = pilotSettings()) => ({ NODE_ENV: 'test', URL: origin,
+    ATLAS_LOCAL_INVESTMENT_RESEARCH_PILOT: JSON.stringify(settings) })
+
+  it('requires explicit local settings bound to the configured origin', () => {
+    const env = environment()
+    expect(readLocalInvestmentResearchPilot(env, requestUrl)).toMatchObject({ approval: { enabled: true, provider: 'ollama-local', model,
+      reference: 'synthetic-approval', organizationId: tenantContext.organizationId, ownerUserId: tenantContext.userId },
+    ollama: { model, digest, port: 11435, cpuOnlyLocalRuntimeApproved: true } })
+    expect(readLocalInvestmentResearchPilot({ ...env, NETLIFY: 'true', NETLIFY_DEV: 'true' }, requestUrl)).not.toBeNull()
+    for (const [configured, url] of [
+      [{}, requestUrl],
+      [{ ...env, NETLIFY: 'true' }, requestUrl],
+      [{ ...env, URL: 'https://atlas.example' }, 'https://atlas.example/.netlify/functions/atlas-ai-chat'],
+      [env, 'http://127.0.0.1:8889/.netlify/functions/atlas-ai-chat'],
+      [env, undefined],
+      [{ ...env, ATLAS_LOCAL_INVESTMENT_RESEARCH_PILOT: '{invalid' }, requestUrl],
+      [environment(pilotSettings({ enabled: false })), requestUrl],
+      [environment(pilotSettings({ cpuOnlyLocalRuntimeApproved: false })), requestUrl],
+      [environment(pilotSettings({ ownerUserId: '' })), requestUrl],
+      [environment(pilotSettings({ expiresAt: '2099-01-01' })), requestUrl],
+      [environment(pilotSettings({ expiresAt: '2099-02-31T00:00:00Z' })), requestUrl],
+    ]) expect(readLocalInvestmentResearchPilot(configured, url)).toBeNull()
+  })
+
+  it('uses existing authentication, named Owner approval and atomic reservation before invoking the loopback adapter', async () => {
+    const user = { id: tenantContext.userId, status: 'active', role: 'owner' }
+    const session = { id: 'test-local-pilot-session', userId: user.id, status: 'active', tokenHash: 'fixture-hash', expiresAt: '2099-01-01T00:00:00Z' }
+    const bearerToken = 'test-local-pilot-bearer'
+    const headers = { authorization: `Bearer ${bearerToken}`, 'content-type': 'application/json',
+      'x-csrf-token': issueCsrfToken({ bearerToken, session, user }).token }
+    const event = { httpMethod: 'POST', rawUrl: requestUrl, headers,
+      body: JSON.stringify({ organizationId: tenantContext.organizationId, requestCategory: 'investment_research', symbol: 'AAPL' }) }
+    const { fundamentalService } = fixture()
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: 'accepted-fixture-reservation' }] }).mockResolvedValue({ rows: [] })
+    const repositoryFactory = () => ({ connected: true, query, end: async () => {} })
+    let role = 'admin'
+    const options = { fundamentalService, repositoryFactory, authProvider: { authenticate: async () => ({ ok: true, user, session }) },
+      organizationMembershipRepository: { getMembership: async (organizationId) => organizationId === tenantContext.organizationId
+        ? { organizationId, userId: user.id, role, status: 'active' } : null }, logger: { info: vi.fn(), error: vi.fn() } }
+    const fetchImpl = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => String(url).endsWith('/api/tags')
+      ? Response.json({ models: [{ model, digest, size: 1024 }] })
+      : Response.json({ model, done: true, done_reason: 'stop', eval_count: 9,
+        message: { role: 'assistant', content: JSON.stringify({ contract: CONTRACT, highlights: ['cash-conversion'] }) } }))
+    const advisory = async (handler, request = event) => JSON.parse((await handler(request)).body).data?.investmentResearchAdvisory
+    try {
+      const handler = createAtlasAiChatHandler({ ...options, env: environment() })
+      expect((await handler({ ...event, headers: { 'content-type': 'application/json' } })).statusCode).toBe(401)
+      expect((await handler({ ...event, headers: { ...headers, 'x-csrf-token': 'invalid' } })).statusCode).toBe(403)
+      expect(await advisory(handler)).toMatchObject({ reason: 'APPROVED_RUNTIME_REQUIRED' })
+      role = 'owner'
+      const hosted = createAtlasAiChatHandler({ ...options, env: { ...environment(), NETLIFY: 'true' } })
+      expect(await advisory(hosted)).toMatchObject({ reason: 'APPROVED_RUNTIME_REQUIRED' })
+      const undesignated = createAtlasAiChatHandler({ ...options, env: environment(pilotSettings({ ownerUserId: 'different-owner' })) })
+      expect(await advisory(undesignated)).toMatchObject({ reason: 'USAGE_NOT_AUTHORIZED' })
+      const expired = createAtlasAiChatHandler({ ...options, env: environment(pilotSettings({ expiresAt: '2001-01-01T00:00:00Z' })) })
+      expect(await advisory(expired)).toMatchObject({ reason: 'USAGE_NOT_AUTHORIZED' })
+      expect(query).not.toHaveBeenCalled()
+      expect(fundamentalService.readResearchEvidence).not.toHaveBeenCalled()
+      expect(fetchImpl).not.toHaveBeenCalled()
+
+      expect(await advisory(handler)).toMatchObject({ status: 'AVAILABLE', model: { provider: 'ollama-local', name: model },
+        highlights: [expect.objectContaining({ id: 'cash-conversion' })], boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+      expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('ON CONFLICT (id) DO UPDATE'), expect.arrayContaining([
+        tenantContext.organizationId, tenantContext.userId, 1, 2,
+      ]))
+      expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(['http://127.0.0.1:11435/api/tags', 'http://127.0.0.1:11435/api/chat'])
+      expect(await advisory(handler)).toMatchObject({ reason: 'USAGE_NOT_AUTHORIZED' })
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+      expect(fundamentalService.readResearchEvidence).toHaveBeenCalledOnce()
+    } finally {
+      fetchImpl.mockRestore()
+    }
   })
 })
