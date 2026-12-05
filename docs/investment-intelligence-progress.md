@@ -679,6 +679,11 @@ Offline release-preparation coverage sends fixture responses through the product
 - VTI Research produced a synthetic ADD proposal at a USD 320 entry limit, using USD 29.76 for 0.093 share. The estimated direct allocation moved from 21.26% to 31.15%. The confirmation dialog preceded one browser Save Review. An exact replay returned the existing record in PostgreSQL. The open page withdrew terms and disabled Save Review when quote evidence expired. After a reload, Research found the same saved review and withheld a new proposal with stale evidence. There was no document-level horizontal overflow at 1,440 or 390 CSS pixels.
 - The fixture server and database stopped after verification. Production, live providers and real Fidelity records were untouched. Hosted live-price and isolated persistence acceptance remains separate. No application change or repeat full-suite run was needed.
 
+### Hosted acceptance availability check, December 4, 2026
+
+- One bounded read of Netlify's existing private deployment `6b116436b47b07e7c19716ea` returned `uploading` with zero reported required files or functions, no publication timestamp, and no source commit reference. Its last update was December 3, 2026 at 12:45:35 UTC. The deployment cannot establish authenticated acceptance of `252ba032987d0fa4163912197722ace6bd47d148`.
+- The isolated worktree and current shell had no configured Twelve Data key, so the local route remains fixture-qualified for personalized sizing. This check made no uploads, deployments, live market-data calls, or data mutations. Resume hosted acceptance when a private environment has published the exact candidate with authorized quotes, normal sign-in, and isolated persistence.
+
 ## Next bounded actions
 
 1. Continue from fully qualified local candidate `252ba032987d0fa4163912197722ace6bd47d148`. Preserve the earlier candidate `c67495bdd46b4513169b671d576f77d657878756` and unpublished deployment `6b116436b47b07e7c19716ea` as acceptance references.
