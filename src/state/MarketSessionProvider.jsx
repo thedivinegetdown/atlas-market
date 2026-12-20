@@ -16,6 +16,18 @@ function immutableSnapshot(snapshot) {
 
 export function MarketSessionProvider({ identityKey, children }) {
   const snapshotRef = useRef(null)
+  const screeningRef = useRef(null)
+
+  const readResearchScreenProgress = useCallback(() => {
+    const snapshot = screeningRef.current
+    return identityKey && snapshot?.identityKey === identityKey ? snapshot.progress : null
+  }, [identityKey])
+
+  const writeResearchScreenProgress = useCallback((progress) => {
+    if (!identityKey || !['registered', 'top100'].includes(progress?.universe)) return false
+    screeningRef.current = { identityKey, progress }
+    return true
+  }, [identityKey])
 
   const readWatchlist = useCallback(() => {
     const snapshot = snapshotRef.current
@@ -55,7 +67,9 @@ export function MarketSessionProvider({ identityKey, children }) {
     readWatchlist,
     selectWatchlistSymbol,
     writeWatchlist,
-  }), [identityKey, readQuote, readWatchlist, selectWatchlistSymbol, writeWatchlist])
+    readResearchScreenProgress,
+    writeResearchScreenProgress,
+  }), [identityKey, readQuote, readWatchlist, selectWatchlistSymbol, writeWatchlist, readResearchScreenProgress, writeResearchScreenProgress])
 
   return <MarketSessionContext.Provider value={value}>{children}</MarketSessionContext.Provider>
 }

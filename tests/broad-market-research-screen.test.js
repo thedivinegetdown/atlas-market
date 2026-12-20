@@ -47,7 +47,7 @@ describe('broad market research screening', () => {
     const [first, repeated] = await Promise.all([screen(0), screen(0)])
     expect(first.candidates.map(({ symbol }) => symbol)).toEqual(['AAPL', 'GOOGL'])
     expect(first.candidates[0]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'MODEL_AVAILABLE_UNEVALUATED' })
-    expect(first.candidates[1]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'UNAVAILABLE', researchRoute: null })
+    expect(first.candidates[1]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'UNAVAILABLE', researchRoute: '/research/GOOGL?view=financial-screen' })
     expect(first.providerBudget).toMatchObject({ maxSecRequests: 4, quoteRequests: 0 })
     expect(repeated.candidates).toEqual(first.candidates)
     expect(repeated.providerBudget).toMatchObject({ cacheHits: 2, maxSecRequests: 0 })
@@ -100,8 +100,50 @@ describe('broad market research screening', () => {
     expect(packet.metrics.freeCashFlow.periods.yearToDate).toMatchObject({ value: -61829000000, start: '2026-01-01', end: '2026-09-30' })
     const screen = createBroadMarketScreen({ fundamentalService: service, clock: () => generatedAt })
     const result = (await screen(BROAD_MARKET_SYMBOLS.indexOf('AMZN'))).candidates[0]
-    expect(result).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, comparisonIndustry: '59', valuationStatus: 'UNAVAILABLE' })
+    expect(result).toMatchObject({ stage: 'SCREENED', score: null, comparisonIndustry: '59', valuationStatus: 'UNAVAILABLE' })
+    expect(result.reasons).toContain('reported_long_term_debt_components_conflict')
+    expect(result.borrowingEvidence).toMatchObject({ reportedLongTermDebt: { value: 180887000000 }, currentLongTermDebt: { value: 6827000000 },
+      noncurrentLongTermDebt: { value: 173125000000 }, shortTermBorrowings: { value: 380000000 }, financeLeaseLiability: { value: 14495000000 }, totalBorrowing: null })
     expect(result.reasons.join(' ')).toContain('fiscal year-to-date operating cash flow less cash expenditure is negative')
+  })
+
+  it('retains exact SEC-proven corporate name aliases without broadening the recommendation registry', async () => {
+    for (const [symbol, name] of [['LLY', 'ELI LILLY AND COMPANY'], ['ORCL', 'Oracle Corporation']]) {
+      const source = acquisition(symbol)
+      source.companyFacts.data.entityName = name
+      const service = createFundamentalEvidenceService({ secClient: { readIssuer: async () => source }, clock: () => NOW })
+      expect((await service.readScreeningPacket(symbol)).packet.identity.valid).toBe(true)
+      expect(getFundamentalResearchIdentity(symbol)).toBeNull()
+      source.companyFacts.data.entityName = 'Unrelated company'
+      expect((await service.readScreeningPacket(symbol)).packet.identity.valid).toBe(false)
+    }
+  })
+
+  it('reuses valid SEC observations after ranking expiry and withdraws the score without acquiring them again', async () => {
+    let now = NOW
+    const readIssuer = vi.fn(async (identity) => acquisition(identity.symbol))
+    const service = createFundamentalEvidenceService({ secClient: { readIssuer }, clock: () => now })
+    const screen = createBroadMarketScreen({ fundamentalService: { readScreeningPacket: async (symbol) => {
+      const evidence = await service.readScreeningPacket(symbol)
+      return { ...evidence, packet: { ...evidence.packet, freshness: { ...evidence.packet.freshness, freshThrough: '2026-12-20T12:01:00Z' } } }
+    } }, clock: () => now })
+    expect((await screen(0)).candidates[0].score).toBe(4)
+    now = '2026-12-20T12:02:00Z'
+    const cached = await screen(0)
+    expect(cached.providerBudget).toMatchObject({ cacheHits: 2, issuerAcquisitions: 0 })
+    expect(cached.candidates[0]).toMatchObject({ stage: 'SCREENED', score: null, criteria: null })
+    expect(readIssuer).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not count the reported long-term total or the separately disclosed leases twice', () => {
+    const source = structuredClone(amazonEvidence)
+    const gaap = source.companyFacts.data.facts['us-gaap']
+    gaap.LongTermDebt.units.USD[0].val = 179952000000
+    const packet = buildFundamentalEvidencePacket({ symbol: 'AMZN', identity: getBroadMarketIdentity('AMZN'), acquisition: source,
+      generatedAt: source.companyFacts.retrievedAt, screeningOnly: true })
+    expect(packet.metrics.debt.periods.instant.value).toBe(180332000000)
+    expect(packet.metrics.debt.disclosures.financeLeaseLiability.value).toBe(14495000000)
+    expect(packet.issues).not.toContain('reported_long_term_debt_components_conflict')
   })
 
   it('never substitutes an older standalone quarter for a current cumulative observation, or assumes missing borrowing is zero', async () => {

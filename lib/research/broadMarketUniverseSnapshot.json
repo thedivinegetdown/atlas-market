@@ -74,7 +74,10 @@
       "cik": "0000059478",
       "issuer": "ELI LILLY & Co",
       "secTicker": "LLY",
-      "exchange": "NYSE"
+      "exchange": "NYSE",
+      "verifiedFilingNames": [
+        { "name": "ELI LILLY AND COMPANY", "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000059478.json", "verifiedOn": "2026-12-20" }
+      ]
     },
     {
       "rank": 10,
@@ -218,7 +221,10 @@
       "cik": "0001341439",
       "issuer": "ORACLE CORP",
       "secTicker": "ORCL",
-      "exchange": "NYSE"
+      "exchange": "NYSE",
+      "verifiedFilingNames": [
+        { "name": "Oracle Corporation", "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001341439.json", "verifiedOn": "2026-12-20" }
+      ]
     },
     {
       "rank": 28,

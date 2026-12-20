@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
 import { FUNDAMENTAL_ISSUERS, FUNDAMENTAL_SUPPORT_STATES } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { VTI_IDENTITY } from '../../../lib/research/fundEvidenceRegistry.js'
@@ -9,6 +10,8 @@ import { useDailyBriefing } from '../../hooks/useDailyBriefing.js'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
+import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
+import { broadScreenPageSize, nextBroadScreenOffset, useMarketSession } from '../../state/marketSessionState.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
@@ -137,36 +140,9 @@ function LongTermHoldingReviews({ reviews, now }) {
   })}</ul></section>
 }
 
-const SCREEN_METRIC_LABELS = {
-  operatingMargin: 'Operating margin',
-  freeCashFlowMargin: 'Free cash flow margin',
-  revenueGrowth: 'Revenue growth',
-  debtToEquity: 'Debt to equity',
-}
-const screenNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-
-function ScreenFinancialEvidence({ metrics }) {
-  return <details>
-    <summary>Financial metrics and sources</summary>
-    <dl>{Object.entries(SCREEN_METRIC_LABELS).map(([key, label]) => {
-      const metric = metrics[key]
-      const hasValue = Number.isFinite(metric?.value) && ['percent', 'ratio'].includes(metric.unit) && metric.end
-      const filingSource = typeof metric?.sourceUrl === 'string' && metric.sourceUrl.startsWith('https://www.sec.gov/Archives/edgar/data/')
-      return <div key={key}>
-        <dt>{label}</dt>
-        <dd>{hasValue ? <>
-          {screenNumber.format(metric.value)}{metric.unit === 'percent' ? '%' : '×'}
-          {' · '}{metric.start ? <><time dateTime={metric.start}>{metric.start}</time>{' to '}</> : 'As of '}
-          <time dateTime={metric.end}>{metric.end}</time>
-          {filingSource ? <>{' · '}<a href={metric.sourceUrl}>SEC filing</a></> : null}
-        </> : 'Unavailable'}</dd>
-      </div>
-    })}</dl>
-  </details>
-}
-
 function InvestmentResearchScreen({ result }) {
   const broad = result.universe === 'top100'
+  const inRouter = useInRouterContext()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!broad) return
@@ -181,6 +157,7 @@ function InvestmentResearchScreen({ result }) {
   const candidates = broad ? [...result.candidates].sort((a, b) => Number(ranked(b)) - Number(ranked(a))
     || (ranked(a) && ranked(b) ? comparisonGroup(a).localeCompare(comparisonGroup(b)) || b.score - a.score : 0) || a.sourceRank - b.sourceRank) : result.candidates
   const qualified = candidates.filter((candidate) => current(candidate) && candidate.stage === 'RESEARCH_QUALIFIED').length
+  const expired = broad ? candidates.filter((candidate) => !current(candidate)).length : 0
   return <section aria-label="Investment research screening">
     {broad ? <><p>Market-cap membership as of <time dateTime={result.snapshot.asOf}>{result.snapshot.asOf}</time> · <a href={result.snapshot.sourceUrl}>Ranking source</a> · <a href={result.snapshot.identitySourceUrl}>SEC identity source</a>.</p>
       <p>{result.snapshot.coverage}</p><p>Financial ranking within the same SEC industry group and cash-expenditure definition. Four equal criteria: positive operating margin, positive free cash flow margin, positive annual revenue growth, and debt/equity between 0 and 2. These are initial research criteria.</p>
@@ -188,8 +165,11 @@ function InvestmentResearchScreen({ result }) {
     <p role="status">{candidates.length} of {result.universeSize} {broad ? 'snapshot candidates' : 'registered securities'} screened · {qualified} research-qualified at screening.
       {result.status === 'PROVIDER_PAUSED' ? ' SEC requests paused after a rate limit or timeout.' : ''}
       {result.pausedSymbol ? ` Resume at ${result.pausedSymbol}.` : ''}</p>
+    {broad ? <><p>{candidates.filter(({ retrievedAt }) => retrievedAt).length} with identity-bound SEC evidence · {candidates.length - qualified - expired} unqualified · {expired} expired · {Math.max(0, result.universeSize - candidates.length)} remaining.</p>
+      {result.providerBudget ? <p>Latest page: {result.providerBudget.cacheHits} cached results · up to {result.providerBudget.maxSecRequests} SEC requests · {result.providerBudget.quoteRequests} quote requests.</p> : null}</> : null}
     <ul>{candidates.map((candidate) => {
-      const { symbol, issuer, stage, quality, metrics, reasons, asOf, sourceUrl, fund, suitability, sourceRank, riskSignals, researchRoute } = candidate
+      const { symbol, issuer, stage, quality, reasons, asOf, sourceUrl, fund, suitability, sourceRank, riskSignals, researchRoute } = candidate
+      const route = researchRoute ?? (!broad ? `/research/${symbol}` : null)
       return <li key={symbol}>
       <strong>{symbol} · {issuer}</strong>
       <p>{current(candidate) ? display(stage) : 'Evidence expired'} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
@@ -198,19 +178,11 @@ function InvestmentResearchScreen({ result }) {
       {broad && ranked(candidate) && riskSignals.length ? <p>Financial concerns: {riskSignals.map(display).join(', ')}.</p> : null}
       {suitability.companyDecisionModel ? <p>Valuation model available in Research.</p> : null}
       {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
-      {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}
-      {metrics ? <ScreenFinancialEvidence metrics={metrics} /> : null}
-      {broad && candidate.cashFlowEvidence ? <details><summary>Cash-flow evidence by reporting period</summary>
-        {Object.entries(candidate.cashFlowEvidence).map(([period, observations]) => <section key={period}>
-          <h4>{period === 'yearToDate' ? 'Fiscal year to date' : period === 'quarterly' ? 'Discrete quarter' : 'Annual'}</h4>
-          <dl>{Object.entries(observations).map(([key, observation]) => <div key={key}><dt>{{ operatingCashFlow: 'Operating cash flow', capitalExpenditure: 'Cash expenditure', freeCashFlow: 'Free cash flow' }[key]}</dt>
-            <dd>{observation ? <>{usd.format(observation.value)} USD · {observation.start} to {observation.end} · <a href={observation.sourceUrl}>SEC filing</a> · {observation.concept}</> : 'Unavailable for the current reporting period'}</dd>
-          </div>)}</dl>
-        </section>)}
-      </details> : null}
+      {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time> · {display(candidate.freshness)}.</p> : null}
+      <InvestmentScreenEvidence candidate={candidate} />
       {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
       {reasons.map((reason) => <p key={reason}>{reason}</p>)}
-      <p>{(!broad || researchRoute) ? <><a href={researchRoute ?? `/research/${symbol}`}>Open {symbol} Research</a>{' · '}</> : null}<a href={sourceUrl}>Source evidence</a></p>
+      <p>{route ? <>{inRouter ? <Link to={route}>Open {symbol} Research</Link> : <a href={route}>Open {symbol} Research</a>}{' · '}</> : null}<a href={sourceUrl}>Source evidence</a></p>
     </li>})}</ul>
   </section>
 }
@@ -274,13 +246,20 @@ function LongTermCompanyComparison({ comparison, now }) {
 }
 
 export function LongTermOpportunityPanel({ state } = {}) {
+  const marketSession = useMarketSession()
+  const [restored] = useState(() => marketSession?.readResearchScreenProgress?.() ?? { universe: 'registered', results: {}, retryAt: null })
+  const resultsRef = useRef(restored.results)
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
-  const [screen, setScreen] = useState({ loading: false, result: null, error: null, retryAt: null })
-  const [screenUniverse, setScreenUniverse] = useState('registered')
+  const [screen, setScreen] = useState({ loading: false, result: restored.results[restored.universe] ?? null, error: null, retryAt: restored.retryAt })
+  const [screenUniverse, setScreenUniverse] = useState(restored.universe)
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const researchInFlight = useRef(false)
   const resolved = state ?? liveState
   const { retryAt } = screen
+  useEffect(() => {
+    resultsRef.current = { ...resultsRef.current, [screenUniverse]: screen.result }
+    marketSession?.writeResearchScreenProgress?.({ universe: screenUniverse, results: resultsRef.current, retryAt })
+  }, [marketSession, screen.result, screenUniverse, retryAt])
   useEffect(() => {
     if (retryAt == null) return
     let timer
@@ -314,18 +293,25 @@ export function LongTermOpportunityPanel({ state } = {}) {
   }
   async function researchScreen(offset) {
     if (researchInFlight.current || screen.loading || resolved.isLoading || retryAt != null) return
+    if (offset == null) {
+      setScreen((previous) => ({ ...previous, notice: previous.result?.status === 'REFRESH_REQUIRED'
+        ? 'The dated universe needs a refresh before more screening.' : 'All screened candidates retain reusable evidence. Refresh after their evidence expires.' }))
+      return
+    }
     researchInFlight.current = true
-    setScreen((previous) => ({ ...previous, loading: true, error: null }))
+    setScreen((previous) => ({ ...previous, loading: true, error: null, notice: null }))
     try {
-      const result = screenUniverse === 'top100' ? await workspaceApiClient.screenInvestmentResearch(offset, screenUniverse)
-        : await workspaceApiClient.screenInvestmentResearch(offset)
+      const singleCandidate = screenUniverse === 'top100' && broadScreenPageSize(screen.result, offset, Date.now()) === 1
+      const result = screenUniverse === 'top100' ? (singleCandidate ? await workspaceApiClient.screenInvestmentResearch(offset, screenUniverse, 1)
+        : await workspaceApiClient.screenInvestmentResearch(offset, screenUniverse)) : await workspaceApiClient.screenInvestmentResearch(offset)
       if (result.offset !== offset) throw new Error('Screening returned a different page. Try again.')
       if (screenUniverse === 'top100' && result.universe !== 'top100') throw new Error('Screening returned a different universe. Try again.')
       const receivedAt = Date.now()
       const nextRetryAt = result.status === 'PROVIDER_PAUSED' && Number.isSafeInteger(result.retryAfterSeconds) && result.retryAfterSeconds > 0
         ? receivedAt + result.retryAfterSeconds * 1_000 : null
       setScreen((previous) => {
-        const earlier = offset === 0 ? [] : previous.result?.candidates ?? []
+        const sameSnapshot = screenUniverse === 'top100' && previous.result?.snapshot?.asOf === result.snapshot?.asOf
+        const earlier = sameSnapshot || (screenUniverse !== 'top100' && offset !== 0) ? previous.result?.candidates ?? [] : []
         const bySymbol = new Map([...earlier, ...result.candidates].map((candidate) => [candidate.symbol, candidate]))
         return { loading: false, error: null, retryAt: nextRetryAt, result: { ...result, candidates: [...bySymbol.values()] } }
       })
@@ -341,15 +327,20 @@ export function LongTermOpportunityPanel({ state } = {}) {
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>
       <label>Research universe <select value={screenUniverse} disabled={screen.loading || resolved.isLoading || retryAt != null} onChange={(event) => {
-        setScreenUniverse(event.target.value)
-        setScreen((previous) => ({ ...previous, result: null, error: null }))
+        const universe = event.target.value
+        resultsRef.current = { ...resultsRef.current, [screenUniverse]: screen.result }
+        setScreenUniverse(universe)
+        setScreen((previous) => ({ ...previous, result: resultsRef.current[universe] ?? null, error: null, notice: null }))
       }}><option value="registered">Registered companies and ETFs</option><option value="top100">Top 100 US-listed snapshot</option></select></label>
-      <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
+      <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screenUniverse === 'top100'
+        ? nextBroadScreenOffset(screen.result, Date.now()) : screen.result?.nextOffset ?? 0)}>
         {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
           : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`
-            : screen.result?.nextOffset != null ? 'Screen next securities' : screen.result ? 'Start research screening again' : 'Screen research candidates'}
+            : screenUniverse === 'top100' && screen.result?.candidates.length === screen.result?.universeSize && screen.result ? 'Refresh expired or unavailable evidence'
+              : screen.result?.nextOffset != null ? 'Screen next securities' : screen.result ? 'Start research screening again' : 'Screen research candidates'}
       </button>
       {screen.error ? <p role="alert">{screen.error}</p> : null}
+      {screen.notice ? <p role="status">{screen.notice}</p> : null}
       {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
     </details> : null}
     <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals.</p>

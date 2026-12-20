@@ -49,6 +49,8 @@ describe('long-term opportunity discovery API', () => {
     expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, organizationId: 'org-b' } })).statusCode).toBe(403)
     expect((await handler({ ...screen, httpMethod: 'POST' })).statusCode).toBe(405)
     expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, universe: 'arbitrary' } })).statusCode).toBe(400)
+    expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, limit: '3' } })).statusCode).toBe(400)
+    expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, universe: 'registered', offset: '0', limit: '1' } })).statusCode).toBe(400)
     expect(readScreeningPacket).not.toHaveBeenCalled()
     expect((await handler(event({ symbols: 'GOOGL' }))).statusCode).toBe(400)
     const response = await handler(screen)
@@ -58,6 +60,18 @@ describe('long-term opportunity discovery API', () => {
     expect(readScreeningPacket).toHaveBeenCalledExactlyOnceWith('SCCO')
     expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
     expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
+
+  it('can refresh a single expired broad candidate without acquiring its still-valid neighbor on a cold instance', async () => {
+    const readScreeningPacket = vi.fn(async () => ({ profile: 'UNCLASSIFIED', issues: ['sec_evidence_unavailable'] }))
+    const configured = options({ fundamentalService: { readScreeningPacket }, clock: () => '2026-12-20T12:00:00Z' })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const response = await handler({ ...event(), queryStringParameters: { organizationId: 'org-a', mode: 'screen', universe: 'top100', offset: '0', limit: '1' } })
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body).data.investmentResearchScreen).toMatchObject({ nextOffset: 1,
+      candidates: [expect.objectContaining({ symbol: 'AAPL' })], providerBudget: { issuerAcquisitions: 1, maxSecRequests: 2, quoteRequests: 0 } })
+    expect(readScreeningPacket).toHaveBeenCalledExactlyOnceWith('AAPL')
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
   })
   it('protects research screening with the same authentication, tenant and GET-only boundary', async () => {
     const read = vi.fn(async () => ({ status: 'UNAVAILABLE' }))

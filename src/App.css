@@ -1405,6 +1405,15 @@ h1 {
   text-transform: uppercase;
 }
 
+.financial-screen-evidence {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.financial-screen-evidence dd {
+  margin-inline-start: 0;
+}
+
 .mini-row {
   display: flex;
   justify-content: space-between;

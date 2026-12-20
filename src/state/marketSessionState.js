@@ -67,3 +67,25 @@ export function normalizeMarketSessionSymbol(value) {
 export function useMarketSession() {
   return useContext(MarketSessionContext)
 }
+
+export function nextBroadScreenOffset(result, now) {
+  if (!result) return 0
+  if (result.status === 'REFRESH_REQUIRED') return null
+  if (result.status === 'PROVIDER_PAUSED' && Number.isInteger(result.nextOffset)) return result.nextOffset
+  const candidates = result.candidates ?? []
+  const ranks = new Set(candidates.map(({ sourceRank }) => sourceRank))
+  for (let rank = 1; rank <= Math.min(result.universeSize, 100); rank += 1) {
+    if (!ranks.has(rank)) return rank - 1
+  }
+  const refresh = [...candidates].sort((a, b) => a.sourceRank - b.sourceRank).find((candidate) => {
+    const deadline = candidate.evidenceReusableUntil === undefined ? candidate.expiresAt : candidate.evidenceReusableUntil
+    return !(Date.parse(deadline) > now)
+  })
+  return refresh ? refresh.sourceRank - 1 : null
+}
+
+export function broadScreenPageSize(result, offset, now) {
+  const following = result?.candidates.find(({ sourceRank }) => sourceRank === offset + 2)
+  const deadline = following?.evidenceReusableUntil === undefined ? following?.expiresAt : following.evidenceReusableUntil
+  return Date.parse(deadline) > now ? 1 : 2
+}

@@ -1,11 +1,15 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { createWorkspaceApiClient, workspaceApiClient } from '../src/api/workspaceApiClient.js'
 import { LongTermOpportunityPanel } from '../src/workspaces/Dashboard/dashboardSections.jsx'
 import { screenInvestmentResearch } from '../lib/discovery/investmentResearchScreen.js'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { MarketSessionProvider } from '../src/state/MarketSessionProvider.jsx'
+import { broadScreenPageSize, nextBroadScreenOffset } from '../src/state/marketSessionState.js'
+import ResearchWorkspace from '../src/workspaces/Research/ResearchWorkspace.jsx'
 
 let root; let container
 function render(element) { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); act(() => root.render(element)); return container }
@@ -21,6 +25,59 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
+  it('retains broad-screen progress during signed-in navigation and only requests the remaining or refreshable pages', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    const base = { issuer: 'Fixture issuer', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', score: 4, reasons: [], riskSignals: [],
+      sourceUrl: 'https://www.sec.gov/Archives/edgar/data/123/fixture.htm', suitability: { label: 'Operating company' }, comparisonIndustry: '73',
+      cashExpenditureBasis: 'PPE_CASH_PURCHASES', expiresAt: '2026-12-20T18:00:00Z', evidenceReusableUntil: '2026-12-20T18:00:00Z',
+      retrievedAt: '2026-12-20T11:59:00Z', freshness: 'FRESH' }
+    const listing = { universe: 'top100', universeSize: 3, status: 'COMPLETE', generatedAt: '2026-12-20T12:00:00Z',
+      snapshot: { asOf: '2026-12-16', status: 'DATED', sourceUrl: 'https://www.marketcapleague.com/', identitySourceUrl: 'https://www.sec.gov/files/company_tickers_exchange.json' } }
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValueOnce({ ...listing, offset: 0, nextOffset: 2,
+      candidates: [{ ...base, sourceRank: 1, symbol: 'AAPL', researchRoute: '/research/AAPL' }, { ...base, sourceRank: 2, symbol: 'GOOGL', researchRoute: '/research/GOOGL?view=financial-screen' }] })
+      .mockResolvedValueOnce({ ...listing, offset: 2, nextOffset: null, candidates: [{ ...base, sourceRank: 3, symbol: 'MSFT' }] })
+    const quotes = vi.spyOn(workspaceApiClient, 'getResearchHistory')
+    const decisions = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
+    const app = (identityKey) => <MemoryRouter><MarketSessionProvider key={identityKey} identityKey={identityKey}><Routes>
+      <Route path="/" element={<LongTermOpportunityPanel />} /><Route path="/dashboard" element={<LongTermOpportunityPanel />} />
+      <Route path="/research/:symbol" element={<ResearchWorkspace />} />
+    </Routes></MarketSessionProvider></MemoryRouter>
+    const view = render(app('org-a:user-a'))
+    const select = view.querySelector('select')
+    await act(async () => { select.value = 'top100'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => view.querySelector('button').click())
+    expect(view.textContent).toContain('1 remaining')
+    await act(async () => view.querySelector('a[href="/research/GOOGL?view=financial-screen"]').click())
+    expect(view.textContent).toContain('Financial screening research')
+    expect(view.textContent).toContain('4/4 initial financial criteria met')
+    expect(quotes).not.toHaveBeenCalled()
+    await act(async () => view.querySelector('a[href="/dashboard"]').click())
+    expect(view.textContent).toContain('2 of 3 snapshot candidates screened')
+    expect(screen).toHaveBeenCalledTimes(1)
+    await act(async () => view.querySelector('button').click())
+    expect(screen).toHaveBeenLastCalledWith(2, 'top100')
+    expect(view.textContent).toContain('0 remaining')
+    await act(async () => view.querySelector('button').click())
+    expect(view.textContent).toContain('All screened candidates retain reusable evidence')
+    expect(screen).toHaveBeenCalledTimes(2)
+    expect(decisions).not.toHaveBeenCalled()
+    act(() => root.render(app('org-b:user-b')))
+    expect(view.textContent).not.toContain('3 of 3 snapshot candidates screened')
+  })
+
+  it('finds gaps in a 100-company sequence before refreshing expired evidence', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z')
+    const candidates = Array.from({ length: 100 }, (_, index) => ({ sourceRank: index + 1, evidenceReusableUntil: '2026-12-20T18:00:00Z' }))
+    const complete = { universeSize: 100, status: 'COMPLETE', candidates }
+    expect(nextBroadScreenOffset(complete, now)).toBeNull()
+    expect(nextBroadScreenOffset({ ...complete, candidates: candidates.filter(({ sourceRank }) => sourceRank !== 45) }, now)).toBe(44)
+    candidates[44].evidenceReusableUntil = '2026-12-20T11:59:00Z'
+    expect(nextBroadScreenOffset(complete, now)).toBe(44)
+    expect(broadScreenPageSize(complete, 44, now)).toBe(1)
+    candidates[45].evidenceReusableUntil = '2026-12-20T11:59:00Z'
+    expect(broadScreenPageSize(complete, 44, now)).toBe(2)
+  })
   it('selects the dated broad universe, orders comparable candidates, and withdraws expired rankings', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))

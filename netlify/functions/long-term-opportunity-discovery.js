@@ -57,11 +57,12 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
       const offset = Number(requestedOffset)
       const universe = query.universe ?? 'registered'
       const size = universe === 'top100' ? BROAD_MARKET_SYMBOLS.length : RESEARCH_SCREEN_SYMBOLS.length
-      if (Object.keys(query).some((key) => !['mode', 'offset', 'organizationId', 'universe'].includes(key))
+      if (Object.keys(query).some((key) => !['mode', 'offset', 'organizationId', 'universe', 'limit'].includes(key))
+        || (query.limit != null && (universe !== 'top100' || !['1', '2'].includes(query.limit)))
         || !['registered', 'top100'].includes(universe) || !/^\d{1,2}$/.test(requestedOffset) || offset >= size) {
         return { ok: false, statusCode: 400, error: { code: 'invalid_research_screen', message: 'Use a server-provided research offset' } }
       }
-      if (universe === 'top100') return { investmentResearchScreen: await broadMarketScreen(offset) }
+      if (universe === 'top100') return { investmentResearchScreen: await broadMarketScreen(offset, query.limit === '1' ? 1 : 2) }
       return { investmentResearchScreen: await screenInvestmentResearch({ offset, fundamentalService, now: clock() }) }
     }
     if (Object.keys(query).some((key) => !['symbols', 'organizationId'].includes(key))) {
