@@ -21,6 +21,30 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
+  it('selects the dated broad universe, orders comparable candidates, and withdraws expired rankings', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    const example = { issuer: 'Fixture issuer', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
+      sourceUrl: 'https://www.sec.gov/Archives/fixture', suitability: { label: 'Operating company' }, riskSignals: [], expiresAt: '2026-12-20T12:01:00Z' }
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 2,
+      universeSize: 100, generatedAt: '2026-12-20T12:00:00Z', status: 'COMPLETE', snapshot: { asOf: '2026-12-16', status: 'DATED',
+        sourceUrl: 'https://www.marketcapleague.com/', identitySourceUrl: 'https://www.sec.gov/files/company_tickers_exchange.json', coverage: 'Limited source coverage.' },
+      candidates: [{ ...example, symbol: 'AAPL', sourceRank: 1, score: 2, researchRoute: '/research/AAPL' }, { ...example, symbol: 'GOOGL', sourceRank: 2, score: 4 }] })
+    const view = render(<LongTermOpportunityPanel />)
+    const select = view.querySelector('select')
+    await act(async () => { select.value = 'top100'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(screen).not.toHaveBeenCalled()
+    await act(async () => view.querySelector('button').click())
+    expect(screen).toHaveBeenCalledWith(0, 'top100')
+    const result = view.querySelector('[aria-label="Investment research screening"]')
+    expect([...result.querySelectorAll('li strong')].map((item) => item.textContent.split(' · ')[0])).toEqual(['GOOGL', 'AAPL'])
+    expect(result.textContent).toContain('2 of 100 snapshot candidates screened')
+    expect(result.querySelector('a[href="/research/GOOGL"]')).toBeNull()
+    expect(result.textContent).toContain('4/4 financial criteria met')
+    act(() => vi.advanceTimersByTime(60_001))
+    expect(result.textContent).not.toContain('4/4 financial criteria met')
+    expect(result.textContent).toContain('0 research-qualified')
+  })
   it('keeps completed results and resumes the same issuer only on request after the cooldown', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))

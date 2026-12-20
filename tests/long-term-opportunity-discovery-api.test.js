@@ -40,6 +40,25 @@ function options(overrides = {}) {
 }
 
 describe('long-term opportunity discovery API', () => {
+  it('authorizes the broad universe before any SEC acquisition and keeps recommendations separate', async () => {
+    const readScreeningPacket = vi.fn(async () => ({ profile: 'UNCLASSIFIED', issues: ['sec_evidence_unavailable'] }))
+    const configured = options({ fundamentalService: { readScreeningPacket }, clock: () => '2026-12-20T12:00:00Z' })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const screen = { ...event(), queryStringParameters: { organizationId: 'org-a', mode: 'screen', universe: 'top100', offset: '99' } }
+    expect((await handler({ ...screen, headers: {} })).statusCode).toBe(401)
+    expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, organizationId: 'org-b' } })).statusCode).toBe(403)
+    expect((await handler({ ...screen, httpMethod: 'POST' })).statusCode).toBe(405)
+    expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, universe: 'arbitrary' } })).statusCode).toBe(400)
+    expect(readScreeningPacket).not.toHaveBeenCalled()
+    expect((await handler(event({ symbols: 'GOOGL' }))).statusCode).toBe(400)
+    const response = await handler(screen)
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body).data.investmentResearchScreen).toMatchObject({ universe: 'top100', nextOffset: null,
+      candidates: [expect.objectContaining({ symbol: 'SCCO', score: null })], boundaries: { recommendationAuthority: false, governedTradingAuthority: false } })
+    expect(readScreeningPacket).toHaveBeenCalledExactlyOnceWith('SCCO')
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
   it('protects research screening with the same authentication, tenant and GET-only boundary', async () => {
     const read = vi.fn(async () => ({ status: 'UNAVAILABLE' }))
     const configured = options({ fundamentalService: { read } })

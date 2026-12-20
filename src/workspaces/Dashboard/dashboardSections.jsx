@@ -166,21 +166,42 @@ function ScreenFinancialEvidence({ metrics }) {
 }
 
 function InvestmentResearchScreen({ result }) {
-  const qualified = result.candidates.filter(({ stage }) => stage === 'RESEARCH_QUALIFIED').length
+  const broad = result.universe === 'top100'
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!broad) return
+    const checkedAt = Date.now()
+    const timers = result.candidates.map(({ expiresAt }) => Date.parse(expiresAt)).filter((deadline) => deadline > checkedAt)
+      .map((deadline) => setTimeout(() => setNow(Date.now()), deadline - checkedAt + 1))
+    return () => timers.forEach(clearTimeout)
+  }, [broad, result])
+  const current = (candidate) => !broad || (result.snapshot?.status === 'DATED' && Date.parse(candidate.expiresAt) > Math.max(now, Date.parse(result.generatedAt) || 0))
+  const ranked = (candidate) => current(candidate) && Number.isFinite(candidate.score)
+  const candidates = broad ? [...result.candidates].sort((a, b) => Number(ranked(b)) - Number(ranked(a))
+    || (ranked(a) && ranked(b) ? b.score - a.score : 0) || a.sourceRank - b.sourceRank) : result.candidates
+  const qualified = candidates.filter((candidate) => current(candidate) && candidate.stage === 'RESEARCH_QUALIFIED').length
   return <section aria-label="Investment research screening">
-    <p role="status">{result.candidates.length} of {result.universeSize} registered securities screened · {qualified} research-qualified at screening.
+    {broad ? <><p>Market-cap membership as of <time dateTime={result.snapshot.asOf}>{result.snapshot.asOf}</time> · <a href={result.snapshot.sourceUrl}>Ranking source</a> · <a href={result.snapshot.identitySourceUrl}>SEC identity source</a>.</p>
+      <p>{result.snapshot.coverage}</p><p>Financial ranking among screened, comparable companies only. Four equal criteria: positive operating margin, positive free cash flow margin, positive annual revenue growth, and debt/equity between 0 and 2. These are initial research criteria.</p>
+      <p>{result.snapshot.status === 'REFRESH_REQUIRED' ? 'Universe snapshot requires refresh. Screening is paused.' : 'No quote requests or actionable recommendations are generated during screening.'}</p></> : null}
+    <p role="status">{candidates.length} of {result.universeSize} {broad ? 'snapshot candidates' : 'registered securities'} screened · {qualified} research-qualified at screening.
       {result.status === 'PROVIDER_PAUSED' ? ' SEC requests paused after a rate limit or timeout.' : ''}
       {result.pausedSymbol ? ` Resume at ${result.pausedSymbol}.` : ''}</p>
-    <ul>{result.candidates.map(({ symbol, issuer, stage, quality, metrics, reasons, asOf, sourceUrl, fund, suitability }) => <li key={symbol}>
+    <ul>{candidates.map((candidate) => {
+      const { symbol, issuer, stage, quality, metrics, reasons, asOf, sourceUrl, fund, suitability, sourceRank, riskSignals, researchRoute } = candidate
+      return <li key={symbol}>
       <strong>{symbol} · {issuer}</strong>
-      <p>{display(stage)} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
+      <p>{current(candidate) ? display(stage) : 'Evidence expired'} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
+      {broad ? <p>Snapshot size rank {sourceRank} · {ranked(candidate) ? `${candidate.score}/4 financial criteria met` : 'Financial ranking unavailable'}.</p> : null}
+      {broad && ranked(candidate) && riskSignals.length ? <p>Financial concerns: {riskSignals.map(display).join(', ')}.</p> : null}
       {suitability.companyDecisionModel ? <p>Valuation model available in Research.</p> : null}
-      {quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
+      {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
+      {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}
       {metrics ? <ScreenFinancialEvidence metrics={metrics} /> : null}
       {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
       {reasons.map((reason) => <p key={reason}>{reason}</p>)}
-      <p><a href={`/research/${symbol}`}>Open {symbol} Research</a>{' · '}<a href={sourceUrl}>Source evidence</a></p>
-    </li>)}</ul>
+      <p>{(!broad || researchRoute) ? <><a href={researchRoute ?? `/research/${symbol}`}>Open {symbol} Research</a>{' · '}</> : null}<a href={sourceUrl}>Source evidence</a></p>
+    </li>})}</ul>
   </section>
 }
 
@@ -245,6 +266,7 @@ function LongTermCompanyComparison({ comparison, now }) {
 export function LongTermOpportunityPanel({ state } = {}) {
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
   const [screen, setScreen] = useState({ loading: false, result: null, error: null, retryAt: null })
+  const [screenUniverse, setScreenUniverse] = useState('registered')
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const researchInFlight = useRef(false)
   const resolved = state ?? liveState
@@ -285,8 +307,10 @@ export function LongTermOpportunityPanel({ state } = {}) {
     researchInFlight.current = true
     setScreen((previous) => ({ ...previous, loading: true, error: null }))
     try {
-      const result = await workspaceApiClient.screenInvestmentResearch(offset)
+      const result = screenUniverse === 'top100' ? await workspaceApiClient.screenInvestmentResearch(offset, screenUniverse)
+        : await workspaceApiClient.screenInvestmentResearch(offset)
       if (result.offset !== offset) throw new Error('Screening returned a different page. Try again.')
+      if (screenUniverse === 'top100' && result.universe !== 'top100') throw new Error('Screening returned a different universe. Try again.')
       const receivedAt = Date.now()
       const nextRetryAt = result.status === 'PROVIDER_PAUSED' && Number.isSafeInteger(result.retryAfterSeconds) && result.retryAfterSeconds > 0
         ? receivedAt + result.retryAfterSeconds * 1_000 : null
@@ -306,6 +330,10 @@ export function LongTermOpportunityPanel({ state } = {}) {
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>
+      <label>Research universe <select value={screenUniverse} disabled={screen.loading || resolved.isLoading || retryAt != null} onChange={(event) => {
+        setScreenUniverse(event.target.value)
+        setScreen((previous) => ({ ...previous, result: null, error: null }))
+      }}><option value="registered">Registered companies and ETFs</option><option value="top100">Top 100 US-listed snapshot</option></select></label>
       <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screen.result?.nextOffset ?? 0)}>
         {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
           : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`

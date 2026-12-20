@@ -1,5 +1,6 @@
 import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermOpportunityDiscovery.js'
-import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch } from '../../lib/discovery/investmentResearchScreen.js'
+import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch, createBroadMarketScreen } from '../../lib/discovery/investmentResearchScreen.js'
+import { BROAD_MARKET_SYMBOLS } from '../../lib/research/broadMarketUniverse.js'
 import { buildLongTermPortfolioOverview } from '../../lib/discovery/longTermPortfolioOverview.js'
 import { buildLongTermCapitalAlternatives } from '../../lib/discovery/longTermCapitalAlternatives.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
@@ -47,16 +48,20 @@ function portfolioCompatibility(accountContext, decision) {
 export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: providedFundamentalService, marketDataService: providedMarketDataService,
   thesisRepository, accountContextRepository, decisionComposer, clock = () => new Date().toISOString(), env = process.env, ...options } = {}) {
   const fundamentalService = providedFundamentalService ?? createFundamentalEvidenceService()
+  const broadMarketScreen = createBroadMarketScreen({ fundamentalService, clock })
   const marketDataService = providedMarketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
   return createOrganizationAuthenticatedApiHandler(async ({ query, tenantContext, user, repository }) => {
     if (query.mode === 'screen') {
       const requestedOffset = query.offset ?? '0'
       const offset = Number(requestedOffset)
-      if (Object.keys(query).some((key) => !['mode', 'offset', 'organizationId'].includes(key))
-        || !/^\d{1,2}$/.test(requestedOffset) || offset >= RESEARCH_SCREEN_SYMBOLS.length) {
+      const universe = query.universe ?? 'registered'
+      const size = universe === 'top100' ? BROAD_MARKET_SYMBOLS.length : RESEARCH_SCREEN_SYMBOLS.length
+      if (Object.keys(query).some((key) => !['mode', 'offset', 'organizationId', 'universe'].includes(key))
+        || !['registered', 'top100'].includes(universe) || !/^\d{1,2}$/.test(requestedOffset) || offset >= size) {
         return { ok: false, statusCode: 400, error: { code: 'invalid_research_screen', message: 'Use a server-provided research offset' } }
       }
+      if (universe === 'top100') return { investmentResearchScreen: await broadMarketScreen(offset) }
       return { investmentResearchScreen: await screenInvestmentResearch({ offset, fundamentalService, now: clock() }) }
     }
     if (Object.keys(query).some((key) => !['symbols', 'organizationId'].includes(key))) {
