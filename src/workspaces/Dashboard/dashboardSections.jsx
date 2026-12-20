@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { summarizeDiscoveryCycle } from '../../../lib/discovery/investmentDiscoveryCycle.js'
+import { DISCOVERY_CYCLE_SEC_BUDGET, DISCOVERY_CYCLE_TARGETS } from '../../../lib/discovery/researchUniverse.js'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
 import { FUNDAMENTAL_ISSUERS, FUNDAMENTAL_SUPPORT_STATES } from '../../../lib/research/fundamentalIssuerRegistry.js'
@@ -176,7 +178,7 @@ function InvestmentResearchScreen({ result }) {
       {broad ? <p>Snapshot size rank {sourceRank} · {ranked(candidate) ? `${candidate.score}/4 financial criteria met` : 'Financial ranking unavailable'}.</p> : null}
       {broad && candidate.comparisonIndustry && candidate.cashExpenditureBasis ? <p>SEC industry group {candidate.comparisonIndustry} · Cash expenditure basis: {candidate.cashExpenditureBasis === 'PRODUCTIVE_ASSET_CASH_PURCHASES' ? 'productive assets, including software and intangible assets' : 'property, plant and equipment'}.</p> : null}
       {broad && ranked(candidate) && riskSignals.length ? <p>Financial concerns: {riskSignals.map(display).join(', ')}.</p> : null}
-      {suitability.companyDecisionModel ? <p>Valuation model available in Research.</p> : null}
+      {suitability.companyDecisionModel ? <p>{current(candidate) && candidate.valuationStatus === 'VALUATION_QUALIFIED' ? 'Existing valuation model qualified for research.' : 'Valuation model available in Research.'}</p> : null}
       {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
       {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time> · {display(candidate.freshness)}.</p> : null}
       <InvestmentScreenEvidence candidate={candidate} />
@@ -245,8 +247,54 @@ function LongTermCompanyComparison({ comparison, now }) {
   </details>
 }
 
+const EMPTY_CYCLE = Object.freeze({ status: 'IDLE', checked: [], results: {}, changes: [], reservedSec: 0, reportedSecCeiling: 0, pages: 0, inFlight: false })
+const emptyCycleSnapshot = () => EMPTY_CYCLE
+const emptyCycleSubscribe = () => () => {}
+
+function DiscoveryCyclePanel({ controller, cycle, progress, disabled }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const deadlines = [cycle.retryAt, ...Object.values(cycle.results).flatMap(result => (result?.candidates ?? []).map(candidate => Date.parse(candidate.expiresAt)))].filter(deadline => deadline > Date.now())
+    const timer = deadlines.length ? setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, Math.max(1, Math.min(...deadlines) - Date.now() + 1))) : null
+    return () => clearTimeout(timer)
+  }, [cycle, now])
+  const summary = summarizeDiscoveryCycle(cycle, Math.max(now, cycle.updatedAt ?? 0))
+  const running = cycle.status === 'RUNNING'
+  const paused = cycle.status === 'PAUSED'
+  const cooling = (cycle.retryAt ?? 0) > Math.max(now, cycle.updatedAt ?? 0)
+  return <section className="financial-screen-evidence" aria-label="Complete investment discovery cycle">
+    <h3>Full investment discovery</h3>
+    <p>Screen the 100-company snapshot and additional registered companies and funds in consecutive read-only batches. No portfolio information or market quotes are required.</p>
+    {!running && !paused ? <button type="button" disabled={disabled || cycle.workerActive || cycle.inFlight || cooling} onClick={() => controller.start(progress())}>{cycle.status === 'IDLE' ? 'Run full discovery' : 'Start new discovery cycle'}</button> : null}
+    {running ? <button type="button" onClick={controller.pause}>Pause discovery</button> : null}
+    {paused ? <button type="button" disabled={cycle.workerActive || cycle.inFlight || cooling} onClick={controller.resume}>Resume discovery</button> : null}
+    {running || paused ? <button type="button" onClick={controller.cancel}>Cancel discovery</button> : null}
+    <p role="status">{display(cycle.status)} · {summary.screened} of {DISCOVERY_CYCLE_TARGETS.length} securities screened · {summary.broadScreened} of 100 broad-market companies.</p>
+    <progress value={summary.screened} max={DISCOVERY_CYCLE_TARGETS.length} aria-label="Discovery progress" />
+    <p>{summary.researchQualified} research-qualified · {summary.valuationQualified} valuation-qualified · {summary.additionalEvidence} requiring additional evidence or specialized review · {summary.expiredOrUnavailable} expired or unavailable.</p>
+    <p>SEC request allowance reserved: {cycle.reservedSec}/{DISCOVERY_CYCLE_SEC_BUDGET}. Reported acquisition ceiling: {cycle.reportedSecCeiling}. Quote requests: 0.</p>
+    {cycle.notice ? <p>{cycle.notice}</p> : null}
+    {cooling ? <p>Resume after <time>{new Date(cycle.retryAt).toISOString()}</time>.</p> : null}
+    {summary.groupLeaders.length ? <details><summary>Highest-ranked research candidates within comparable groups</summary><ul>
+      {summary.groupLeaders.map(candidate => <li key={candidate.symbol}>{candidate.symbol} · {candidate.score}/4 · industry {candidate.comparisonIndustry} · <LinkOrAnchor to={candidate.researchRoute}>Research</LinkOrAnchor></li>)}
+    </ul><p>Ranking compares financial screening criteria within an industry and expenditure basis. A research ranking does not imply attractive valuation or purchase eligibility.</p></details> : null}
+    {summary.changes.length ? <details open><summary>Material financial changes in newer reporting periods</summary><ul>{summary.changes.map(change => <li key={`${change.symbol}:${change.metric}:${change.current.end}`}>
+      {change.symbol} · {change.metric} changed from {change.previous.value.toFixed(2)} to {change.current.value.toFixed(2)} {change.current.unit} · <a href={change.previous.sourceUrl}>Earlier filing</a> · <a href={change.current.sourceUrl}>Newer filing</a>
+    </li>)}</ul></details> : <p>No material changes confirmed against retained comparable prior screening evidence.</p>}
+    <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>
+  </section>
+}
+
+function LinkOrAnchor({ to, children }) {
+  const inRouter = useInRouterContext()
+  return to ? inRouter ? <Link to={to}>{children}</Link> : <a href={to}>{children}</a> : null
+}
+
 export function LongTermOpportunityPanel({ state } = {}) {
   const marketSession = useMarketSession()
+  const controller = marketSession?.discoveryCycle
+  const cycle = useSyncExternalStore(controller?.subscribe ?? emptyCycleSubscribe, controller?.getSnapshot ?? emptyCycleSnapshot, emptyCycleSnapshot)
+  const cycleActive = cycle.status === 'RUNNING' || cycle.status === 'PAUSED' || cycle.workerActive || cycle.inFlight
   const [restored] = useState(() => marketSession?.readResearchScreenProgress?.() ?? { universe: 'registered', results: {}, retryAt: null })
   const resultsRef = useRef(restored.results)
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
@@ -256,6 +304,11 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const researchInFlight = useRef(false)
   const resolved = state ?? liveState
   const { retryAt } = screen
+  useEffect(() => {
+    if (cycle.status === 'IDLE' || !cycle.updatedAt) return
+    resultsRef.current = { ...resultsRef.current, ...cycle.results }
+    setScreen(previous => ({ ...previous, result: resultsRef.current[screenUniverse] ?? null, retryAt: cycle.retryAt }))
+  }, [cycle, screenUniverse])
   useEffect(() => {
     resultsRef.current = { ...resultsRef.current, [screenUniverse]: screen.result }
     marketSession?.writeResearchScreenProgress?.({ universe: screenUniverse, results: resultsRef.current, retryAt })
@@ -279,7 +332,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
     setLiveState({ isLoading: false, discovery: null, error: null })
   }
   async function discover() {
-    if (researchInFlight.current || resolved.isLoading || screen.loading || retryAt != null || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
+    if (cycleActive || researchInFlight.current || resolved.isLoading || screen.loading || retryAt != null || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
     researchInFlight.current = true
     setLiveState({ isLoading: true, discovery: null, error: null })
     try {
@@ -292,7 +345,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
     }
   }
   async function researchScreen(offset) {
-    if (researchInFlight.current || screen.loading || resolved.isLoading || retryAt != null) return
+    if (cycleActive || researchInFlight.current || screen.loading || resolved.isLoading || retryAt != null) return
     if (offset == null) {
       setScreen((previous) => ({ ...previous, notice: previous.result?.status === 'REFRESH_REQUIRED'
         ? 'The dated universe needs a refresh before more screening.' : 'All screened candidates retain reusable evidence. Refresh after their evidence expires.' }))
@@ -332,7 +385,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
         setScreenUniverse(universe)
         setScreen((previous) => ({ ...previous, result: resultsRef.current[universe] ?? null, error: null, notice: null }))
       }}><option value="registered">Registered companies and ETFs</option><option value="top100">Top 100 US-listed snapshot</option></select></label>
-      <button type="button" disabled={screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screenUniverse === 'top100'
+      <button type="button" disabled={cycleActive || screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screenUniverse === 'top100'
         ? nextBroadScreenOffset(screen.result, Date.now()) : screen.result?.nextOffset ?? 0)}>
         {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
           : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`
@@ -343,6 +396,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
       {screen.notice ? <p role="status">{screen.notice}</p> : null}
       {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
     </details> : null}
+    {!state && controller ? <DiscoveryCyclePanel controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
     <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals.</p>
     {!state ? <details><summary>Choose research symbols ({symbols.length} of {MAX_LONG_TERM_RESEARCH_SYMBOLS})</summary>
       <fieldset disabled={resolved.isLoading}><legend>Choose up to {MAX_LONG_TERM_RESEARCH_SYMBOLS} verified symbols</legend><ul>
@@ -353,7 +407,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
         </label></li>)}
       </ul></fieldset>
     </details> : null}
-    <button type="button" onClick={state ? state.discover : discover} disabled={resolved.isLoading || screen.loading || retryAt != null || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
+    <button type="button" onClick={state ? state.discover : discover} disabled={cycleActive || resolved.isLoading || screen.loading || retryAt != null || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
       {!discovery.capitalAlternatives && discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1

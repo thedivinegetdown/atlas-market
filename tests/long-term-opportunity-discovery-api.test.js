@@ -50,7 +50,7 @@ describe('long-term opportunity discovery API', () => {
     expect((await handler({ ...screen, httpMethod: 'POST' })).statusCode).toBe(405)
     expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, universe: 'arbitrary' } })).statusCode).toBe(400)
     expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, limit: '3' } })).statusCode).toBe(400)
-    expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, universe: 'registered', offset: '0', limit: '1' } })).statusCode).toBe(400)
+    expect((await handler({ ...screen, queryStringParameters: { ...screen.queryStringParameters, universe: 'registered', offset: '0', limit: '3' } })).statusCode).toBe(400)
     expect(readScreeningPacket).not.toHaveBeenCalled()
     expect((await handler(event({ symbols: 'GOOGL' }))).statusCode).toBe(400)
     const response = await handler(screen)
@@ -72,6 +72,21 @@ describe('long-term opportunity discovery API', () => {
       candidates: [expect.objectContaining({ symbol: 'AAPL' })], providerBudget: { issuerAcquisitions: 1, maxSecRequests: 2, quoteRequests: 0 } })
     expect(readScreeningPacket).toHaveBeenCalledExactlyOnceWith('AAPL')
     expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+  })
+  it('bounds supplemental screening to a single registered security without portfolio or quote access', async () => {
+    const read = vi.fn(async () => ({ status: 'UNAVAILABLE' }))
+    const configured = options({ fundamentalService: { read }, clock: () => '2026-12-20T12:00:00Z' })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const request = { ...event(), queryStringParameters: { organizationId: 'org-a', mode: 'screen', universe: 'registered', offset: '3', limit: '1' } }
+    expect((await handler({ ...request, headers: {} })).statusCode).toBe(401)
+    expect((await handler({ ...request, queryStringParameters: { ...request.queryStringParameters, organizationId: 'org-b' } })).statusCode).toBe(403)
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body).data.investmentResearchScreen).toMatchObject({ universe: 'registered', offset: 3, nextOffset: 4,
+      candidates: [{ symbol: 'SOUN', stage: 'SCREENED' }], providerBudget: { issuerAcquisitions: 1, maxSecRequests: 2, quoteRequests: 0 } })
+    expect(read).toHaveBeenCalledExactlyOnceWith('SOUN')
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
   })
   it('protects research screening with the same authentication, tenant and GET-only boundary', async () => {
     const read = vi.fn(async () => ({ status: 'UNAVAILABLE' }))

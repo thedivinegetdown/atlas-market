@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { createInvestmentDiscoveryCycle } from '../../lib/discovery/investmentDiscoveryCycle.js'
+import { workspaceApiClient } from '../api/workspaceApiClient.js'
 import {
   isReusableQuoteEvidence,
   isReusableWatchlistSnapshot,
@@ -17,17 +19,41 @@ function immutableSnapshot(snapshot) {
 export function MarketSessionProvider({ identityKey, children }) {
   const snapshotRef = useRef(null)
   const screeningRef = useRef(null)
+  const discoveryCycle = useMemo(() => {
+    let storage
+    try { storage = typeof window === 'undefined' ? undefined : window.sessionStorage } catch { /* Session-memory fallback. */ }
+    return createInvestmentDiscoveryCycle({ identityKey, storage,
+      requestPage: (offset, universe, limit) => workspaceApiClient.screenInvestmentResearch(offset, universe, limit),
+      withLock: async run => {
+        if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+          return navigator.locks.request('atlas-owner-discovery-cycle', { ifAvailable: true }, lock => lock ? run() : undefined)
+        }
+        return run()
+      },
+      onProgress: ({ results, retryAt }) => {
+        const previous = screeningRef.current?.identityKey === identityKey ? screeningRef.current.progress : null
+        screeningRef.current = { identityKey, progress: { universe: previous?.universe ?? 'top100', results, retryAt } }
+      },
+    })
+  }, [identityKey])
+  useEffect(() => {
+    discoveryCycle.activate()
+    return () => discoveryCycle.dispose()
+  }, [discoveryCycle])
 
   const readResearchScreenProgress = useCallback(() => {
     const snapshot = screeningRef.current
-    return identityKey && snapshot?.identityKey === identityKey ? snapshot.progress : null
-  }, [identityKey])
+    if (identityKey && snapshot?.identityKey === identityKey) return snapshot.progress
+    const cycle = discoveryCycle.getSnapshot()
+    return identityKey && cycle.status !== 'IDLE' ? { universe: 'top100', results: cycle.results, retryAt: cycle.retryAt } : null
+  }, [identityKey, discoveryCycle])
 
   const writeResearchScreenProgress = useCallback((progress) => {
-    if (!identityKey || !['registered', 'top100'].includes(progress?.universe)) return false
+    const cycle = discoveryCycle.getSnapshot()
+    if (!identityKey || cycle.status === 'RUNNING' || cycle.inFlight || !['registered', 'top100'].includes(progress?.universe)) return false
     screeningRef.current = { identityKey, progress }
     return true
-  }, [identityKey])
+  }, [identityKey, discoveryCycle])
 
   const readWatchlist = useCallback(() => {
     const snapshot = snapshotRef.current
@@ -69,7 +95,8 @@ export function MarketSessionProvider({ identityKey, children }) {
     writeWatchlist,
     readResearchScreenProgress,
     writeResearchScreenProgress,
-  }), [identityKey, readQuote, readWatchlist, selectWatchlistSymbol, writeWatchlist, readResearchScreenProgress, writeResearchScreenProgress])
+    discoveryCycle,
+  }), [identityKey, readQuote, readWatchlist, selectWatchlistSymbol, writeWatchlist, readResearchScreenProgress, writeResearchScreenProgress, discoveryCycle])
 
   return <MarketSessionContext.Provider value={value}>{children}</MarketSessionContext.Provider>
 }

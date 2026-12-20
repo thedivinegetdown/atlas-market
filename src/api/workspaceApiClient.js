@@ -282,7 +282,7 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
 
     async screenInvestmentResearch(offset = 0, universe = 'registered', limit = 2) {
       const response = await request('long-term-opportunity-discovery', { mode: 'screen', offset: String(offset), organizationId: 'org-atlas-local',
-        ...(universe === 'top100' ? { universe, ...(limit === 1 ? { limit: '1' } : {}) } : {}) },
+        ...(universe === 'top100' ? { universe } : {}), ...(limit === 1 ? { limit: '1' } : {}) },
         'Unable to screen investment research')
       return response.investmentResearchScreen
     },

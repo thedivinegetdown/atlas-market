@@ -58,12 +58,12 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
       const universe = query.universe ?? 'registered'
       const size = universe === 'top100' ? BROAD_MARKET_SYMBOLS.length : RESEARCH_SCREEN_SYMBOLS.length
       if (Object.keys(query).some((key) => !['mode', 'offset', 'organizationId', 'universe', 'limit'].includes(key))
-        || (query.limit != null && (universe !== 'top100' || !['1', '2'].includes(query.limit)))
+        || (query.limit != null && !['1', '2'].includes(query.limit))
         || !['registered', 'top100'].includes(universe) || !/^\d{1,2}$/.test(requestedOffset) || offset >= size) {
         return { ok: false, statusCode: 400, error: { code: 'invalid_research_screen', message: 'Use a server-provided research offset' } }
       }
       if (universe === 'top100') return { investmentResearchScreen: await broadMarketScreen(offset, query.limit === '1' ? 1 : 2) }
-      return { investmentResearchScreen: await screenInvestmentResearch({ offset, fundamentalService, now: clock() }) }
+      return { investmentResearchScreen: await screenInvestmentResearch({ offset, limit: query.limit === '1' ? 1 : 2, fundamentalService, now: clock(), clock }) }
     }
     if (Object.keys(query).some((key) => !['symbols', 'organizationId'].includes(key))) {
       return { ok: false, statusCode: 400, error: { code: 'unsupported_discovery_parameters', message: 'custom scores, policies and recommendations are not accepted' } }

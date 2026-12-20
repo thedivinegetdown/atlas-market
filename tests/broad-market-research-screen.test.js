@@ -46,7 +46,7 @@ describe('broad market research screening', () => {
     const screen = createBroadMarketScreen({ fundamentalService: service, clock: () => NOW })
     const [first, repeated] = await Promise.all([screen(0), screen(0)])
     expect(first.candidates.map(({ symbol }) => symbol)).toEqual(['AAPL', 'GOOGL'])
-    expect(first.candidates[0]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'MODEL_AVAILABLE_UNEVALUATED' })
+    expect(first.candidates[0]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'VALUATION_QUALIFIED' })
     expect(first.candidates[1]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'UNAVAILABLE', researchRoute: '/research/GOOGL?view=financial-screen' })
     expect(first.providerBudget).toMatchObject({ maxSecRequests: 4, quoteRequests: 0 })
     expect(repeated.candidates).toEqual(first.candidates)

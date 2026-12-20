@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { createWorkspaceApiClient, workspaceApiClient } from '../src/api/workspaceApiClient.js'
 import { LongTermOpportunityPanel } from '../src/workspaces/Dashboard/dashboardSections.jsx'
 import { screenInvestmentResearch } from '../lib/discovery/investmentResearchScreen.js'
@@ -10,6 +10,7 @@ import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixture
 import { MarketSessionProvider } from '../src/state/MarketSessionProvider.jsx'
 import { broadScreenPageSize, nextBroadScreenOffset } from '../src/state/marketSessionState.js'
 import ResearchWorkspace from '../src/workspaces/Research/ResearchWorkspace.jsx'
+import { broadMarketSnapshotAt } from '../lib/research/broadMarketUniverse.js'
 
 let root; let container
 function render(element) { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); act(() => root.render(element)); return container }
@@ -25,6 +26,39 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
+  it('initiates automation with one click, retains in-flight progress across navigation, and respects a provider pause', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    window.sessionStorage.removeItem('atlas.ownerDiscoveryCycle.v1')
+    let resolvePage
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockImplementation(() => new Promise(resolve => { resolvePage = resolve }))
+    const decisions = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
+    const view = render(<MemoryRouter><MarketSessionProvider identityKey="org-cycle:owner-cycle"><Routes>
+      <Route path="/" element={<><Link to="/away">Navigate away</Link><LongTermOpportunityPanel /></>} />
+      <Route path="/away" element={<Link to="/">Return to Dashboard</Link>} />
+    </Routes></MarketSessionProvider></MemoryRouter>)
+    const button = text => [...view.querySelectorAll('button')].find(item => item.textContent === text)
+    await act(async () => button('Run full discovery').click())
+    expect(screen).toHaveBeenCalledExactlyOnceWith(0, 'top100', 2)
+    expect(view.textContent).toContain('RUNNING')
+    await act(async () => view.querySelector('a[href="/away"]').click())
+    await act(async () => resolvePage({ universe: 'top100', offset: 0, nextOffset: 1, status: 'PROVIDER_PAUSED', retryAfterSeconds: 120, universeSize: 100,
+      generatedAt: new Date().toISOString(), snapshot: broadMarketSnapshotAt(new Date().toISOString()), providerBudget: { maxSecRequests: 4, quoteRequests: 0, cacheHits: 0 },
+      boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' },
+      candidates: [{ symbol: 'AAPL', issuer: 'Fixture issuer', sourceRank: 1, stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', sourceUrl: 'https://www.sec.gov/Archives/fixture',
+        suitability: { label: 'Operating company' }, riskSignals: [], reasons: [], score: 4, comparisonIndustry: '35', cashExpenditureBasis: 'PPE_CASH_PURCHASES',
+        expiresAt: '2026-12-20T18:00:00Z', evidenceReusableUntil: '2026-12-20T18:00:00Z', valuationStatus: 'VALUATION_QUALIFIED' }] }))
+    await act(async () => view.querySelector('a[href="/"]').click())
+    expect(view.textContent).toContain('PAUSED · 1 of 110 securities screened')
+    expect(view.textContent).toContain('1 research-qualified · 1 valuation-qualified')
+    expect(button('Resume discovery').disabled).toBe(true)
+    await act(async () => button('Cancel discovery').click())
+    expect(view.textContent).toContain('CANCELLED · 1 of 110 securities screened')
+    expect(screen).toHaveBeenCalledOnce()
+    expect(decisions).not.toHaveBeenCalled()
+    window.sessionStorage.removeItem('atlas.ownerDiscoveryCycle.v1')
+  })
+
   it('retains broad-screen progress during signed-in navigation and only requests the remaining or refreshable pages', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
