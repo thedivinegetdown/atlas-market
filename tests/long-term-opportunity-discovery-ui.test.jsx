@@ -25,6 +25,7 @@ describe('Owner long-term opportunity presentation', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
     const example = { issuer: 'Fixture issuer', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
+      comparisonIndustry: '73', cashExpenditureBasis: 'PPE_CASH_PURCHASES',
       sourceUrl: 'https://www.sec.gov/Archives/fixture', suitability: { label: 'Operating company' }, riskSignals: [], expiresAt: '2026-12-20T12:01:00Z' }
     const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 2,
       universeSize: 100, generatedAt: '2026-12-20T12:00:00Z', status: 'COMPLETE', snapshot: { asOf: '2026-12-16', status: 'DATED',
@@ -44,6 +45,31 @@ describe('Owner long-term opportunity presentation', () => {
     act(() => vi.advanceTimersByTime(60_001))
     expect(result.textContent).not.toContain('4/4 financial criteria met')
     expect(result.textContent).toContain('0 research-qualified')
+  })
+
+  it('shows differing cash-expenditure bases and missing current quarter evidence without comparing the scores across groups', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    const common = { issuer: 'Fixture issuer', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
+      sourceUrl: 'https://www.sec.gov/Archives/fixture', suitability: { label: 'Operating company' }, riskSignals: [],
+      comparisonIndustry: '73', expiresAt: '2026-12-20T13:00:00Z' }
+    const snapshot = { asOf: '2026-12-16', status: 'DATED', sourceUrl: 'https://www.marketcapleague.com/',
+      identitySourceUrl: 'https://www.sec.gov/files/company_tickers_exchange.json', coverage: 'Limited source coverage.' }
+    vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 2,
+      universeSize: 100, generatedAt: '2026-12-20T12:00:00Z', status: 'COMPLETE', snapshot,
+      candidates: [{ ...common, symbol: 'GOOGL', score: 4, sourceRank: 2, cashExpenditureBasis: 'PRODUCTIVE_ASSET_CASH_PURCHASES',
+        cashFlowEvidence: { quarterly: { freeCashFlow: null }, yearToDate: { freeCashFlow: { value: -10, start: '2026-01-01', end: '2026-09-30', sourceUrl: common.sourceUrl, concept: 'AtlasFreeCashFlow' } } } },
+      { ...common, symbol: 'MSFT', score: 2, sourceRank: 3, cashExpenditureBasis: 'PPE_CASH_PURCHASES' }] })
+    const view = render(<LongTermOpportunityPanel />)
+    const select = view.querySelector('select')
+    await act(async () => { select.value = 'top100'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => view.querySelector('button').click())
+    const result = view.querySelector('[aria-label="Investment research screening"]')
+    expect([...result.querySelectorAll('li strong')].map((item) => item.textContent.split(' · ')[0])).toEqual(['MSFT', 'GOOGL'])
+    expect(result.textContent).toContain('productive assets, including software and intangible assets')
+    expect(result.textContent).toContain('Unavailable for the current reporting period')
+    expect(result.textContent).toContain('Fiscal year to date')
+    expect(result.textContent).toContain('-$10.00 USD')
   })
   it('keeps completed results and resumes the same issuer only on request after the cooldown', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })

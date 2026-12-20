@@ -26,6 +26,16 @@ function evidence() {
 }
 
 describe('long-term Decision Intelligence foundation', () => {
+  it('blocks a screening-only packet even when the other reviewed investment inputs qualify', () => {
+    const inputs = evidence()
+    const approved = buildLongTermDecisionIntelligence({ ...inputs, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })
+    expect(approved.missingEvidence).toHaveLength(0)
+    const result = buildLongTermDecisionIntelligence({ ...inputs, fundamentalEvidence: { ...inputs.fundamentalEvidence, screeningOnly: true },
+      actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })
+    expect(result.missingEvidence.map(({ key }) => key)).toEqual(['fundamentalEvidence'])
+    expect(result).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', recommendationEligibility: 'BLOCKED',
+      sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
+  })
   it('abstains with explicit missing evidence instead of manufacturing a recommendation', () => {
     const result = buildLongTermDecisionIntelligence({ generatedAt: RETRIEVED_AT })
     expect(result).toMatchObject({ version: 'long-term-decision-intelligence-v1', decisionDomain: 'LONG_TERM_INVESTMENT',

@@ -177,12 +177,13 @@ function InvestmentResearchScreen({ result }) {
   }, [broad, result])
   const current = (candidate) => !broad || (result.snapshot?.status === 'DATED' && Date.parse(candidate.expiresAt) > Math.max(now, Date.parse(result.generatedAt) || 0))
   const ranked = (candidate) => current(candidate) && Number.isFinite(candidate.score)
+  const comparisonGroup = (candidate) => `${candidate.comparisonIndustry ?? ''}:${candidate.cashExpenditureBasis ?? ''}`
   const candidates = broad ? [...result.candidates].sort((a, b) => Number(ranked(b)) - Number(ranked(a))
-    || (ranked(a) && ranked(b) ? b.score - a.score : 0) || a.sourceRank - b.sourceRank) : result.candidates
+    || (ranked(a) && ranked(b) ? comparisonGroup(a).localeCompare(comparisonGroup(b)) || b.score - a.score : 0) || a.sourceRank - b.sourceRank) : result.candidates
   const qualified = candidates.filter((candidate) => current(candidate) && candidate.stage === 'RESEARCH_QUALIFIED').length
   return <section aria-label="Investment research screening">
     {broad ? <><p>Market-cap membership as of <time dateTime={result.snapshot.asOf}>{result.snapshot.asOf}</time> · <a href={result.snapshot.sourceUrl}>Ranking source</a> · <a href={result.snapshot.identitySourceUrl}>SEC identity source</a>.</p>
-      <p>{result.snapshot.coverage}</p><p>Financial ranking among screened, comparable companies only. Four equal criteria: positive operating margin, positive free cash flow margin, positive annual revenue growth, and debt/equity between 0 and 2. These are initial research criteria.</p>
+      <p>{result.snapshot.coverage}</p><p>Financial ranking within the same SEC industry group and cash-expenditure definition. Four equal criteria: positive operating margin, positive free cash flow margin, positive annual revenue growth, and debt/equity between 0 and 2. These are initial research criteria.</p>
       <p>{result.snapshot.status === 'REFRESH_REQUIRED' ? 'Universe snapshot requires refresh. Screening is paused.' : 'No quote requests or actionable recommendations are generated during screening.'}</p></> : null}
     <p role="status">{candidates.length} of {result.universeSize} {broad ? 'snapshot candidates' : 'registered securities'} screened · {qualified} research-qualified at screening.
       {result.status === 'PROVIDER_PAUSED' ? ' SEC requests paused after a rate limit or timeout.' : ''}
@@ -193,11 +194,20 @@ function InvestmentResearchScreen({ result }) {
       <strong>{symbol} · {issuer}</strong>
       <p>{current(candidate) ? display(stage) : 'Evidence expired'} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
       {broad ? <p>Snapshot size rank {sourceRank} · {ranked(candidate) ? `${candidate.score}/4 financial criteria met` : 'Financial ranking unavailable'}.</p> : null}
+      {broad && candidate.comparisonIndustry && candidate.cashExpenditureBasis ? <p>SEC industry group {candidate.comparisonIndustry} · Cash expenditure basis: {candidate.cashExpenditureBasis === 'PRODUCTIVE_ASSET_CASH_PURCHASES' ? 'productive assets, including software and intangible assets' : 'property, plant and equipment'}.</p> : null}
       {broad && ranked(candidate) && riskSignals.length ? <p>Financial concerns: {riskSignals.map(display).join(', ')}.</p> : null}
       {suitability.companyDecisionModel ? <p>Valuation model available in Research.</p> : null}
       {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
       {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}
       {metrics ? <ScreenFinancialEvidence metrics={metrics} /> : null}
+      {broad && candidate.cashFlowEvidence ? <details><summary>Cash-flow evidence by reporting period</summary>
+        {Object.entries(candidate.cashFlowEvidence).map(([period, observations]) => <section key={period}>
+          <h4>{period === 'yearToDate' ? 'Fiscal year to date' : period === 'quarterly' ? 'Discrete quarter' : 'Annual'}</h4>
+          <dl>{Object.entries(observations).map(([key, observation]) => <div key={key}><dt>{{ operatingCashFlow: 'Operating cash flow', capitalExpenditure: 'Cash expenditure', freeCashFlow: 'Free cash flow' }[key]}</dt>
+            <dd>{observation ? <>{usd.format(observation.value)} USD · {observation.start} to {observation.end} · <a href={observation.sourceUrl}>SEC filing</a> · {observation.concept}</> : 'Unavailable for the current reporting period'}</dd>
+          </div>)}</dl>
+        </section>)}
+      </details> : null}
       {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
       {reasons.map((reason) => <p key={reason}>{reason}</p>)}
       <p>{(!broad || researchRoute) ? <><a href={researchRoute ?? `/research/${symbol}`}>Open {symbol} Research</a>{' · '}</> : null}<a href={sourceUrl}>Source evidence</a></p>
