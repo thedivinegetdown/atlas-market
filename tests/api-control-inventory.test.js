@@ -23,7 +23,7 @@ describe('API control inventory', () => {
       'plain-api': 2,
       unknown: 0,
     })
-    expect(inventory.summary.byAccess).toEqual({ read: 84, mutation: 61, 'read-and-mutation': 144 })
+    expect(inventory.summary.byAccess).toEqual({ read: 84, mutation: 60, 'read-and-mutation': 145 })
     expect(inventory.summary.byPriority).toEqual({ P0: 0, P1: 0, P2: 0, P3: 289 })
     expect(inventory.functions.filter((entry) => entry.wrapper === 'plain-api').map((entry) => entry.function)).toEqual(['health', 'watchlist'])
     expect(inventory.functions.find((entry) => entry.function === 'long-term-opportunity-discovery')).toMatchObject({
@@ -33,7 +33,7 @@ describe('API control inventory', () => {
       access: 'read-and-mutation', wrapper: 'organization-authenticated', boundary: 'organization', csrfRequired: true, risk: 'controlled', priority: 'P3',
     })
     expect(inventory.functions.find((entry) => entry.function === 'long-term-fundamental-monitor')).toMatchObject({
-      access: 'mutation', wrapper: 'organization-authenticated', boundary: 'organization', csrfRequired: true, risk: 'controlled', priority: 'P3',
+      access: 'read-and-mutation', wrapper: 'organization-authenticated', boundary: 'organization', csrfRequired: true, risk: 'controlled', priority: 'P3',
     })
     expect(inventory.functions).toHaveLength(289)
     expect(inventory.functions.every((entry) => entry.path.startsWith('netlify/functions/'))).toBe(true)

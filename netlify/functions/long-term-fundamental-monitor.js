@@ -125,19 +125,28 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
 
 export function createLongTermFundamentalMonitorHandler(options = {}) {
   const monitor = createLongTermHoldingMonitor(options)
-  return createOrganizationAuthenticatedApiHandler(async ({ body, tenantContext, user, membership, repository }) => {
+  return createOrganizationAuthenticatedApiHandler(async ({ event, query, body, tenantContext, user, membership, repository }) => {
     if (!['owner', 'admin'].includes(membership.role)) throw new AppError('fundamental_monitor_forbidden',
       'Fundamental monitoring requires Owner authority.', { statusCode: 403, publicMessage: 'forbidden' })
-    if (Object.hasOwn(body, 'scheduleOperation')) {
-      if (options.schedulingEnabled !== true) return { ok: false, statusCode: 503, error: { code: 'monitor_scheduling_disabled', message: 'scheduled monitoring is unavailable' } }
+    if (event.httpMethod === 'GET' || Object.hasOwn(body, 'scheduleOperation')) {
       const schedules = options.monitoringSchedules ?? createLongTermMonitoringScheduleRepository({ database: repository })
       const now = options.clock?.() ?? new Date().toISOString()
       const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
         userId: user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
+      if (event.httpMethod === 'GET') {
+        if (Object.keys(query).some((key) => key !== 'organizationId') || Object.keys(body).length) return { ok: false, statusCode: 400,
+          error: { code: 'invalid_monitor_schedule_parameters', message: 'custom schedule scope is not accepted' } }
+        const saved = await schedules.list({ scope })
+        if (!Array.isArray(saved)) return { ok: false, statusCode: 503,
+          error: { code: 'monitor_schedule_persistence_unavailable', message: 'monitoring schedules are unavailable' } }
+        return { schedules: saved, enrollmentEnabled: options.schedulingEnabled === true, cadence: 'DAILY',
+          accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN, readOnly: true }
+      }
       if (body.scheduleOperation === 'withdraw' && Object.keys(body).every((key) => ['organizationId', 'scheduleOperation', 'scheduleId'].includes(key))
         && typeof body.scheduleId === 'string' && /^long-term-monitor-[a-f0-9]{32}$/.test(body.scheduleId)) {
         return { withdrawn: await schedules.withdraw({ id: body.scheduleId, scope, now }) }
       }
+      if (options.schedulingEnabled !== true) return { ok: false, statusCode: 503, error: { code: 'monitor_scheduling_disabled', message: 'scheduled monitoring is unavailable' } }
       if (body.scheduleOperation === 'enroll' && Object.keys(body).every((key) => ['organizationId', 'scheduleOperation', 'symbol', 'checkType', 'scheduleConfirmed'].includes(key))
         && body.scheduleConfirmed === true) {
         const input = requireSymbol(body.symbol)
@@ -162,7 +171,7 @@ export function createLongTermFundamentalMonitorHandler(options = {}) {
     const input = requireSymbol(body.symbol)
     if (!input.ok) return input
     return monitor({ symbol: input.symbol, checkType: body.checkType, tenantContext, user, repository })
-  }, { allowedMethods: ['POST'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-fundamental-monitor', ...options })
+  }, { allowedMethods: ['GET', 'POST'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-fundamental-monitor', ...options })
 }
 
 export function createLongTermHoldingMonitoringWorker(options = {}) {

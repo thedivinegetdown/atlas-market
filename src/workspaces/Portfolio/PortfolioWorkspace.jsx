@@ -9,6 +9,7 @@ import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { getSupportedFundamentalIdentity } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
+import { LONG_TERM_PORTFOLIO_SYMBOLS } from '../../../lib/intelligence/longTermPortfolioPricing.js'
 
 function planningContribution(workflow) {
   const range = workflow.planningAssumptions.contributionRangeUsd
@@ -116,6 +117,78 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
   </WorkspacePanel>
 }
 
+const MONITORING_LABELS = { fundamentals: 'Filing changes', valuation: 'Valuation', concentration: 'Company concentration', fund_allocation: 'VTI allocation' }
+
+function HoldingMonitoringSchedules({ symbol }) {
+  const [result, setResult] = useState(null)
+  const [selectedCheck, setSelectedCheck] = useState('fundamentals')
+  const [confirmation, setConfirmation] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const [error, setError] = useState(null)
+  const inFlight = useRef(false)
+  const valuation = getValuationAssumptions(symbol)
+  const types = LONG_TERM_PORTFOLIO_SYMBOLS.includes(symbol) ? (symbol === 'VTI' ? ['fund_allocation']
+    : ['fundamentals', 'concentration', ...(valuation && !valuation.researchOnly ? ['valuation'] : [])]) : []
+  const checkType = types.includes(selectedCheck) ? selectedCheck : types[0]
+
+  async function manage(operation, input) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setPending(true)
+    setError(null)
+    setNotice(null)
+    setConfirmation(null)
+    try {
+      if (operation === 'enroll') {
+        await workspaceApiClient.enrollLongTermMonitoringSchedule(input)
+        setNotice('Daily monitoring enrollment saved.')
+      } else if (operation === 'withdraw') {
+        const response = await workspaceApiClient.withdrawLongTermMonitoringSchedule(input)
+        if (!response.withdrawn) throw new Error('The monitoring schedule could not be withdrawn.')
+        setNotice('Monitoring schedule withdrawn.')
+      }
+      setResult(await workspaceApiClient.getLongTermMonitoringSchedules())
+    } catch (cause) {
+      setResult(null)
+      setError(cause?.message ?? 'Monitoring schedules are unavailable.')
+    } finally { inFlight.current = false; setPending(false) }
+  }
+
+  const alreadyEnrolled = result?.schedules.some((schedule) => schedule.symbol === symbol && schedule.checkType === checkType
+    && schedule.status !== 'disabled')
+  return <details>
+    <summary>Daily monitoring schedules</summary>
+    <button type="button" disabled={pending || Boolean(confirmation)} onClick={() => manage('load')}>Load monitoring schedules</button>
+    {pending ? <p role="status">Loading monitoring schedules…</p> : null}
+    {notice ? <p role="status">{notice}</p> : null}
+    {error ? <p role="alert">{error}</p> : null}
+    {result ? <>
+      <p>{result.enrollmentEnabled ? 'Daily enrollment is available. Saved schedules show their next due time and most recent recorded outcome.'
+        : 'Daily enrollment is currently disabled. Saved schedules may still be withdrawn.'}</p>
+      {result.schedules.length ? <ul aria-label="Saved monitoring schedules">{result.schedules.map((schedule) => (
+        <li key={schedule.id}><strong>{schedule.symbol} · {MONITORING_LABELS[schedule.checkType] ?? schedule.checkType}</strong> · {schedule.status}.
+          {schedule.status !== 'disabled' && schedule.nextRunAt ? <> Next due <time dateTime={schedule.nextRunAt}>{new Date(schedule.nextRunAt).toLocaleString()}</time>.</> : null}
+          {schedule.lastOutcome ? <> Last outcome {schedule.lastOutcome.replaceAll('_', ' ').toLowerCase()}.</> : null}
+          {schedule.status !== 'disabled' ? <button type="button" disabled={pending || Boolean(confirmation)} onClick={() => manage('withdraw', schedule.id)}>
+            Withdraw {schedule.symbol} {MONITORING_LABELS[schedule.checkType] ?? schedule.checkType}</button> : null}
+        </li>
+      ))}</ul> : <p>No saved monitoring schedules.</p>}
+      {result.enrollmentEnabled && types.length ? <>
+        <label>Daily check for {symbol} <select value={checkType} disabled={pending || Boolean(confirmation)} onChange={(event) => setSelectedCheck(event.target.value)}>
+          {types.map((type) => <option key={type} value={type}>{MONITORING_LABELS[type]}</option>)}
+        </select></label>{' '}
+        <button type="button" disabled={pending || alreadyEnrolled || Boolean(confirmation)} onClick={() => setConfirmation({ symbol, checkType })}>Review daily enrollment</button>
+      </> : null}
+    </> : null}
+    {confirmation ? <div role="dialog" aria-modal="true" aria-label="Confirm daily monitoring enrollment">
+      <p>Enroll {confirmation.symbol} for a daily check ({MONITORING_LABELS[confirmation.checkType]}) and in-app notification when evidence qualifies.</p>
+      <button type="button" disabled={pending} onClick={() => manage('enroll', confirmation)}>Confirm daily enrollment</button>{' '}
+      <button type="button" onClick={() => setConfirmation(null)}>Cancel enrollment</button>
+    </div> : null}
+  </details>
+}
+
 export function LongTermHoldingChecks({ holdings = [] }) {
   const supported = holdings.filter((holding) => supportsLongTermFundAllocation(holding.symbol) || getSupportedFundamentalIdentity(holding.symbol))
   const [symbol, setSymbol] = useState(supported[0]?.symbol ?? '')
@@ -180,6 +253,7 @@ export function LongTermHoldingChecks({ holdings = [] }) {
     </div> : null}
     {alerts?.length === 0 ? <p>No saved holding alerts.</p> : null}
     {alerts?.length ? <ul aria-label="Saved holding alerts">{alerts.map((alert) => <li key={alert.id}><strong>{alert.title}</strong> · {alert.status}<p>{alert.message}</p></li>)}</ul> : null}
+    <HoldingMonitoringSchedules symbol={symbol} />
   </>
 }
 

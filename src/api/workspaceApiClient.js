@@ -252,6 +252,23 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', symbol, checkConfirmed: true, checkType } })
     },
 
+    async getLongTermMonitoringSchedules() {
+      const response = await request('long-term-fundamental-monitor', { organizationId: 'org-atlas-local' }, 'Unable to load monitoring schedules')
+      if (response.readOnly !== true || response.accountId !== 'fidelity-roth-ira' || response.decisionDomain !== 'LONG_TERM_INVESTMENT'
+        || !Array.isArray(response.schedules)) throw new Error('Monitoring schedules are unavailable')
+      return response
+    },
+
+    enrollLongTermMonitoringSchedule({ symbol, checkType }) {
+      return request('long-term-fundamental-monitor', {}, 'Unable to enroll monitoring schedule', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', scheduleOperation: 'enroll', symbol, checkType, scheduleConfirmed: true } })
+    },
+
+    withdrawLongTermMonitoringSchedule(scheduleId) {
+      return request('long-term-fundamental-monitor', {}, 'Unable to withdraw monitoring schedule', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', scheduleOperation: 'withdraw', scheduleId } })
+    },
+
     async getLongTermHoldingNotifications() {
       const response = await request('in-app-notifications', { organizationId: 'org-atlas-local', limit: 50 }, 'Unable to load saved alerts')
       return (response.notifications ?? []).filter((item) => Object.values(LONG_TERM_HOLDING_ALERT_PREFIXES)

@@ -12,8 +12,8 @@
     },
     "byAccess": {
       "read": 84,
-      "mutation": 61,
-      "read-and-mutation": 144
+      "mutation": 60,
+      "read-and-mutation": 145
     },
     "byPriority": {
       "P0": 0,
@@ -2703,9 +2703,10 @@
       "path": "netlify/functions/long-term-fundamental-monitor.js",
       "wrapper": "organization-authenticated",
       "methods": [
+        "GET",
         "POST"
       ],
-      "access": "mutation",
+      "access": "read-and-mutation",
       "authenticated": true,
       "boundary": "organization",
       "permission": "dashboard.read",

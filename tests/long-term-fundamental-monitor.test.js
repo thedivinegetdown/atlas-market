@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvidencePacket.js'
 import { buildLongTermFundamentalMonitor } from '../lib/research/longTermFundamentalMonitor.js'
 import { createLongTermMonitoringProviderBudget } from '../lib/research/longTermMonitoringProviderBudget.js'
+import { createLongTermMonitoringScheduleRepository } from '../lib/research/longTermMonitoringSchedule.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { buildValuationAnalysis } from '../lib/research/valuationEngine.js'
@@ -271,6 +272,50 @@ describe('long-term fundamental monitoring', () => {
     }), ownerConfirmed: true, checkType: 'fundamentals', symbol: 'AAPL' }))
     expect(JSON.parse((await handler(event({ checkConfirmed: undefined, symbol: undefined, scheduleOperation: 'withdraw', scheduleId }))).body).data)
       .toMatchObject({ withdrawn: true })
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+  })
+
+  it('lists only scoped monitoring metadata while paused without provider acquisition or claim disclosure', async () => {
+    const configured = options()
+    const scheduleId = 'long-term-monitor-1234567890abcdef1234567890abcdef'
+    const query = vi.fn(async () => ({ rows: [{ id: scheduleId, status: 'running', symbol: 'AAPL', checkType: 'fundamentals',
+      nextRunAt: RETRIEVED_AT, lastOutcome: 'created', leaseToken: 'synthetic-internal-claim' }] }))
+    const schedules = createLongTermMonitoringScheduleRepository({ database: { connected: true, query } })
+    const handler = createLongTermFundamentalMonitorHandler({ ...configured, monitoringSchedules: schedules })
+    const request = { httpMethod: 'GET', headers: { authorization: 'Bearer test-session' }, queryStringParameters: { organizationId: 'org-a' } }
+    expect((await handler({ ...request, headers: {} })).statusCode).toBe(401)
+    expect((await handler({ ...request, queryStringParameters: { organizationId: 'other-org' } })).statusCode).toBe(403)
+    expect((await handler({ ...request, queryStringParameters: { organizationId: 'org-a', accountId: 'paper-portfolio' } })).statusCode).toBe(400)
+    expect((await createLongTermFundamentalMonitorHandler({ ...options({ role: 'viewer' }), monitoringSchedules: schedules })(request)).statusCode).toBe(403)
+    expect(query).not.toHaveBeenCalled()
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body).data).toMatchObject({ enrollmentEnabled: false, cadence: 'DAILY', readOnly: true,
+      accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT', schedules: [{ id: scheduleId, status: 'running', symbol: 'AAPL' }] })
+    expect(response.body).not.toContain('synthetic-internal-claim')
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^SELECT id, status/), ['long-term-owner-monitor-schedule-v1',
+      'org-a', null, user.id, 'fidelity-roth-ira', 'LONG_TERM_INVESTMENT'])
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+    const offline = createLongTermFundamentalMonitorHandler({ ...configured,
+      monitoringSchedules: createLongTermMonitoringScheduleRepository({ database: { connected: false, query } }) })
+    expect((await offline(request)).statusCode).toBe(503)
+  })
+
+  it('honors scoped withdrawal and CSRF even with new enrollment disabled', async () => {
+    const configured = options()
+    const scheduleId = 'long-term-monitor-1234567890abcdef1234567890abcdef'
+    const query = vi.fn(async () => ({ rows: [{ id: scheduleId }] }))
+    const schedules = createLongTermMonitoringScheduleRepository({ database: { connected: true, query } })
+    const handler = createLongTermFundamentalMonitorHandler({ ...configured, monitoringSchedules: schedules })
+    const withdrawal = event({ checkConfirmed: undefined, symbol: undefined, scheduleOperation: 'withdraw', scheduleId })
+    expect((await handler({ ...withdrawal, headers: { ...withdrawal.headers, 'x-csrf-token': 'invalid' } })).statusCode).toBe(403)
+    expect(query).not.toHaveBeenCalled()
+    const response = await handler(withdrawal)
+    expect(JSON.parse(response.body).data).toMatchObject({ withdrawn: true })
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("payload - 'leaseToken' - 'leaseUntil'"), [scheduleId,
+      'long-term-owner-monitor-schedule-v1', 'org-a', null, user.id, RETRIEVED_AT, 'fidelity-roth-ira', 'LONG_TERM_INVESTMENT'])
     expect(configured.fundamentalService.read).not.toHaveBeenCalled()
   })
 
