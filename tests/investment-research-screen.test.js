@@ -84,6 +84,7 @@ describe('profile-driven investment research screening', () => {
     expect(screen.candidates[0]).toMatchObject({ symbol: 'MSFT', stage: 'RESEARCH_QUALIFIED', quality: 'INSUFFICIENT_EVIDENCE',
       metrics: { operatingMargin: { end: '2026-06-30' }, freeCashFlowMargin: { end: '2026-06-30' }, debtToEquity: null },
       reasons: ['Total debt-to-equity is unavailable without complete, aligned debt and equity evidence.'] })
+    expect(screen.candidates[0]).toMatchObject({ expiresAt: null, evidenceReusableUntil: null, valuationStatus: 'UNAVAILABLE' })
     expect(screen.boundaries).toMatchObject({ researchOnly: true, ranked: false, recommendationAuthority: false })
     expect(buildLongTermDecisionIntelligence({ fundamentalEvidence: packet, generatedAt: now })).toMatchObject({
       recommendation: 'INSUFFICIENT_EVIDENCE', missingEvidence: expect.arrayContaining([expect.objectContaining({ key: 'fundamentalEvidence' })]) })

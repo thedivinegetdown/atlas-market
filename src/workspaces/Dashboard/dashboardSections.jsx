@@ -147,10 +147,9 @@ function InvestmentResearchScreen({ result }) {
   const inRouter = useInRouterContext()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    if (!broad) return
     const checkedAt = Date.now()
     const timers = result.candidates.map(({ expiresAt }) => Date.parse(expiresAt)).filter((deadline) => deadline > checkedAt)
-      .map((deadline) => setTimeout(() => setNow(Date.now()), deadline - checkedAt + 1))
+      .map((deadline) => setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, deadline - checkedAt + 1)))
     return () => timers.forEach(clearTimeout)
   }, [broad, result])
   const current = (candidate) => !broad || (result.snapshot?.status === 'DATED' && Date.parse(candidate.expiresAt) > Math.max(now, Date.parse(result.generatedAt) || 0))
@@ -181,6 +180,7 @@ function InvestmentResearchScreen({ result }) {
       {suitability.companyDecisionModel ? <p>{current(candidate) && candidate.valuationStatus === 'VALUATION_QUALIFIED' ? 'Existing valuation model qualified for research.' : 'Valuation model available in Research.'}</p> : null}
       {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
       {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time> · {display(candidate.freshness)}.</p> : null}
+      {!broad && candidate.expiresAt !== undefined ? <p>{Date.parse(candidate.expiresAt) > now ? <>Source evidence current through <time>{candidate.expiresAt}</time>.</> : 'Filed-period research remains visible. Current source evidence is unavailable or expired.'}</p> : null}
       <InvestmentScreenEvidence candidate={candidate} />
       {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
       {reasons.map((reason) => <p key={reason}>{reason}</p>)}
