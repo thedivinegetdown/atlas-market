@@ -128,8 +128,9 @@ function HoldingMonitoringSchedules({ symbol }) {
   const [error, setError] = useState(null)
   const inFlight = useRef(false)
   const valuation = getValuationAssumptions(symbol)
-  const types = LONG_TERM_PORTFOLIO_SYMBOLS.includes(symbol) ? (symbol === 'VTI' ? ['fund_allocation']
+  const supportedTypes = LONG_TERM_PORTFOLIO_SYMBOLS.includes(symbol) ? (symbol === 'VTI' ? ['fund_allocation']
     : ['fundamentals', 'concentration', ...(valuation && !valuation.researchOnly ? ['valuation'] : [])]) : []
+  const types = supportedTypes.filter((type) => !result?.enrollableCheckTypes || result.enrollableCheckTypes.includes(type))
   const checkType = types.includes(selectedCheck) ? selectedCheck : types[0]
 
   async function manage(operation, input) {

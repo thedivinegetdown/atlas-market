@@ -3,6 +3,8 @@ import { compareLongTermCompanies } from '../lib/discovery/longTermCompanyCompar
 import { getLongTermQuoteDeadline } from '../lib/intelligence/longTermQuoteDeadline.js'
 import { evaluateLongTermTotalReturn } from '../lib/intelligence/longTermTotalReturn.js'
 import { createLongTermMonitoringScheduleRepository, runLongTermHoldingMonitorBatch } from '../lib/research/longTermMonitoringSchedule.js'
+import { readLongTermMonitoringApproval } from '../lib/research/longTermMonitoringActivation.js'
+import { runApprovedLongTermHoldingMonitor } from '../scripts/run-long-term-holding-monitor.mjs'
 import { createInvestmentResearchRuntime, createInvestmentResearchUsageReservation } from '../lib/ai/investmentResearchRuntime.js'
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { getFundamentalResearchIdentity } from '../lib/research/fundamentalIssuerRegistry.js'
@@ -150,6 +152,53 @@ describe('scheduled Owner monitoring', () => {
     expect(query.mock.calls[0][0]).toContain("payload->>'leaseUntil' <= ")
     expect(await schedules.finish({ claim, now: NOW, nextRunAt: '2026-11-30T19:00:00.000Z', outcome: 'created' })).toBe(true)
     expect(query.mock.calls[1][1]).toEqual(expect.arrayContaining([claim.token, scope.organizationId, scope.userId]))
+  })
+
+  it('requires an unexpired private worker approval and a usable provider allowance before connecting', async () => {
+    const approval = { enabled: true, reference: 'test-approval', expiresAt: '2026-11-30T00:00:00Z',
+      providerAllowance: { approved: true, quotesPerMinute: 0, quotesPerDay: 0, secPerMinute: 3, secPerDay: 9 } }
+    const env = { LIVE_BROKER_EXECUTION: 'NEVER', SEC_USER_AGENT: 'fixture only', ATLAS_LONG_TERM_MONITOR_APPROVAL: JSON.stringify(approval) }
+    const repositoryFactory = vi.fn()
+    for (const blocked of [{}, { ...env, LIVE_BROKER_EXECUTION: 'ALWAYS' }, { ...env, SEC_USER_AGENT: '' },
+      { ...env, ATLAS_LONG_TERM_MONITOR_APPROVAL: JSON.stringify({ ...approval, expiresAt: NOW }) },
+      { ...env, ATLAS_LONG_TERM_MONITOR_APPROVAL: JSON.stringify({ ...approval, providerAllowance: { ...approval.providerAllowance, secPerMinute: 1 } }) }]) {
+      expect(await runApprovedLongTermHoldingMonitor({ env: blocked, repositoryFactory, clock: () => NOW })).toEqual({ status: 'DISABLED' })
+    }
+    expect(repositoryFactory).not.toHaveBeenCalled()
+    expect(readLongTermMonitoringApproval(env, Date.parse(NOW))).toMatchObject({ providerAllowance: approval.providerAllowance })
+  })
+
+  it('composes a private worker with current persistent organization membership and closes its repository', async () => {
+    const approvedScope = { ...scope, userId: 'netlify-identity:synthetic-subject' }
+    let role = 'owner'
+    let now = NOW
+    const query = vi.fn(async (sql, params) => {
+      if (sql.includes('FROM atlas_organizations')) return { rows: [{ id: params[0], status: 'active' }] }
+      if (sql.includes('FROM atlas_organization_memberships')) return { rows: [{ organization_id: params[0], user_id: params[1], status: 'active', role }] }
+      if (sql.includes('FROM atlas_users')) return { rows: [{ id: approvedScope.userId, provider: params[0], provider_subject: params[1], role: 'viewer' }] }
+      throw new Error('Unexpected persistence access')
+    })
+    const repository = { connected: true, query, end: vi.fn(async () => {}) }
+    const approval = { enabled: true, reference: 'test-approval', expiresAt: '2026-11-30T00:00:00Z',
+      providerAllowance: { approved: true, quotesPerMinute: 0, quotesPerDay: 0, secPerMinute: 3, secPerDay: 9 } }
+    const env = { LIVE_BROKER_EXECUTION: 'NEVER', SEC_USER_AGENT: 'fixture only', ATLAS_LONG_TERM_MONITOR_APPROVAL: JSON.stringify(approval) }
+    const workerFactory = vi.fn(({ resolveAuthority, ...context }) => async () => {
+      expect(context).toMatchObject({ schedulingEnabled: true, providerAllowance: approval.providerAllowance, repository })
+      expect(await resolveAuthority({ ...approvedScope, accountId: 'paper-portfolio' })).toBeNull()
+      expect(query).not.toHaveBeenCalled()
+      expect(await resolveAuthority(approvedScope)).toMatchObject({ role: 'owner', user: { id: approvedScope.userId },
+        tenantContext: { organizationId: scope.organizationId, userId: approvedScope.userId, teamWorkspaceId: null } })
+      role = 'viewer'
+      expect(await resolveAuthority(approvedScope)).toBeNull()
+      const previousQueries = query.mock.calls.length
+      now = approval.expiresAt
+      expect(await resolveAuthority(approvedScope)).toBeNull()
+      expect(query).toHaveBeenCalledTimes(previousQueries)
+      return { status: 'COMPLETED', checked: 0 }
+    })
+    expect(await runApprovedLongTermHoldingMonitor({ env, repositoryFactory: () => repository, workerFactory, clock: () => now }))
+      .toEqual({ status: 'COMPLETED', checked: 0 })
+    expect(repository.end).toHaveBeenCalledOnce()
   })
 })
 

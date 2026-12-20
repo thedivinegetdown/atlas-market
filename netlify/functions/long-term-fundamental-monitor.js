@@ -14,8 +14,9 @@ import { buildCompanyConcentrationMonitor, buildCompanyValuationMonitor, buildFu
   buildLongTermFundamentalMonitor, buildVtiAllocationMonitor } from '../../lib/research/longTermFundamentalMonitor.js'
 import { getValuationAssumptions } from '../../lib/research/valuationAssumptions.js'
 import { buildValuationAnalysis } from '../../lib/research/valuationEngine.js'
-import { createLongTermMonitoringScheduleRepository, runLongTermHoldingMonitorBatch } from '../../lib/research/longTermMonitoringSchedule.js'
+import { createLongTermMonitoringScheduleRepository, getLongTermMonitoringCheckTypes, runLongTermHoldingMonitorBatch } from '../../lib/research/longTermMonitoringSchedule.js'
 import { createLongTermMonitoringProviderBudget } from '../../lib/research/longTermMonitoringProviderBudget.js'
+import { readLongTermMonitoringApproval } from '../../lib/research/longTermMonitoringActivation.js'
 import { createInAppNotification, createInAppNotificationRepository } from '../../lib/system/inAppNotificationService.js'
 import { createNotificationPreferenceRepository } from '../../lib/system/notificationPreferenceService.js'
 import { requireSymbol } from '../../lib/workspace/validators.js'
@@ -131,6 +132,9 @@ export function createLongTermFundamentalMonitorHandler(options = {}) {
     if (event.httpMethod === 'GET' || Object.hasOwn(body, 'scheduleOperation')) {
       const schedules = options.monitoringSchedules ?? createLongTermMonitoringScheduleRepository({ database: repository })
       const now = options.clock?.() ?? new Date().toISOString()
+      const approval = readLongTermMonitoringApproval(options.env ?? process.env, Date.parse(now))
+      const enrollmentEnabled = options.schedulingEnabled ?? Boolean(approval)
+      const enrollableCheckTypes = enrollmentEnabled === true ? getLongTermMonitoringCheckTypes(approval?.providerAllowance) : []
       const scope = { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId,
         userId: user.id, accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN }
       if (event.httpMethod === 'GET') {
@@ -139,16 +143,18 @@ export function createLongTermFundamentalMonitorHandler(options = {}) {
         const saved = await schedules.list({ scope })
         if (!Array.isArray(saved)) return { ok: false, statusCode: 503,
           error: { code: 'monitor_schedule_persistence_unavailable', message: 'monitoring schedules are unavailable' } }
-        return { schedules: saved, enrollmentEnabled: options.schedulingEnabled === true, cadence: 'DAILY',
+        return { schedules: saved, enrollmentEnabled: enrollmentEnabled === true, enrollableCheckTypes, cadence: 'DAILY',
           accountId: ACCOUNT_ID, decisionDomain: DECISION_DOMAIN, readOnly: true }
       }
       if (body.scheduleOperation === 'withdraw' && Object.keys(body).every((key) => ['organizationId', 'scheduleOperation', 'scheduleId'].includes(key))
         && typeof body.scheduleId === 'string' && /^long-term-monitor-[a-f0-9]{32}$/.test(body.scheduleId)) {
         return { withdrawn: await schedules.withdraw({ id: body.scheduleId, scope, now }) }
       }
-      if (options.schedulingEnabled !== true) return { ok: false, statusCode: 503, error: { code: 'monitor_scheduling_disabled', message: 'scheduled monitoring is unavailable' } }
+      if (enrollmentEnabled !== true) return { ok: false, statusCode: 503, error: { code: 'monitor_scheduling_disabled', message: 'scheduled monitoring is unavailable' } }
       if (body.scheduleOperation === 'enroll' && Object.keys(body).every((key) => ['organizationId', 'scheduleOperation', 'symbol', 'checkType', 'scheduleConfirmed'].includes(key))
         && body.scheduleConfirmed === true) {
+        if (!enrollableCheckTypes.includes(body.checkType)) return { ok: false, statusCode: 422,
+          error: { code: 'monitor_schedule_capacity_unavailable', message: 'this daily check is outside the approved provider allowance' } }
         const input = requireSymbol(body.symbol)
         if (!input.ok) return input
         const accounts = options.accountContextRepository ?? createInvestmentAccountContextRepository({ database: repository })

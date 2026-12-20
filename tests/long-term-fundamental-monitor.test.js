@@ -319,6 +319,23 @@ describe('long-term fundamental monitoring', () => {
     expect(configured.fundamentalService.read).not.toHaveBeenCalled()
   })
 
+  it('offers daily checks only within the explicitly approved provider capacity', async () => {
+    const configured = options()
+    const env = { ...configured.env, LIVE_BROKER_EXECUTION: 'NEVER', SEC_USER_AGENT: 'fixture only',
+      ATLAS_LONG_TERM_MONITOR_APPROVAL: JSON.stringify({ enabled: true, reference: 'approved-fixture', expiresAt: '2099-01-01T00:00:00Z',
+        providerAllowance: { approved: true, quotesPerMinute: 0, quotesPerDay: 0, secPerMinute: 3, secPerDay: 9 } }) }
+    const schedules = { list: vi.fn(async () => []), enroll: vi.fn(async () => ({ id: 'scheduled-fixture' })) }
+    const handler = createLongTermFundamentalMonitorHandler({ ...configured, env, monitoringSchedules: schedules })
+    const get = { httpMethod: 'GET', headers: { authorization: 'Bearer test-session' }, queryStringParameters: { organizationId: 'org-a' } }
+    expect(JSON.parse((await handler(get)).body).data).toMatchObject({ enrollmentEnabled: true, enrollableCheckTypes: ['fundamentals'] })
+    const enrollment = { checkConfirmed: undefined, scheduleOperation: 'enroll', scheduleConfirmed: true }
+    expect((await handler(event({ ...enrollment, checkType: 'valuation' }))).statusCode).toBe(422)
+    expect(schedules.enroll).not.toHaveBeenCalled()
+    expect((await handler(event({ ...enrollment, checkType: 'fundamentals' }))).statusCode).toBe(200)
+    expect(schedules.enroll).toHaveBeenCalledOnce()
+    expect(configured.fundamentalService.read).not.toHaveBeenCalled()
+  })
+
   it('routes scheduled results to the same scoped in-app preference and deduplication path as manual checks', async () => {
     const configured = options()
     const scope = { organizationId: 'org-a', teamWorkspaceId: null, userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
