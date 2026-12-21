@@ -188,12 +188,12 @@ describe('Owner-initiated complete discovery', () => {
 
   it('reports a material change only for comparable newer disclosed periods and excludes expired evidence from qualification', async () => {
     const earlier = fixturePage(0, 'top100', 1)
-    earlier.candidates[0].metrics = { operatingMargin: { value: 10, unit: 'percent', end: '2025-09-30', sourceUrl: 'https://www.sec.gov/Archives/earlier' } }
+    earlier.candidates[0].metrics = { operatingMargin: { value: 10, unit: 'percent', start: '2024-10-01', end: '2025-09-30', sourceUrl: 'https://www.sec.gov/Archives/earlier' } }
     earlier.candidates[0].evidenceReusableUntil = new Date(START - 1).toISOString()
     const requestPage = vi.fn(async (...args) => {
       const page = fixturePage(...args)
       if (page.offset === 0 && page.universe === 'top100') {
-        page.candidates[0].metrics = { operatingMargin: { value: 16, unit: 'percent', end: '2026-09-30', sourceUrl: 'https://www.sec.gov/Archives/newer' } }
+        page.candidates[0].metrics = { operatingMargin: { value: 16, unit: 'percent', start: '2025-10-01', end: '2026-09-30', sourceUrl: 'https://www.sec.gov/Archives/newer' } }
         page.candidates[0].expiresAt = new Date(START + 1).toISOString()
       }
       return page

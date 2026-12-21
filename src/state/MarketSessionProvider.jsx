@@ -32,7 +32,7 @@ export function MarketSessionProvider({ identityKey, children }) {
       },
       onProgress: ({ results, retryAt }) => {
         const previous = screeningRef.current?.identityKey === identityKey ? screeningRef.current.progress : null
-        screeningRef.current = { identityKey, progress: { universe: previous?.universe ?? 'top100', results, retryAt } }
+        screeningRef.current = { identityKey, progress: { universe: previous?.universe ?? 'top100', results, retryAt, changes: previous?.changes ?? [] } }
       },
     })
   }, [identityKey])

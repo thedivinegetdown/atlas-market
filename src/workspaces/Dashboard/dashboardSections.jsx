@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { summarizeDiscoveryCycle } from '../../../lib/discovery/investmentDiscoveryCycle.js'
+import { compareFinancialChanges, summarizeDiscoveryCycle } from '../../../lib/discovery/investmentDiscoveryCycle.js'
 import { DISCOVERY_CYCLE_SEC_BUDGET, DISCOVERY_CYCLE_TARGETS } from '../../../lib/discovery/researchUniverse.js'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
@@ -13,6 +13,7 @@ import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
+import { InvestmentOpportunityBriefing } from '../../components/InvestmentOpportunityBriefing.jsx'
 import { broadScreenPageSize, nextBroadScreenOffset, useMarketSession } from '../../state/marketSessionState.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
@@ -297,8 +298,9 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const cycleActive = cycle.status === 'RUNNING' || cycle.status === 'PAUSED' || cycle.workerActive || cycle.inFlight
   const [restored] = useState(() => marketSession?.readResearchScreenProgress?.() ?? { universe: 'registered', results: {}, retryAt: null })
   const resultsRef = useRef(restored.results)
+  const [briefingResults, setBriefingResults] = useState(restored.results)
   const [liveState, setLiveState] = useState({ isLoading: false, discovery: null, error: null })
-  const [screen, setScreen] = useState({ loading: false, result: restored.results[restored.universe] ?? null, error: null, retryAt: restored.retryAt })
+  const [screen, setScreen] = useState({ loading: false, result: restored.results[restored.universe] ?? null, error: null, retryAt: restored.retryAt, changes: restored.changes ?? [], receivedAt: Date.now() })
   const [screenUniverse, setScreenUniverse] = useState(restored.universe)
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const researchInFlight = useRef(false)
@@ -311,8 +313,9 @@ export function LongTermOpportunityPanel({ state } = {}) {
   }, [cycle, screenUniverse])
   useEffect(() => {
     resultsRef.current = { ...resultsRef.current, [screenUniverse]: screen.result }
-    marketSession?.writeResearchScreenProgress?.({ universe: screenUniverse, results: resultsRef.current, retryAt })
-  }, [marketSession, screen.result, screenUniverse, retryAt])
+    setBriefingResults(resultsRef.current)
+    marketSession?.writeResearchScreenProgress?.({ universe: screenUniverse, results: resultsRef.current, retryAt, changes: screen.changes })
+  }, [marketSession, screen.result, screen.changes, screenUniverse, retryAt])
   useEffect(() => {
     if (retryAt == null) return
     let timer
@@ -366,7 +369,11 @@ export function LongTermOpportunityPanel({ state } = {}) {
         const sameSnapshot = screenUniverse === 'top100' && previous.result?.snapshot?.asOf === result.snapshot?.asOf
         const earlier = sameSnapshot || (screenUniverse !== 'top100' && offset !== 0) ? previous.result?.candidates ?? [] : []
         const bySymbol = new Map([...earlier, ...result.candidates].map((candidate) => [candidate.symbol, candidate]))
-        return { loading: false, error: null, retryAt: nextRetryAt, result: { ...result, candidates: [...bySymbol.values()] } }
+        const prior = new Map((previous.result?.candidates ?? []).map(candidate => [candidate.symbol, candidate]))
+        const newChanges = result.candidates.flatMap(candidate => compareFinancialChanges(prior.get(candidate.symbol), candidate, receivedAt))
+        const changeKey = change => change.symbol + ':' + change.metric + ':' + change.current.end
+        const changes = [...new Map([...previous.changes, ...newChanges].map(change => [changeKey(change), change])).values()]
+        return { loading: false, error: null, retryAt: nextRetryAt, result: { ...result, candidates: [...bySymbol.values()] }, changes, receivedAt }
       })
     } catch (error) {
       setScreen((previous) => ({ ...previous, loading: false, error: error instanceof Error ? error.message : 'Investment research screening is unavailable' }))
@@ -377,6 +384,8 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const discovery = resolved.discovery
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
+    <InvestmentOpportunityBriefing results={briefingResults} changes={[...screen.changes, ...cycle.changes]} discovery={discovery}
+      receivedAt={Math.max(screen.receivedAt, cycle.updatedAt ?? 0, resolved.receivedAt ?? 0)} ResearchLink={LinkOrAnchor} />
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>
       <label>Research universe <select value={screenUniverse} disabled={screen.loading || resolved.isLoading || retryAt != null} onChange={(event) => {

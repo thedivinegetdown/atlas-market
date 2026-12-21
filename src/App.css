@@ -2109,3 +2109,70 @@ tr:last-child td {
     transform: none;
   }
 }
+
+.investment-briefing {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.investment-briefing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.investment-briefing-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.investment-briefing-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.investment-briefing-metrics dd {
+  margin-inline-start: 0;
+}
+
+.investment-briefing-metrics small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.investment-briefing :is(h3, h4, p, dl) {
+  margin: 0;
+}
+
+.investment-briefing h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.investment-briefing h4 {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.investment-briefing-metrics dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.investment-briefing-metrics dd {
+  font-weight: 500;
+}
+
+.investment-briefing a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}

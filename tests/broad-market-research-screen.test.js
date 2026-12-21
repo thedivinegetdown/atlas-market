@@ -53,6 +53,8 @@ describe('broad market research screening', () => {
     expect(repeated.providerBudget).toMatchObject({ cacheHits: 2, maxSecRequests: 0 })
     expect(readIssuer).toHaveBeenCalledTimes(2)
     expect(first.boundaries).toMatchObject({ researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false })
+    expect(first.candidates[0].valuationSummary).toMatchObject({ range: { unit: 'USD/share', low: expect.any(Number), base: expect.any(Number), high: expect.any(Number) }, sourceUrl: first.candidates[0].sourceUrl, periodEnd: first.candidates[0].asOf })
+    expect(first.candidates[1].valuationSummary).toBeNull()
     expect(first.candidates[0]).not.toHaveProperty('recommendation')
     expect(first.candidates[0]).not.toHaveProperty('sizing')
     expect((await service.read('GOOGL')).identity.valid).toBe(false)

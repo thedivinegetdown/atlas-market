@@ -26,6 +26,42 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
+  it('consolidates bounded screening evidence into the briefing without portfolio requests and removes expired leaders', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/annual.htm'
+    const observation = { value: 18, unit: 'percent', start: '2025-10-01', end: '2026-09-30', sourceUrl }
+    const candidate = { symbol: 'AAPL', issuer: 'Apple Inc.', sourceRank: 1, stage: 'RESEARCH_QUALIFIED', freshness: 'FRESH',
+      retrievedAt: '2026-12-20T11:59:00Z', expiresAt: '2026-12-20T12:01:00Z', evidenceReusableUntil: '2026-12-20T12:01:00Z',
+      score: 4, comparisonIndustry: '35', cashExpenditureBasis: 'PPE_CASH_PURCHASES', sourceUrl, asOf: '2026-09-30',
+      quality: 'MEETS_INITIAL_CRITERIA', reasons: [], riskSignals: [], suitability: { label: 'Operating company', financialResearch: true, companyDecisionModel: true },
+      researchRoute: '/research/AAPL', metrics: { operatingMargin: observation, revenueGrowth: { ...observation, value: 12 }, freeCashFlowMargin: { ...observation, value: 20 } },
+      valuationStatus: 'VALUATION_QUALIFIED', valuationSummary: { range: { low: 100, base: 200, high: 300, unit: 'USD/share' },
+        sourceUrl, periodEnd: '2026-09-30', assumptionProfileVersion: 'reviewed-fixture', method: 'EQUITY_FREE_CASH_FLOW_APPROXIMATION' } }
+    const screening = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 1,
+      universeSize: 100, status: 'COMPLETE', generatedAt: '2026-12-20T12:00:00Z', snapshot: broadMarketSnapshotAt('2026-12-20T12:00:00Z'),
+      candidates: [candidate], boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' } })
+    const decisions = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
+    const view = render(<LongTermOpportunityPanel />)
+    expect(screening).not.toHaveBeenCalled()
+    const select = view.querySelector('select')
+    await act(async () => { select.value = 'top100'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => view.querySelector('button').click())
+    const briefing = view.querySelector('[aria-label="Investment opportunity briefing"]')
+    expect(briefing.textContent).toContain('1/110 securities screened')
+    expect(briefing.textContent).toContain('Bear $100.00 · Base $200.00 · Bull $300.00')
+    expect(briefing.textContent).toContain('Annual revenue growth12%')
+    expect(briefing.textContent).toContain('No current actionable proposals')
+    expect(briefing.querySelector('a[href="' + sourceUrl + '"]')).not.toBeNull()
+    expect(briefing.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
+    expect(briefing.querySelector('.investment-briefing-grid .investment-briefing-card')).not.toBeNull()
+    act(() => vi.advanceTimersByTime(60_001))
+    expect(briefing.textContent).not.toContain('Bear $100.00')
+    expect(briefing.textContent).toContain('0 research-qualified')
+    expect(screening).toHaveBeenCalledOnce()
+    expect(decisions).not.toHaveBeenCalled()
+  })
+
   it('initiates automation with one click, retains in-flight progress across navigation, and respects a provider pause', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
