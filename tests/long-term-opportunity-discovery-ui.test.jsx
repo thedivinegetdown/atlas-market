@@ -50,6 +50,7 @@ describe('Owner long-term opportunity presentation', () => {
     const briefing = view.querySelector('[aria-label="Investment opportunity briefing"]')
     expect(briefing.textContent).toContain('1/110 securities screened')
     expect(briefing.textContent).toContain('Bear $100.00 · Base $200.00 · Bull $300.00')
+    expect(briefing.textContent).toContain('Conditional 25% base-value margin reference: $150.00 per share')
     expect(briefing.textContent).toContain('Annual revenue growth12%')
     expect(briefing.textContent).toContain('No current actionable proposals')
     expect(briefing.querySelector('a[href="' + sourceUrl + '"]')).not.toBeNull()

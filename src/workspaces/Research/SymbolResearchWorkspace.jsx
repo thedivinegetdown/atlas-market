@@ -12,6 +12,7 @@ import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js
 import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
+import { modeledMarginOfSafetyReference } from '../../../lib/intelligence/longTermActionPolicyDefinition.js'
 import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
 import { DISCOVERY_CYCLE_TARGETS } from '../../../lib/discovery/researchUniverse.js'
 import { summarizeResearchHorizons, summarizeLongTermForwardPrices } from '../../../lib/intelligence/longTermRecommendationBenchmark.js'
@@ -322,12 +323,14 @@ function ValuationPanel({ valuation, symbol }) {
         : <><strong>Research only.</strong> A recommendation requires complete, aligned financial and valuation evidence.</>}</p>
     </WorkspacePanel>
   }
+  const conditionalReference = getInvestmentResearchSuitability(symbol).companyDecisionModel ? modeledMarginOfSafetyReference(valuation.intrinsicValueRange) : null
   return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
     <p className="research-boundary"><strong>Model boundary:</strong> analyst assumptions are not market facts. Values are research estimates, not BUY/SELL recommendations.</p>
     <div className="fundamental-instant-grid">
       <article><span>Intrinsic-value range</span><strong>{currency(valuation.intrinsicValueRange.low)}–{currency(valuation.intrinsicValueRange.high)}</strong><small>Base synthesis {currency(valuation.intrinsicValueRange.base)} per share</small></article>
       <article><span>Evidence basis</span><strong>{financialValue(valuation.basis.freeCashFlow)} FCF</strong><small>{financialValue(valuation.basis.sharesOutstanding)} · {valuation.assumptionProfileVersion}</small></article>
     </div>
+    {conditionalReference ? <p>Conditional {conditionalReference.marginPercent}% base-value margin reference: {currency(conditionalReference.value)} per share. Research comparison only. Purchase terms require current quote and Owner review.</p> : null}
     <div className="fundamental-table-wrap"><table className="fundamental-table">
       <caption>Bear, base and bull equity-value scenarios</caption>
       <thead><tr><th>Scenario</th><th>DCF</th><th>Earnings multiple</th><th>FCF multiple</th><th>Synthesized value</th><th>Price comparison</th></tr></thead>

@@ -18,10 +18,12 @@ export function createAtlasAiChatHandler(options = {}) {
       if (!['owner', 'admin'].includes(membership?.role)) {
         throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Atlas AI access denied', { statusCode: 403, publicMessage: 'atlas ai access denied' })
       }
-      if (Object.keys(body).some((key) => !['organizationId', 'requestCategory', 'symbol'].includes(key)) || Object.keys(query).length
-        || typeof body.symbol !== 'string' || !/^[A-Z]{1,5}$/.test(body.symbol)) {
-        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Investment research accepts a registered symbol only', { statusCode: 400,
-          publicMessage: 'investment research accepts a registered symbol only' })
+      const validSymbol = symbol => typeof symbol === 'string' && /^[A-Z]{1,5}$/.test(symbol)
+      const validRequest = body.symbols == null ? validSymbol(body.symbol) : body.symbol == null && Array.isArray(body.symbols)
+        && body.symbols.length === 2 && new Set(body.symbols).size === 2 && body.symbols.every(validSymbol)
+      if (Object.keys(body).some((key) => !['organizationId', 'requestCategory', 'symbol', 'symbols'].includes(key)) || Object.keys(query).length || !validRequest) {
+        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Investment research accepts one registered symbol or a pair', { statusCode: 400,
+          publicMessage: 'investment research accepts one registered symbol or a pair' })
       }
       const activation = options.investmentResearchActivation ?? (membership.role === 'owner'
         ? readLocalInvestmentResearchPilot(options.env ?? process.env, event.rawUrl) : null)
@@ -29,7 +31,7 @@ export function createAtlasAiChatHandler(options = {}) {
         ...activation, provider: activation.provider ?? createOllamaInvestmentResearchProvider(activation.ollama ?? undefined),
         reserveUsage: activation.reserveUsage ?? createInvestmentResearchUsageReservation({ database: repository }),
       }) : null)
-      return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, tenantContext, fundamentalService,
+      return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, symbols: body.symbols, tenantContext, fundamentalService,
         runtime: investmentResearchRuntime }) }
     }
     const accountId = requireAccountContext(body.accountId ?? query.accountId ?? options.accountId)

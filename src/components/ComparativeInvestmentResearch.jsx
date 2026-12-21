@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { researchSourceUrl } from '../../lib/discovery/investmentOpportunityBriefing.js'
 import { InvestmentScreenEvidence } from './InvestmentScreenEvidence.jsx'
+import { getFundamentalResearchIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
+import { workspaceApiClient } from '../api/workspaceApiClient.js'
+import { modeledMarginOfSafetyReference } from '../../lib/intelligence/longTermActionPolicyDefinition.js'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })
@@ -74,6 +77,7 @@ function FinancialHistory({ financial }) {
 
 function ComparisonCard({ item, rank, ResearchLink }) {
   const { candidate, current, freshnessStatus, specialized, financial, valuation, margin, classifications, deterioration, disclosures, score, criteria } = item
+  const reference = modeledMarginOfSafetyReference(valuation?.range)
   const route = candidate.researchRoute ?? (candidate.suitability?.financialResearch ? `/research/${candidate.symbol}` : `/research/${candidate.symbol}?view=financial-screen`)
   return <article className="investment-briefing-card">
     <h4>{candidate.symbol} · {candidate.issuer}</h4>
@@ -92,6 +96,7 @@ function ComparisonCard({ item, rank, ResearchLink }) {
         <p>Expanded annual comparisons require the current financial evidence contract.</p><InvestmentScreenEvidence candidate={candidate} />
       </> : specialized ? <p>{candidate.suitability?.evidence ?? 'Use the applicable issuer-specific financial methodology.'} Industrial profitability and leverage priority is withheld.</p> : null}
     {valuation ? <><p><strong>Modeled bear/base/bull USD/share</strong> {money.format(valuation.range.low)} / {money.format(valuation.range.base)} / {money.format(valuation.range.high)} · <FilingLink sourceUrl={valuation.sourceUrl}>Financial inputs</FilingLink></p>
+      {reference ? <p>Conditional {reference.marginPercent}% base-value margin reference {money.format(reference.value)} per share · research only.</p> : null}
       <p>{valuation.assumptionProfileVersion} · model assumptions are available in Research.</p>
       {margin ? <p>Base-model margin of safety {number.format(margin.value)}% · quote {money.format(margin.price.value)} from {margin.price.source} at {margin.price.asOf} · expires {margin.expiresAt}.</p>
         : <p>Price-relative conclusions withheld pending a qualifying current quote.</p>}</> : <><p>Qualified valuation range unavailable for this comparison.</p>
@@ -106,6 +111,23 @@ function ComparisonCard({ item, rank, ResearchLink }) {
     </details>
     <ResearchLink to={route}>Open {candidate.symbol} Research</ResearchLink>
   </article>
+}
+
+function ComparativeResearchAdvisory({ symbols }) {
+  const [state, setState] = useState({ loading: false, result: null, error: null })
+  async function analyze() {
+    setState({ loading: true, result: null, error: null })
+    try { setState({ loading: false, result: await workspaceApiClient.analyzeInvestmentResearch(symbols), error: null }) }
+    catch { setState({ loading: false, result: null, error: 'Comparative AI research unavailable.' }) }
+  }
+  return <details><summary>AI-assisted comparative research</summary>
+    <p>Requires approved model access and a fresh server filing review for both issuers. Model selection prioritizes cited research questions without changing the deterministic ranking.</p>
+    <button type="button" disabled={state.loading} onClick={analyze}>{state.loading ? 'Reviewing…' : 'Review selected pair with AI'}</button>
+    {state.error ? <p role="alert">{state.error}</p> : null}
+    {state.result ? <><p role="status">{state.result.status === 'AVAILABLE' ? 'Model-selected research questions' : `AI unavailable · ${state.result.reason ?? 'Evidence insufficient'}`}</p>
+      <ul>{state.result.highlights?.map(item => <li key={item.id}>{item.text} · {item.sources.map(source => <span key={source.id}><FilingLink sourceUrl={source.sourceUrl}>{source.label}</FilingLink>{' '}</span>)}</li>)}</ul>
+      {state.result.missing?.length ? <p>Missing evidence: {state.result.missing.join(', ')}</p> : null}</> : null}
+  </details>
 }
 
 export function ComparativeInvestmentResearch({ comparison, ResearchLink, initialSymbol }) {
@@ -133,6 +155,8 @@ export function ComparativeInvestmentResearch({ comparison, ResearchLink, initia
     {match ? <p>{best ? `${best.symbol} has a higher initial financial research priority in this peer group. Check which criteria differ and review the source evidence and counterarguments below.` : 'The selected peers have equal initial financial priority. Review their individual evidence and valuation limitations.'}</p>
       : <p>Relative financial priority withheld. Two issuers need complete current comparable measures, matching precise SEC industry and cash-expenditure definition, and annual and balance periods within 120 days.</p>}
     <div className="investment-briefing-grid">{selected.map(item => <ComparisonCard key={item.candidate.symbol} item={item} rank={groups.flatMap(group => group.peers).find(peer => peer.symbol === item.candidate.symbol)} ResearchLink={ResearchLink} />)}</div>
+    {selected.length === 2 && selected.every(item => item.current && item.candidate.stage === 'RESEARCH_QUALIFIED' && getFundamentalResearchIdentity(item.candidate.symbol))
+      ? <ComparativeResearchAdvisory key={selected.map(item => item.candidate.symbol).join(':')} symbols={selected.map(item => item.candidate.symbol)} /> : null}
     {groups.length ? <details><summary>Ranked research priorities ({groups.length} comparable peer groups)</summary>{groups.map(group => <section key={group.key}><h5>{group.key.replace(':', ' · ').replaceAll('_', ' ')}</h5>
       <ol>{group.peers.map(peer => <li key={peer.symbol}>{peer.symbol} · priority {peer.priority} · {peer.score}/4 criteria</li>)}</ol></section>)}</details> : null}
     <p>Research classifications carry no recommendation or execution authority. Genuine AI analysis is unavailable in this deterministic comparison.</p>

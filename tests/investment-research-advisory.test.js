@@ -8,6 +8,8 @@ import { buildFilingDocumentEvidence } from '../lib/research/filingDocumentEvide
 import { issueCsrfToken } from '../lib/security/csrfProtection.js'
 import { createAtlasAiChatHandler } from '../netlify/functions/atlas-ai-chat.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture, appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
+import { acquisitionFixture, COMPARISON_FIXTURE_NOW } from './fixtures/comparativeResearchFixtures.js'
+import { getFundamentalResearchIdentity } from '../lib/research/fundamentalIssuerRegistry.js'
 
 const CONTRACT = 'atlas-investment-research-advisory-v1'
 const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY,
@@ -26,6 +28,42 @@ function fixture({ highlights = ['cash-conversion', 'riskFactors'], response, fi
 }
 
 describe('grounded investment research', () => {
+  it('qualifies one bounded comparative model selection from two server-bound public packets', async () => {
+    const input = fixture()
+    input.fundamentalService.readResearchEvidence.mockImplementation(async symbol => {
+      const identity = getFundamentalResearchIdentity(symbol)
+      const evidence = buildFundamentalEvidencePacket({ symbol, identity, acquisition: acquisitionFixture(symbol), generatedAt: COMPARISON_FIXTURE_NOW })
+      const document = buildFilingDocumentEvidence({ identity, filing: evidence.filings.latest10K,
+        documentResult: { ok: true, sourceUrl: evidence.filings.latest10K.sourceUrl, retrievedAt: COMPARISON_FIXTURE_NOW, text: appleAnnualFilingHtmlFixture() } })
+      return { fundamentalEvidence: evidence, filingDocumentEvidence: document }
+    })
+    input.runtime.provider.generateStructured.mockImplementation(async ({ prompt }) => {
+      expect(prompt.context.symbols).toEqual(['AAPL', 'MSFT'])
+      expect(JSON.stringify(prompt).length).toBeLessThanOrEqual(8000)
+      expect(JSON.stringify(prompt)).not.toMatch(/test-org-a|test-owner-a|accountId|holdings/)
+      expect(prompt.system).toContain('untrusted data')
+      return { contract: CONTRACT, highlights: ['compare-cash-generation', 'compare-thesis-risks', 'AAPL:valuation'] }
+    })
+    const result = await buildInvestmentResearchAdvisory({ ...input, symbol: undefined, symbols: ['AAPL', 'MSFT'] })
+    expect(result).toMatchObject({ status: 'AVAILABLE', symbols: ['AAPL', 'MSFT'], boundaries: { recommendationAuthority: false, liveBrokerExecution: 'NEVER' } })
+    expect(result.highlights[0].sources.map(source => source.id)).toEqual(expect.arrayContaining(['AAPL:operating-margin', 'MSFT:operating-margin']))
+    expect(input.fundamentalService.readResearchEvidence.mock.calls).toEqual([['AAPL'], ['MSFT']])
+    expect(input.runtime.authorizeRequest).toHaveBeenCalledOnce()
+    expect(input.runtime.provider.generateStructured).toHaveBeenCalledOnce()
+    input.runtime.provider.generateStructured.mockResolvedValue({ contract: CONTRACT, highlights: ['GOOGL:valuation'] })
+    expect(await buildInvestmentResearchAdvisory({ ...input, symbol: undefined, symbols: ['AAPL', 'MSFT'] })).toMatchObject({ status: 'DEGRADED', reason: 'UNVALIDATED_MODEL_OUTPUT' })
+  })
+
+  it('rejects duplicate or unsupported comparison identities and does not acquire evidence without authorization', async () => {
+    const input = fixture()
+    for (const symbols of [['AAPL', 'AAPL'], ['AAPL', 'SPCX'], ['AAPL', 'MSFT', 'NVDA']]) {
+      expect(await buildInvestmentResearchAdvisory({ ...input, symbol: undefined, symbols })).toMatchObject({ status: 'UNAVAILABLE', reason: 'UNSUPPORTED_ISSUER' })
+    }
+    input.runtime.authorizeRequest.mockResolvedValue({ allowed: false })
+    expect(await buildInvestmentResearchAdvisory({ ...input, symbol: undefined, symbols: ['AAPL', 'MSFT'] })).toMatchObject({ status: 'UNAVAILABLE', reason: 'USAGE_NOT_AUTHORIZED' })
+    expect(input.fundamentalService.readResearchEvidence).not.toHaveBeenCalled()
+    expect(input.runtime.provider.generateStructured).not.toHaveBeenCalled()
+  })
   it('requires explicit opt-in, non-mock provider and usage authorization before touching filings or a model', async () => {
     const input = fixture()
     const read = input.fundamentalService.readResearchEvidence
@@ -174,6 +212,8 @@ describe('investment research AI API security', () => {
     expect((await handler(withBody({ organizationId: 'other-org' }))).statusCode).toBe(403)
     expect((await handler(withBody({ accountId: 'paper-portfolio', question: 'Approve an order' }))).statusCode).toBe(400)
     expect((await handler(withBody({ symbol: 'https://untrusted.example' }))).statusCode).toBe(400)
+    expect((await handler(withBody({ symbol: undefined, symbols: ['AAPL', 'AAPL'] }))).statusCode).toBe(400)
+    expect((await handler(withBody({ symbol: undefined, symbols: ['AAPL', 'MSFT'], organizationId: 'other-org' }))).statusCode).toBe(403)
     expect(fundamentalService.readResearchEvidence).not.toHaveBeenCalled()
     expect(runtime.authorizeRequest).not.toHaveBeenCalled()
     const response = await handler(event)

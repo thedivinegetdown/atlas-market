@@ -2,6 +2,7 @@ import { researchSourceUrl } from '../../lib/discovery/investmentOpportunityBrie
 import { InvestmentScreenEvidence } from './InvestmentScreenEvidence.jsx'
 import { ComparativeInvestmentResearch } from './ComparativeInvestmentResearch.jsx'
 import { useInvestmentOpportunityBriefing } from '../hooks/useInvestmentOpportunityBriefing.js'
+import { modeledMarginOfSafetyReference } from '../../lib/intelligence/longTermActionPolicyDefinition.js'
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -23,6 +24,7 @@ function Observation({ name, metric }) {
 
 function ResearchOpportunity({ item, ResearchLink }) {
   const { candidate, valuation, margin, changes, filingRisks } = item
+  const reference = modeledMarginOfSafetyReference(valuation?.range)
   const { symbol, issuer, score, comparisonIndustry, cashExpenditureBasis, fund, metrics, reasons } = candidate
   const route = candidate.researchRoute ?? (candidate.suitability?.financialResearch ? '/research/' + symbol : null)
   const concerns = (candidate.riskSignals ?? []).map(display)
@@ -34,6 +36,7 @@ function ResearchOpportunity({ item, ResearchLink }) {
     {fund ? <p>{fund.index} · {number.format(fund.expensePercent)}% expense ratio · <Source url={fund.feeSourceUrl}>Fee source</Source> · <Source url={fund.holdingsSourceUrl}>Holdings</Source></p>
       : <dl className="investment-briefing-metrics">{Object.keys(labels).map(name => <Observation key={name} name={name} metric={metrics?.[name]} />)}</dl>}
     {valuation ? <div><strong>Valuation-qualified · modeled USD/share</strong><p>Bear {money.format(valuation.range.low)} · Base {money.format(valuation.range.base)} · Bull {money.format(valuation.range.high)}</p>
+      {reference ? <p>Conditional {reference.marginPercent}% base-value margin reference: {money.format(reference.value)} per share. Research comparison only; a qualifying quote and Owner review are required for purchase terms.</p> : null}
       <p>{display(valuation.method)} · <Source url={valuation.sourceUrl}>Financial inputs</Source>. Review model assumptions in Research.</p>
       {valuation.sources?.length > 1 ? <p>{valuation.sources.map((source, index) => <span key={source}><Source url={source}>Input filing {index + 1}</Source>{' '}</span>)}</p> : null}
       {margin ? <p>Base-model margin of safety {number.format(margin.value)}% · quote {money.format(margin.price.value)} from {margin.price.source} at <time>{margin.price.asOf}</time>; expires <time>{margin.expiresAt}</time>.</p> : <p>Price-relative margin of safety unavailable without matching current price evidence.</p>}</div>

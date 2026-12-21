@@ -167,7 +167,7 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
     async analyzeInvestmentResearch(symbol) {
       const response = await request('atlas-ai-chat', {}, 'Investment research analysis is unavailable', {
         method: 'POST',
-        body: { organizationId: 'org-atlas-local', requestCategory: 'investment_research', symbol },
+        body: { organizationId: 'org-atlas-local', requestCategory: 'investment_research', ...(Array.isArray(symbol) ? { symbols: symbol } : { symbol }) },
       })
       return response.investmentResearchAdvisory
     },
