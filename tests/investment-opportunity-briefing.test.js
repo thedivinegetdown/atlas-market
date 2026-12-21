@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildInvestmentOpportunityBriefing } from '../lib/discovery/investmentOpportunityBriefing.js'
-import { compareFinancialChanges } from '../lib/discovery/investmentDiscoveryCycle.js'
+import { compareFinancialChanges, compareQualificationChanges, mergeDiscoveryPage, emptyDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCycle.js'
 import { broadMarketSnapshotAt, getBroadMarketIdentity } from '../lib/research/broadMarketUniverse.js'
 
 const NOW = Date.parse('2026-12-20T12:00:00Z')
@@ -41,6 +41,21 @@ describe('investment opportunity briefing', () => {
       registered: { ...page([company('AAPL', 4)], 'registered'), boundaries: { ...boundaries, recommendationAuthority: true } } } })
     expect(result).toMatchObject({ screened: 2, qualified: 0, valuationQualified: 0, needsEvidence: 2, expired: 1, leaders: [], recommendations: [] })
     expect(result.gaps.map(({ candidate }) => candidate.symbol)).toEqual(['AAPL', 'GOOGL'])
+  })
+
+  it('records changed research and valuation eligibility only with a newer issuer-bound fresh filing', () => {
+    const old = company('AAPL', null, { stage: 'SCREENED', asOf: '2025-09-30', sourceUrl: source.replace('2026', '2025') })
+    const current = company('AAPL', 4, { valuationStatus: 'VALUATION_QUALIFIED', evidenceReusableUntil: expiresAt })
+    const changes = compareQualificationChanges(old, current, NOW)
+    expect(changes).toMatchObject([{ field: 'stage', previous: { value: 'SCREENED' }, current: { value: 'RESEARCH_QUALIFIED' } },
+      { field: 'valuationStatus', current: { value: 'VALUATION_QUALIFIED' } }])
+    const cycle = { ...emptyDiscoveryCycle(), results: { top100: page([old]) } }
+    const merged = mergeDiscoveryPage(cycle, { ...page([current]), providerBudget: { maxSecRequests: 2 } }, NOW)
+    expect(merged.qualificationChanges).toEqual(changes)
+    expect(mergeDiscoveryPage(merged, { ...page([current]), providerBudget: { maxSecRequests: 0 } }, NOW).qualificationChanges).toEqual(changes)
+    expect(compareQualificationChanges(old, { ...current, cik: 'wrong' }, NOW)).toEqual([])
+    expect(compareQualificationChanges(old, { ...current, freshness: 'STALE' }, NOW)).toEqual([])
+    expect(compareQualificationChanges(old, { ...current, asOf: old.asOf }, NOW)).toEqual([])
   })
 
   it('compares only distinct aligned annual observations using the same industry, basis and units', () => {

@@ -84,6 +84,20 @@ describe('long-term fundamental monitoring', () => {
       .toMatchObject({ status: 'EVIDENCE_UNAVAILABLE', event: null })
   })
 
+  it('reports material aligned annual improvements at the same magnitude thresholds and deduplicates informational alerts', async () => {
+    const configured = options()
+    const packet = makePacket(500_000)
+    configured.fundamentalService.read.mockResolvedValue(packet)
+    configured.preferenceRepository.getPreferences.mockResolvedValue({ categories: { 'strategy research': { severityThreshold: 'low' } } })
+    const handler = createLongTermFundamentalMonitorHandler(configured)
+    const first = JSON.parse((await handler(event())).body).data
+    expect(first).toMatchObject({ notificationStatus: 'created', monitoring: { event: { kind: 'ANNUAL_FINANCIAL_IMPROVEMENT', severity: 'informational',
+      sourceUrl: packet.filings.latest10K.sourceUrl, evidence: [expect.objectContaining({ key: 'revenue', materialImprovement: true })] } } })
+    expect(JSON.parse((await handler(event())).body).data.notificationStatus).toBe('duplicate')
+    expect(configured.notificationRepository.create.mock.calls[0][0]).toMatchObject({ severity: 'informational', externalDelivery: false, brokerExecution: false })
+    expect(buildLongTermFundamentalMonitor({ packet: makePacket(), generatedAt: RETRIEVED_AT }).event.kind).toBe('ANNUAL_FINANCIAL_DECLINE')
+  })
+
   it('checks only an authorized saved holding after CSRF and emits a deduplicated in-app alert', async () => {
     const configured = options()
     const handler = createLongTermFundamentalMonitorHandler(configured)
@@ -348,6 +362,28 @@ describe('long-term fundamental monitoring', () => {
     expect(monitoringSchedules.finish.mock.calls.map(([{ outcome }]) => outcome)).toEqual(['created', 'duplicate'])
     const first = configured.notificationRepository.create.mock.calls[0][0]
     expect(first).toMatchObject({ tenantScope: { organizationId: 'org-a', userId: user.id }, externalDelivery: false, brokerExecution: false })
+  })
+
+  it('persists the provider retry window and stops further SEC work if shared cooldown persistence fails', async () => {
+    const configured = options()
+    const packet = buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, generatedAt: RETRIEVED_AT,
+      acquisition: { submissions: { ok: false, code: 'sec_rate_limited', retryAfterSeconds: 180 }, companyFacts: { ok: false, code: 'sec_rate_limited_without_retry' } } })
+    configured.fundamentalService.read.mockResolvedValue(packet)
+    const scope = { organizationId: 'org-a', teamWorkspaceId: null, userId: user.id, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
+    const claims = ['first', 'second'].map(id => ({ id, scope, symbol: 'AAPL', checkType: 'fundamentals', ownerConfirmed: true }))
+    const monitoringSchedules = { claimDue: vi.fn(async () => claims), isCurrent: vi.fn(async () => true), finish: vi.fn(async () => true) }
+    const repository = { connected: true, query: vi.fn() }
+    const recordSecCooldown = vi.fn(async () => false)
+    const worker = createLongTermHoldingMonitoringWorker({ ...configured, repository, monitoringSchedules, schedulingEnabled: true,
+      resolveAuthority: async () => ({ tenantContext: scope, user, role: 'owner' }), reserveProviderCapacity: async () => ({ allowed: true }), recordSecCooldown })
+    expect(await worker()).toMatchObject({ checked: 0, failed: 1, skipped: 1 })
+    expect(recordSecCooldown).toHaveBeenCalledExactlyOnceWith(repository, 180)
+    expect(configured.fundamentalService.read).toHaveBeenCalledOnce()
+    expect(configured.notificationRepository.create).not.toHaveBeenCalled()
+    monitoringSchedules.claimDue.mockResolvedValueOnce([claims[0]])
+    recordSecCooldown.mockResolvedValueOnce(true)
+    expect(await worker()).toMatchObject({ checked: 1, failed: 0 })
+    expect(recordSecCooldown).toHaveBeenCalledTimes(2)
   })
 
   it('requires an approved durable allowance and skips acquisition when its shared reservation is denied', async () => {

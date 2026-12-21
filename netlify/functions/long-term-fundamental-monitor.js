@@ -15,7 +15,7 @@ import { buildCompanyConcentrationMonitor, buildCompanyValuationMonitor, buildFu
 import { getValuationAssumptions } from '../../lib/research/valuationAssumptions.js'
 import { buildValuationAnalysis } from '../../lib/research/valuationEngine.js'
 import { createLongTermMonitoringScheduleRepository, getLongTermMonitoringCheckTypes, runLongTermHoldingMonitorBatch } from '../../lib/research/longTermMonitoringSchedule.js'
-import { createLongTermMonitoringProviderBudget } from '../../lib/research/longTermMonitoringProviderBudget.js'
+import { createLongTermMonitoringProviderBudget, recordLongTermSecCooldown } from '../../lib/research/longTermMonitoringProviderBudget.js'
 import { readLongTermMonitoringApproval } from '../../lib/research/longTermMonitoringActivation.js'
 import { createInAppNotification, createInAppNotificationRepository } from '../../lib/system/inAppNotificationService.js'
 import { createNotificationPreferenceRepository } from '../../lib/system/notificationPreferenceService.js'
@@ -27,7 +27,7 @@ const DECISION_DOMAIN = 'LONG_TERM_INVESTMENT'
 
 export function createLongTermHoldingMonitor({ fundamentalService = createFundamentalEvidenceService(), accountContextRepository,
   thesisRepository, notificationRepository, preferenceRepository, marketDataService, clock = () => new Date().toISOString(),
-  env = process.env } = {}) {
+  env = process.env, recordSecCooldown = recordLongTermSecCooldown } = {}) {
   const quotes = marketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
   const compose = createLongTermDecisionComposer({ clock, marketDataService: quotes })
   return async ({ symbol, checkType, tenantContext, user, repository, mode = 'manual', checkDelivery }) => {
@@ -51,6 +51,17 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
       || ((allocationCheck || valuationCheck) && (typeof record.id !== 'string' || !record.id))) {
       return { ok: false, statusCode: 422, error: { code: 'fundamental_monitor_holding_required', message: 'a scoped Owner-reported Roth IRA holding is required' } }
     }
+    async function pauseProviderIfLimited(...evidence) {
+      if (mode !== 'scheduled') return false
+      const limited = evidence.filter(item => item?.issues?.some(issue => ['sec_rate_limited', 'sec_rate_limited_without_retry', 'sec_timeout'].includes(issue)))
+      if (!limited.length) return false
+      const seconds = Math.max(60, ...limited.map(item => Number.isSafeInteger(item.retryAfterSeconds) ? item.retryAfterSeconds : 0))
+      // Shared budget is already reserved. Keep the reservation, never retry,
+      // and record the provider cooldown for other scheduled workers.
+      try { return !(await recordSecCooldown(repository, seconds)) } catch { return true }
+    }
+    const cooldownFailure = { ok: false, statusCode: 503, providerCooldownFailed: true,
+      error: { code: 'monitor_provider_cooldown_unavailable', message: 'Shared SEC cooldown could not be recorded.' } }
     let monitoring
     if (vtiCheck) {
       const { intelligence } = await compose({ symbol, scope, repository, accountRecord: record, includePortfolioPricing: true })
@@ -61,6 +72,7 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
       monitoring = buildCompanyValuationMonitor({ ...input, generatedAt: clock() })
       if (monitoring.fundamentalsRequired) {
         const packet = await fundamentalService.read(symbol) ?? null
+        if (await pauseProviderIfLimited(packet)) return cooldownFailure
         const valuation = buildValuationAnalysis({ packet, assumptions })
         monitoring = buildCompanyValuationMonitor({ ...input, packet, valuation, generatedAt: clock() })
         if (monitoring.quoteRequired) {
@@ -85,6 +97,7 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
       const research = reviewedVersion?.payload?.thesis?.exitRule ? await fundamentalService.readResearchEvidence(symbol)
         : { fundamentalEvidence: await fundamentalService.read(symbol), filingDocumentEvidence: null }
       const evidence = research.fundamentalEvidence
+      if (await pauseProviderIfLimited(evidence, research.filingDocumentEvidence)) return cooldownFailure
       const packet = evidence?.symbol === symbol && evidence?.issuer?.cik === issuer.cik ? evidence : null
       monitoring = buildLongTermFundamentalMonitor({ packet, filingEvidence: research.filingDocumentEvidence, reviewedVersion, generatedAt: clock() })
       const evidenceGap = !monitoring.event && buildFundamentalEvidenceGap(packet, issuer)
@@ -117,6 +130,7 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
           : vtiCheck ? (monitoring.status === 'BELOW_TARGET' ? 'VTI allocation below target' : 'VTI allocation above target')
             : evidenceGap ? symbol + ' SEC evidence gap'
               : event.kind === 'ANNUAL_DILUTED_SHARE_COUNT_INCREASE' ? symbol + ' diluted share count needs review'
+                : event.kind === 'ANNUAL_FINANCIAL_IMPROVEMENT' ? symbol + ' annual financial improvement needs review'
                 : symbol + ' fundamental evidence needs review', message,
       sourceEventReference: { eventType: event.kind, id: sourceId }, createdAt: monitoring.asOf,
     }, preferences: notificationPreferences }, { repository: notifications, emitEvent: false, now: new Date(monitoring.asOf) })

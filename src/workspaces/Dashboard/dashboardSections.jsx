@@ -290,6 +290,10 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable })
     {summary.changes.length ? <details open><summary>Material financial changes in newer reporting periods</summary><ul>{summary.changes.map(change => <li key={`${change.symbol}:${change.metric}:${change.current.end}`}>
       {change.symbol} · {change.metric} changed from {change.previous.value.toFixed(2)} to {change.current.value.toFixed(2)} {change.current.unit} · <a href={change.previous.sourceUrl}>Earlier filing</a> · <a href={change.current.sourceUrl}>Newer filing</a>
     </li>)}</ul></details> : <p>No material changes confirmed against retained comparable prior screening evidence.</p>}
+    {summary.qualificationChanges.length ? <details open><summary>Research and valuation qualification changes</summary><ul>{summary.qualificationChanges.map(change => <li key={`${change.symbol}:${change.field}:${change.current.asOf}`}>
+      {change.symbol} · {display(change.field)}: {display(change.previous.value)} → {display(change.current.value)} · <a href={change.previous.sourceUrl}>Earlier filing</a> · <a href={change.current.sourceUrl}>Newer filing</a>.
+      {change.reasons.length ? <small> {change.reasons.join(' ')}</small> : null}
+    </li>)}</ul><p>These are dated research classifications. Review the cited evidence before drawing investment conclusions.</p></details> : null}
     {durable ? <><p>Next eligible worker time: {durable.server.run?.dueAt ?? 'Not queued'}. Repeat: {durable.server.run?.schedule?.enabled ? `every ${durable.server.run.schedule.frequencyHours} hours` : 'disabled'}.</p>
       {durable.server.run?.schedule?.enabled ? <button type="button" disabled={durable.busy} onClick={() => durable.control('disable', { runId: durable.server.run.runId })}>Disable recurring discovery</button> : null}
       {durable.error ? <p role="alert">{durable.error}</p> : null}</> : <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>}
