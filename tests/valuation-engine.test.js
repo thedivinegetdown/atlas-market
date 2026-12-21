@@ -24,10 +24,39 @@ describe('deterministic equity valuation', () => {
   })
 
   it('calculates price-relative outputs only from identified LIVE price evidence', () => {
-    const result = buildValuationAnalysis({ packet: packet(), assumptions: getValuationAssumptions('AAPL'),
-      priceEvidence: { price: 200, provenance: { provider: 'fixture-authoritative', dataStatus: 'LIVE', observedAt: '2025-05-10T12:00:00Z' } } })
-    expect(result.scenarios.base.priceAssessment).toMatchObject({ available: true, price: 200, source: 'fixture-authoritative', observedAt: '2025-05-10T12:00:00Z' })
+    const priceEvidence = { symbol:'AAPL', price:200, instrumentIdentity:{mic:'XNAS',currency:'USD'},provenance:{provider:'fixture-authoritative',dataStatus:'LIVE',asOf:RETRIEVED_AT,fallbackUsed:false} }
+    const result = buildValuationAnalysis({ packet: packet(), assumptions: getValuationAssumptions('AAPL'),priceEvidence })
+    expect(result.scenarios.base.priceAssessment).toMatchObject({ available: true, price: 200, source: 'fixture-authoritative', observedAt: RETRIEVED_AT })
     expect(result.scenarios.base.priceAssessment.impliedUpsidePercent).toBeCloseTo(((result.scenarios.base.intrinsicValuePerShare / 200) - 1) * 100, 5)
+    const { diagnostics }=result
+    expect(diagnostics.reportedFcfYieldPercent).toBeCloseTo(result.basis.freeCashFlowPerShare/200*100,5)
+    const implied=diagnostics.reverseDcf.impliedAnnualFcfGrowthPercent/100
+    let cash=result.basis.freeCashFlowPerShare, pv=0
+    for(let i=1;i<=5;i++){cash*=1+implied;pv+=cash/1.09**i}
+    pv+=cash*1.025/(0.09-0.025)/1.09**5
+    expect(pv).toBeCloseTo(200,4)
+    expect(diagnostics.stress.valuePerShare).toBeLessThan(result.scenarios.base.methods.equityFreeCashFlowDcf.valuePerShare)
+    for(const invalid of [{...priceEvidence,symbol:'MSFT'},{...priceEvidence,instrumentIdentity:{mic:'XNAS',currency:'EUR'}},
+      {...priceEvidence,provenance:{...priceEvidence.provenance,fallbackUsed:true}},{...priceEvidence,provenance:{...priceEvidence.provenance,asOf:'2025-05-10T11:58:29Z'}},
+      {...priceEvidence,provenance:{...priceEvidence.provenance,asOf:'2025-05-10T12:00:01Z'}}]){
+      const withheld=buildValuationAnalysis({packet:packet(),assumptions:getValuationAssumptions('AAPL'),priceEvidence:invalid})
+      expect(withheld.scenarios.base.priceAssessment.available).toBe(false)
+      expect(withheld.diagnostics.reverseDcf.status).toBe('CURRENT_QUOTE_REQUIRED')
+    }
+    const expired=buildValuationAnalysis({packet:packet(),assumptions:getValuationAssumptions('AAPL'),priceEvidence,now:'2025-05-10T12:01:31Z'})
+    expect(expired.scenarios.base.priceAssessment.available).toBe(false)
+  })
+
+  it('rejects unrealistic horizons, extreme growth, near-singular terminal values and contradictory filing citations', () => {
+    for(const mutate of [a=>{a.horizonYears=100},a=>{a.scenarios.base.explicitGrowthRate=10},a=>{a.scenarios.base.discountRate=.03001;a.scenarios.base.terminalGrowthRate=.03},a=>{a.scenarios.bear.earningsMultiple=99;a.scenarios.bear.freeCashFlowMultiple=99}]){
+      const assumptions=structuredClone(getValuationAssumptions('AAPL'));mutate(assumptions)
+      expect(buildValuationAnalysis({packet:packet(),assumptions}).status).toBe('INSUFFICIENT_EVIDENCE')
+    }
+    const conflicting=structuredClone(packet());conflicting.metrics.dilutedEps.periods.annual.sourceUrl='https://www.sec.gov/Archives/edgar/data/320193/other.htm'
+    expect(buildValuationAnalysis({packet:conflicting,assumptions:getValuationAssumptions('AAPL')}).status).toBe('INSUFFICIENT_EVIDENCE')
+    const value=buildValuationAnalysis({packet:packet(),assumptions:getValuationAssumptions('AAPL')})
+    const dcf=value.scenarios.base.methods.equityFreeCashFlowDcf
+    expect(dcf.terminalContributionPercent).toBeCloseTo(dcf.presentValueTerminal/dcf.valuePerShare*100,4)
   })
 
   it('abstains on degraded evidence, non-positive fundamentals and invalid terminal assumptions', () => {

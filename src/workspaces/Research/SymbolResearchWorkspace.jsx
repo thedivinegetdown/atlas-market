@@ -1,6 +1,8 @@
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
+import { toLongTermCompanyPriceEvidence } from '../../../lib/intelligence/longTermCompanyQuoteEvidence.js'
+import { LONG_TERM_QUOTE_AGE_MS } from '../../../lib/intelligence/longTermPortfolioPricing.js'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
@@ -326,6 +328,7 @@ function ValuationPanel({ valuation, symbol }) {
   const conditionalReference = getInvestmentResearchSuitability(symbol).companyDecisionModel ? modeledMarginOfSafetyReference(valuation.intrinsicValueRange) : null
   return <WorkspacePanel id="valuation-evidence" className="symbol-research-panel" title="Valuation" subtitle="Deterministic · assumption-transparent">
     <p className="research-boundary"><strong>Model boundary:</strong> analyst assumptions are not market facts. Values are research estimates, not BUY/SELL recommendations.</p>
+    {valuation.evidenceAsOf ? <p className="research-evidence-note">Financial evidence retrieved <time>{valuation.evidenceAsOf}</time>. Current price comparison requires qualifying unexpired financial and market evidence.</p> : null}
     <div className="fundamental-instant-grid">
       <article><span>Intrinsic-value range</span><strong>{currency(valuation.intrinsicValueRange.low)}–{currency(valuation.intrinsicValueRange.high)}</strong><small>Base synthesis {currency(valuation.intrinsicValueRange.base)} per share</small></article>
       <article><span>Evidence basis</span><strong>{financialValue(valuation.basis.freeCashFlow)} FCF</strong><small>{financialValue(valuation.basis.sharesOutstanding)} · {valuation.assumptionProfileVersion}</small></article>
@@ -352,6 +355,15 @@ function ValuationPanel({ valuation, symbol }) {
         return <td key={growthRate}>{currency(cell?.valuePerShare)}</td>
       })}</tr>)}</tbody>
     </table></div><p className="research-evidence-note">{valuation.sensitivity.boundary}</p></details>
+    {valuation.diagnostics ? <details><summary>Valuation stress and implied expectations</summary>
+      <p>Base DCF terminal value contribution: {percent(valuation.scenarios.base.methods.equityFreeCashFlowDcf.terminalContributionPercent)}. A high contribution increases sensitivity to long-run assumptions.</p>
+      <p>Downside stress DCF: {currency(valuation.diagnostics.stress.valuePerShare)} per share with 3 percentage points less explicit growth, 2 percentage points higher discount rate and 1 percentage point less terminal growth.</p>
+      <p>Reported annual FCF yield: {valuation.diagnostics.reportedFcfYieldPercent == null ? 'Unavailable — verified current quote required' : percent(valuation.diagnostics.reportedFcfYieldPercent)}.</p>
+      <p>Reverse DCF implied annual FCF growth: {valuation.diagnostics.reverseDcf.impliedAnnualFcfGrowthPercent == null
+        ? valuation.diagnostics.reverseDcf.status === 'OUTSIDE_MODELED_GROWTH_RANGE' ? 'Outside the modeled −50% to +50% range' : 'Unavailable — verified current quote required'
+        : percent(valuation.diagnostics.reverseDcf.impliedAnnualFcfGrowthPercent)}.</p>
+      <p className="research-evidence-note">{valuation.diagnostics.boundary}</p>
+    </details> : null}
     <details><summary>Model formulas and assumptions</summary><p className="research-evidence-note">Equity FCF DCF uses operating cash flow minus capital expenditure on a per-share basis. It does not subtract debt again. Each scenario exposes growth, dilution, discount rate, terminal growth and valuation multiples.</p></details>
     <p className="research-boundary"><strong>Authority boundary:</strong> recommendation authority disabled; governed trading authority disabled; live broker execution NEVER; Owner review required.</p>
   </WorkspacePanel>
@@ -938,11 +950,27 @@ export default function SymbolResearchWorkspace({
   }, [fundamentalEvidence, filingDocumentEvidence, marketSession])
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
   const quote = overview?.quote ?? null
+  const [valuationClock, setValuationClock] = useState(() => ({ quote, packet: fundamentalEvidence, checkedAt: Date.now() }))
+  const valuationClockAligned = valuationClock.quote === quote && valuationClock.packet === fundamentalEvidence
+  useEffect(() => {
+    const updateClock = () => setValuationClock({ quote, packet: fundamentalEvidence, checkedAt: Date.now() })
+    if (!valuationClockAligned) {
+      const timer = setTimeout(updateClock, 0)
+      return () => clearTimeout(timer)
+    }
+    const deadlines = [Date.parse(quote?.provenance?.observedAt) + LONG_TERM_QUOTE_AGE_MS, Date.parse(fundamentalEvidence?.freshness?.freshThrough)]
+      .filter(deadline => Number.isFinite(deadline) && deadline >= Date.now())
+    if (!deadlines.length) return
+    const earliest = Math.min(...deadlines)
+    const timer = setTimeout(updateClock, Math.min(2_147_483_647, Math.max(1, earliest - Date.now() + 1)))
+    return () => clearTimeout(timer)
+  }, [quote, fundamentalEvidence, valuationClock, valuationClockAligned])
   const valuation = useMemo(() => buildValuationAnalysis({
     packet: fundamentalEvidence,
     assumptions: getValuationAssumptions(symbol),
-    priceEvidence: quote ? { price: quote.price, provenance: quote.provenance } : null,
-  }), [fundamentalEvidence, quote, symbol])
+    priceEvidence: quote && valuationClockAligned ? toLongTermCompanyPriceEvidence(quote) : null,
+    now: new Date(valuationClock.checkedAt).toISOString(),
+  }), [fundamentalEvidence, quote, symbol, valuationClock, valuationClockAligned])
   const investmentThesis = useMemo(() => buildStructuredInvestmentThesis({ packet: fundamentalEvidence, valuation, filingEvidence: filingDocumentEvidence }), [filingDocumentEvidence, fundamentalEvidence, valuation])
   const investmentThesisHistory = research.investmentThesisHistory.filter((version) => {
     const versionSymbol = version?.payload?.symbol ?? version?.payload?.thesis?.symbol

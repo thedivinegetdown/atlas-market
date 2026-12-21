@@ -61,6 +61,13 @@ describe('broad market research screening', () => {
     expect(readIssuer).toHaveBeenCalledTimes(2)
   })
 
+  it('cannot label a missing or malformed modeled value as valuation-qualified', async () => {
+    const service=createFundamentalEvidenceService({secClient:{readIssuer:async identity=>acquisition(identity.symbol)},clock:()=>NOW})
+    const wrapper={readScreeningPacket:async symbol=>{const evidence=await service.readScreeningPacket(symbol);return {...evidence,valuation:{...evidence.valuation,intrinsicValueRange:null}}}}
+    const result=await createBroadMarketScreen({fundamentalService:wrapper,clock:()=>NOW})(0,1)
+    expect(result.candidates[0]).toMatchObject({symbol:'AAPL',stage:'RESEARCH_QUALIFIED',valuationStatus:'INSUFFICIENT_EVIDENCE',valuationSummary:null,valuationIssues:['valid_cited_valuation_range_required']})
+  })
+
   it('abstains on specialized, missing or misbound evidence and stops for a stale universe', async () => {
     const readIssuer = vi.fn(async (identity) => {
       const data = acquisition(identity.symbol, '6021')

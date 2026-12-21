@@ -36,6 +36,19 @@ afterEach(() => {
 })
 
 describe('Owner Fundamental Evidence presentation', () => {
+  it('withdraws valuation-specific price conclusions in place when a listing-bound quote expires', () => {
+    vi.useFakeTimers({toFake:['Date','setTimeout','clearTimeout']}); vi.setSystemTime(new Date(RETRIEVED_AT))
+    const overview=researchOverview()
+    overview.quote={...overview.quote,symbol:'AAPL',price:200,instrumentIdentity:{mic:'XNAS',currency:'USD'},provenance:{...overview.quote.provenance,observedAt:RETRIEVED_AT,dataStatus:'LIVE',fallbackUsed:false}}
+    render(<SymbolResearchWorkspace symbol="AAPL" initialOverview={overview} initialFundamentalEvidence={evidence()} autoLoad={false}/>)
+    const panel=container.querySelector('#valuation-evidence')
+    expect(panel.textContent).toContain('margin of safety · twelvedata')
+    expect(panel.textContent).toContain('Reverse DCF implied annual FCF growth')
+    act(()=>vi.advanceTimersByTime(90_001))
+    expect(panel.textContent).not.toContain('margin of safety · twelvedata')
+    expect(panel.textContent).toContain('Reverse DCF implied annual FCF growth: Unavailable')
+    expect(panel.textContent).toContain('Intrinsic-value range')
+  })
   it('renders issuer, filing, period, provenance, derivation and safety evidence responsively', () => {
     render(<SymbolResearchWorkspace symbol="AAPL" initialOverview={researchOverview()} initialFundamentalEvidence={evidence()} initialFilingDocumentEvidence={filingEvidence()} autoLoad={false} />)
     const panel = container.querySelector('#fundamental-evidence')
