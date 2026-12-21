@@ -2176,3 +2176,18 @@ tr:last-child td {
   color: var(--accent);
   text-underline-offset: 2px;
 }
+
+/* Keep the complete opportunity panel's grid within its content box when a
+   screening detail or source label has a wider minimum intrinsic size. */
+#long-term-opportunity-research {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#long-term-opportunity-research > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#long-term-opportunity-research select {
+  max-width: 100%;
+}
