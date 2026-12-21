@@ -49,7 +49,7 @@ function historyOverview(symbol = 'AAPL', responseQuote = null) {
 
 function WatchlistRoute() {
   const navigate = useNavigate()
-  return <><WatchlistWorkspace /><button type="button" onClick={() => navigate('/research/MSFT')}>Open MSFT directly</button></>
+  return <><WatchlistWorkspace /><button type="button" onClick={() => navigate('/research/MSFT?view=technical')}>Open MSFT directly</button></>
 }
 
 function ResearchRoute() {
@@ -159,7 +159,7 @@ describe('authenticated market session reuse', () => {
     root = null
     container = null
     workspaceApiClient.getResearchHistory.mockClear()
-    render(<TestApp initialEntries={['/research/AAPL']} />)
+    render(<TestApp initialEntries={['/research/AAPL?view=technical']} />)
     await vi.waitFor(() => expect(workspaceApiClient.getResearchHistory).toHaveBeenCalledWith('AAPL', { skipQuote: false }))
   })
 

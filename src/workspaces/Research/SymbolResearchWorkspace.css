@@ -38,6 +38,9 @@
 .research-boundary-card { grid-column:1 / -1; min-width:0; padding:14px; border:1px solid rgba(56,189,248,.35); border-radius:8px; background:rgba(56,189,248,.06); }
 .research-boundary-card strong { color:var(--text-strong); }
 .research-boundary-card p { margin:5px 0 0; color:var(--text-muted); font-size:.82rem; line-height:1.5; overflow-wrap:anywhere; }
+.research-acquisition-controls { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.research-acquisition-controls button { min-height:44px; max-width:100%; white-space:normal; }
+.research-acquisition-controls p { flex-basis:100%; }
 .fundamental-status,.fundamental-filings,.fundamental-instant-grid { display:grid; gap:.75rem; }
 .fundamental-status { grid-template-columns:repeat(2,minmax(0,1fr)); padding:.85rem; border:1px solid var(--border); border-radius:12px; background:rgba(56,189,248,.06); }
 .fundamental-status > div,.fundamental-filings article,.fundamental-instant-grid article,.fundamental-observation { display:grid; gap:.25rem; }
@@ -60,6 +63,7 @@
 .thesis-review-dialog > div { display:flex; flex-wrap:wrap; gap:.65rem; }
 .filing-evidence-list { display:grid; gap:.75rem; }
 .filing-evidence-list article { display:grid; gap:.5rem; padding:.85rem; border:1px solid var(--border); border-radius:10px; background:#0b1220; }
+.filing-evidence-list article,.filing-evidence-list details,.filing-evidence-list section { min-width:0; overflow-wrap:anywhere; }
 .filing-evidence-list article > div { display:grid; gap:.2rem; }
 .filing-evidence-list span { color:var(--text-muted); font-size:.75rem; }
 .filing-evidence-list p { margin:0; color:var(--text-muted); font-size:.82rem; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }

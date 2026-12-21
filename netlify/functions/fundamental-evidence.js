@@ -6,8 +6,8 @@ import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 let service
 export function createFundamentalEvidenceHandler({ serviceFactory = () => (service ??= createFundamentalEvidenceService()), ...options } = {}) {
   return createOrganizationAuthenticatedApiHandler(async ({ query }) => {
-    const allowed = ['symbol', 'organizationId']
-    if (Object.keys(query).some((key) => !allowed.includes(key))) {
+    const allowed = ['symbol', 'organizationId', 'includeQuarterly']
+    if (Object.keys(query).some((key) => !allowed.includes(key)) || (query.includeQuarterly != null && !['true', 'false'].includes(query.includeQuarterly))) {
       return { ok: false, statusCode: 400, error: { code: 'unsupported_fundamental_parameters', message: 'custom fundamental evidence inputs are not accepted' } }
     }
     const validation = requireSymbol(query.symbol)
@@ -17,7 +17,7 @@ export function createFundamentalEvidenceHandler({ serviceFactory = () => (servi
     }
     const evidenceService = serviceFactory()
     const evidence = typeof evidenceService.readResearchEvidence === 'function'
-      ? await evidenceService.readResearchEvidence(validation.symbol)
+      ? await evidenceService.readResearchEvidence(validation.symbol, { includeQuarterly: query.includeQuarterly === 'true' })
       : { fundamentalEvidence: await evidenceService.read(validation.symbol), filingDocumentEvidence: null }
     return { ...evidence, readOnly: true, recommendationAuthority: false, governedTradingAuthority: false }
   }, { ...options, allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'fundamental-evidence' })

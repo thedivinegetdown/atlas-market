@@ -9,6 +9,7 @@ import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvide
 import { useInvestmentEvidenceClock, useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
 import { researchCandidateFreshness } from '../../../lib/discovery/investmentOpportunityBriefing.js'
 import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
+import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
 
 function ScreeningResearchDetails({ symbol, result }) {
   const candidate = result?.candidates.find((item) => item.symbol === symbol && item.researchRoute === `/research/${symbol}?view=financial-screen`)
@@ -74,7 +75,11 @@ export default function ResearchWorkspace() {
   const marketSession = useMarketSession()
   const symbol = String(routeSymbol ?? '').trim().toUpperCase()
   if (symbol && query.get('view') === 'financial-screen') return <ScreeningResearchDetails key={symbol} symbol={symbol} result={marketSession?.readResearchScreenProgress?.()?.results.top100} />
-  if (symbol) return <SymbolResearchWorkspace symbol={symbol} initialQuote={marketSession?.readQuote(symbol) ?? null} />
+  if (symbol) {
+    const technical = query.get('view') === 'technical' || !getInvestmentResearchSuitability(symbol).financialResearch
+    return <SymbolResearchWorkspace key={`${symbol}:${technical}`} symbol={symbol} includeMarketResearch={technical}
+      initialQuote={marketSession?.readQuote(symbol) ?? null} />
+  }
 
   return (
     <WorkspacePage title="Research" description="Research intelligence, context, market intelligence, decisions, multi-timeframe research, and research AI.">

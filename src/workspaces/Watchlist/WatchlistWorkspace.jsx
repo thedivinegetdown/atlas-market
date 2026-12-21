@@ -20,11 +20,11 @@ export default function WatchlistWorkspace() {
   const openResearch = (symbol) => {
     watchlist.setSelectedSymbol(symbol)
     marketSession?.selectWatchlistSymbol(symbol)
-    navigate(`/research/${encodeURIComponent(symbol)}`)
+    navigate(`/research/${encodeURIComponent(symbol)}?view=technical`)
   }
 
   return (
-    <WorkspacePage title="Watchlist" description="Focused watchlist, selected market overview, and paper signal context.">
+    <WorkspacePage title="Watchlist" description="Focused watchlist, selected market overview, and paper signal context. Selecting a symbol opens technical research and may request market history.">
       <WorkspacePanel id="watchlist" title="Watchlist" subtitle="Tracked instruments">
         <WatchlistPanel
           quotes={watchlist.quotes}

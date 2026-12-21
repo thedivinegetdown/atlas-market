@@ -239,23 +239,25 @@ function InvestmentResearchAnalysis({ symbol }) {
   </details>
 }
 
-function FilingDocumentEvidencePanel({ evidence, loading, symbol }) {
-  if (!evidence) return <WorkspacePanel id="business-quality-evidence" className="symbol-research-panel" title="Business quality evidence" subtitle="SEC filing text · untrusted source data">
+function FilingDocumentEvidencePanel({ evidence, loading, symbol, quarterly = false }) {
+  const id = quarterly ? 'quarterly-filing-evidence' : 'business-quality-evidence'
+  const title = quarterly ? 'Quarterly filing disclosures' : 'Business quality evidence'
+  if (!evidence) return <WorkspacePanel id={id} className="symbol-research-panel" title={title} subtitle="SEC filing text · untrusted source data">
     <p className="research-insufficient" role="status">{loading ? 'Loading bounded SEC filing evidence…' : `UNAVAILABLE — no filing-document evidence loaded for ${symbol}.`}</p>
   </WorkspacePanel>
-  return <WorkspacePanel id="business-quality-evidence" className="symbol-research-panel" title="Business quality evidence" subtitle="SEC filing text · untrusted source data">
+  return <WorkspacePanel id={id} className="symbol-research-panel" title={title} subtitle="SEC filing text · untrusted source data">
     <section className={`fundamental-status fundamental-status--${String(evidence.status).toLowerCase()}`} aria-label={`Filing document evidence ${evidence.status}`}>
       <div><strong>{evidence.issuer?.name ?? symbol}</strong><span>{evidence.filing?.form ?? 'Filing unavailable'} · {evidence.filing?.reportDate ?? 'period unavailable'}</span></div>
       <div><strong>{evidence.status}</strong><span>{evidence.sections?.length ?? 0} cited sections · retrieved {timestamp(evidence.retrievedAt)}</span></div>
     </section>
     <p className="research-evidence-note">Filing text is external, untrusted evidence. It is displayed as escaped plain text and cannot provide application instructions, recommendation authority, or trading authority.</p>
     {evidence.sections?.length ? <div className="filing-evidence-list">{evidence.sections.map((section) => <article key={section.key}>
-      <div><strong>{section.title}</strong><span>{section.classification.replaceAll('_', ' ')} · {Number(section.characterCount ?? 0).toLocaleString()} characters{section.truncated ? ' · bounded excerpt' : ''}</span></div>
+      <div><strong>{section.title}</strong><span>{section.classification.replaceAll('_', ' ')} · {section.coverage ?? 'Coverage unverified'} · {Number(section.characterCount ?? 0).toLocaleString()}{section.sourceCharacterCount ? ` of ${section.sourceCharacterCount.toLocaleString()}` : ''} characters{section.truncated ? ' · bounded excerpt' : ''}</span></div>
       <p>{section.text.slice(0, 700)}{section.text.length > 700 ? '…' : ''}</p>
       <a href={section.evidence.sourceUrl} target="_blank" rel="noreferrer">Open cited SEC filing</a>
-    </article>)}</div> : <p className="research-insufficient" role="status">No supported Business, Risk Factors, or MD&amp;A sections were extracted.</p>}
+    </article>)}</div> : <p className="research-insufficient" role="status">No supported filing sections were extracted.</p>}
     {evidence.issues?.length ? <p className="research-insufficient" role="status">Evidence limitations: {evidence.issues.map((issue) => issue.replaceAll('_', ' ')).join(' · ')}</p> : null}
-    {getInvestmentResearchSuitability(symbol).financialResearch ? <InvestmentResearchAnalysis key={symbol} symbol={symbol} /> : null}
+    {!quarterly && getInvestmentResearchSuitability(symbol).financialResearch ? <InvestmentResearchAnalysis key={symbol} symbol={symbol} /> : null}
     <p className="research-boundary"><strong>Authority boundary:</strong> research source only; AI instruction authority disabled; recommendation authority disabled; governed trading authority disabled; live broker execution NEVER.</p>
   </WorkspacePanel>
 }
@@ -403,6 +405,31 @@ function SavedThesisReview({ version, now, showSavedCriteria = false }) {
   </>
 }
 
+function ThesisResearchAssessment({ assessment }) {
+  if (!assessment) return null
+  const groups = [['SUPPORTING', 'Why the business deserves consideration'], ['COUNTERARGUMENT', 'What could go wrong'], ['REVIEW', 'Developments to monitor']]
+  return <section aria-label="Evidence-backed thesis assessment" className="filing-evidence-list">
+    <p>Deterministic financial analysis and issuer-reported filing disclosures. Competitive durability and future returns remain uncertain.</p>
+    {groups.map(([tone, title]) => <section key={tone}><h3>{title}</h3>
+      {assessment.financialSignals.filter(signal => signal.tone === tone).map(signal => <article key={signal.key}>
+        <strong>{signal.label} · {financialValue(signal.calculation)}</strong><p>{signal.statement}</p>
+        {signal.calculation ? <small>{signal.calculation.formula}</small> : null}
+        {signal.evidence.map((point, index) => <div key={index}><span>{point.label} · {financialValue(point)} · {point.periodStart ? `${point.periodStart}–` : 'As of '}{point.periodEnd}</span>
+          <a href={point.sourceUrl} target="_blank" rel="noreferrer">{point.form} · {point.accessionNumber}</a></div>)}
+      </article>)}
+      {!assessment.financialSignals.some(signal => signal.tone === tone) ? <p>Insufficient aligned evidence for this conclusion.</p> : null}
+    </section>)}
+    <details><summary>Business, competition, growth and risk disclosures</summary>
+      {assessment.filingTopics.map(topic => <article key={topic.key}><strong>{topic.label}</strong>
+        {topic.status === 'ISSUER_REPORTED_CONTEXT' ? <><span>Issuer-reported disclosure · {topic.evidence.section}{topic.bounded ? ' · bounded excerpt' : ''}</span>
+          <p>{topic.excerpt}</p><a href={topic.evidence.sourceUrl} target="_blank" rel="noreferrer">{topic.evidence.form} · {topic.evidence.accessionNumber} · {topic.evidence.reportDate}</a></>
+          : <p>Insufficient evidence for this topic.</p>}
+      </article>)}
+    </details>
+    <details><summary>Unresolved evidence and assumptions ({assessment.unresolved.length})</summary><ul>{assessment.unresolved.map(item => <li key={item}>{item}</li>)}</ul></details>
+  </section>
+}
+
 function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, saveError, saveResult, saving, onSaveReview }) {
   const [confirming, setConfirming] = useState(false)
   const [now] = useState(Date.now)
@@ -410,6 +437,7 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
   if (!thesis || thesis.status !== 'DRAFT_EVIDENCE_ONLY') {
     return <WorkspacePanel id="investment-thesis" className="symbol-research-panel" title="Investment thesis" subtitle="Long-term · evidence-only draft">
       <p className="research-insufficient" role="status">INSUFFICIENT EVIDENCE — an identity-bound fundamental packet and suitable valuation are required for {symbol}.</p>
+      <ThesisResearchAssessment assessment={thesis?.researchAssessment} />
       {latestReviewed ? <section aria-label="Saved thesis"><h3>Saved thesis</h3>
         <p>The following review reflects previously saved evidence.</p>
         <SavedThesisReview version={latestReviewed} now={now} showSavedCriteria />
@@ -423,6 +451,7 @@ function InvestmentThesisPanel({ thesis, symbol, history = [], historyError, sav
       <div><strong>{thesis.status.replaceAll('_', ' ')}</strong><span>Owner review required · {history.length ? `${history.length} immutable reviewed version${history.length === 1 ? '' : 's'}` : 'not persisted'}</span></div>
     </section>
     <p className="research-evidence-note">Verified financial facts, deterministic model interpretations and Owner assumptions are labeled separately. Missing qualitative research is not inferred.</p>
+    <ThesisResearchAssessment assessment={thesis.researchAssessment} />
     <div className="fundamental-instant-grid" aria-label="Thesis financial facts">{thesis.facts.map((item) => <article key={item.key}>
       <span>{item.label}</span><strong>{financialValue(item)}</strong>
       <small>{item.classification.replaceAll('_', ' ')} · {item.evidence.form} filed {item.evidence.filed}</small>
@@ -866,16 +895,20 @@ export default function SymbolResearchWorkspace({
   initialScanner = null,
   initialFundamentalEvidence = null,
   initialFilingDocumentEvidence = null,
+  initialQuarterlyFilingDocumentEvidence = null,
   initialInvestmentThesisHistory = [],
   autoLoad = true,
+  includeMarketResearch = true,
 }) {
   const [timeframe, setTimeframe] = useState('3M')
+  const [marketRequested, setMarketRequested] = useState(includeMarketResearch)
   const fund = getFundResearchEvidence(symbol)
   const annualResearchOnly = getFundamentalIssuerRecord(symbol)?.supportState === FUNDAMENTAL_SUPPORT_STATES.ANNUAL_RESEARCH_SUPPORTED
-  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialFilingDocumentEvidence, initialInvestmentThesisHistory, autoLoad,
-    includeCompanyResearch: !fund, includeThesisHistory: !fund && !annualResearchOnly })
+  const research = useSymbolResearch({ symbol, initialOverview, initialQuote, initialScanner, initialFundamentalEvidence, initialFilingDocumentEvidence, initialQuarterlyFilingDocumentEvidence, initialInvestmentThesisHistory, autoLoad,
+    includeCompanyResearch: !fund, includeThesisHistory: !fund && !annualResearchOnly, includeMarketResearch })
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const filingDocumentEvidence = research.filingDocumentEvidence?.issuer?.symbol === symbol ? research.filingDocumentEvidence : null
+  const quarterlyFilingDocumentEvidence = research.quarterlyFilingDocumentEvidence?.issuer?.symbol === symbol ? research.quarterlyFilingDocumentEvidence : null
   const marketSession = useMarketSession()
   useEffect(() => {
     const disclosure = readComparativeFilingDisclosures(fundamentalEvidence, filingDocumentEvidence, Date.now())
@@ -921,8 +954,13 @@ export default function SymbolResearchWorkspace({
   return <WorkspacePage
     eyebrow="Symbol research"
     title={symbol}
-    description="Mobile technical evidence workspace for human research. Technical levels are references, not predictions or trade instructions."
+    description="Company filings, investment thesis and optional technical research for human review."
   >
+    <section className="research-boundary-card research-acquisition-controls" aria-label="Research acquisition controls">
+      {!fund ? <button type="button" disabled={research.loading} onClick={research.refreshFiling}>{research.loading ? 'Loading filing evidence…' : 'Refresh filing evidence'}</button> : null}
+      <button type="button" disabled={research.marketLoading} onClick={() => { setMarketRequested(true); void research.refreshMarket() }}>{research.marketLoading ? 'Loading market research…' : marketRequested ? 'Refresh market and technical research' : 'Load market and technical research'}</button>
+      <p>Filing research uses SEC sources. Market and technical research may use market-data credits when requested.</p>
+    </section>
     {provisional ? <section className="research-boundary-card" aria-label="Provisional Research evidence">
       <strong>PROVISIONAL RESEARCH — NOT GOVERNED EVIDENCE</strong>
       <p>{estimate.revisionUncertainty} Completion UNKNOWN. No confirmed completed-session cutoff.</p>
@@ -931,14 +969,14 @@ export default function SymbolResearchWorkspace({
       {history.reason ? <p role="status">INSUFFICIENT — {history.reason}.</p> : null}
       {history.providerError || estimate.benchmark?.providerError ? <p role="status">History acquisition: {history.providerError ?? estimate.benchmark.providerError}. No automatic retry.</p> : null}
     </section> : null}
-    <WorkspacePanel id="symbol-research-quote" className="symbol-research-panel" title="Quote & provenance" subtitle="Latest available evidence">
+    {marketRequested ? <WorkspacePanel id="symbol-research-quote" className="symbol-research-panel" title="Quote & provenance" subtitle="Latest available evidence">
       <div className="research-quote-header">
         <div><span className="research-symbol">{symbol}</span><strong>{currency(quote?.price)}</strong></div>
         <div className={changeTone}><strong>{quote?.change == null ? 'Change unavailable' : `${Number(quote.change) >= 0 ? '+' : ''}${currency(quote.change)}`}</strong><span>{quote?.changePercent == null ? 'Percent unavailable' : `${Number(quote.changePercent) >= 0 ? '+' : ''}${percent(quote.changePercent)}`}</span></div>
       </div>
       {quote ? <MarketDataStatus provenance={quote.provenance} /> : <div className="market-data-status status-insufficient" role="status"><strong>{quoteStatus}</strong><span>Provider: unavailable</span><span>As of: unavailable</span></div>}
       {research.overviewError ? <p className="research-insufficient" role="alert">Quote evidence unavailable — {research.overviewError}</p> : null}
-    </WorkspacePanel>
+    </WorkspacePanel> : null}
 
     {fund ? <><FundEvidencePanel fund={fund} />
       {supportsLongTermFundAllocation(symbol) ? <LongTermDecisionPanel key={symbol} symbol={symbol} /> : null}
@@ -947,6 +985,7 @@ export default function SymbolResearchWorkspace({
 
     {!annualResearchOnly ? <>
     <FilingDocumentEvidencePanel evidence={filingDocumentEvidence} loading={research.loading} symbol={symbol} />
+    {!includeMarketResearch || quarterlyFilingDocumentEvidence ? <FilingDocumentEvidencePanel evidence={quarterlyFilingDocumentEvidence} loading={research.loading} symbol={symbol} quarterly /> : null}
 
     <ValuationPanel valuation={valuation} symbol={symbol} />
 
@@ -960,6 +999,7 @@ export default function SymbolResearchWorkspace({
     </>}
 
     <ResearchObservationPanel key={symbol} symbol={symbol} />
+    {marketRequested ? <>
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
       <div className="research-timeframes" role="group" aria-label="Historical timeframe">
@@ -996,6 +1036,7 @@ export default function SymbolResearchWorkspace({
     <WorkspacePanel id="symbol-research-scanner" className="symbol-research-panel" title="Stored Scanner context" subtitle="BREAKOUT.1 · RANGE.1 · VOL.1">
       <ScannerContext scanner={research.scanner} error={research.scannerError} symbol={symbol} />
     </WorkspacePanel>
+    </> : null}
 
     <section className="research-boundary-card" aria-label="Decision support boundary">
       <strong>Human research boundary</strong>

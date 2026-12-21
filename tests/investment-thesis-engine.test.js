@@ -62,5 +62,54 @@ describe('structured investment thesis', () => {
     const rejected = buildStructuredInvestmentThesis({ ...base, filingEvidence: mismatched })
     expect(rejected.qualitativeEvidence).toEqual([])
     expect(rejected.reviewFingerprint).not.toContain(mismatched.documentSha256)
+    const wrongPeriod = structuredClone(filingEvidence()); wrongPeriod.sections[1].evidence.reportDate = '2023-09-30'
+    expect(buildStructuredInvestmentThesis({ ...base, filingEvidence: wrongPeriod }).researchAssessment.filingTopics.every(topic => topic.status === 'INSUFFICIENT_EVIDENCE')).toBe(true)
+  })
+
+  it('presents financial support and financial counterarguments with cited inputs, and abstains on unsupported qualitative topics', () => {
+    const base = inputs()
+    const document = filingEvidence()
+    const thesis = buildStructuredInvestmentThesis({ ...base, filingEvidence: document })
+    const { financialSignals, filingTopics, unresolved } = thesis.researchAssessment
+    expect(financialSignals).toContainEqual(expect.objectContaining({ key: 'operatingMargin', tone: 'SUPPORTING' }))
+    expect(financialSignals).toContainEqual(expect.objectContaining({ key: 'freeCashFlow', tone: 'SUPPORTING' }))
+    expect(financialSignals.every(signal => signal.evidence.every(point => point.sourceUrl.startsWith('https://www.sec.gov/Archives/edgar/data/320193/')))).toBe(true)
+    expect(filingTopics).toContainEqual(expect.objectContaining({ key: 'businessRisks', status: 'ISSUER_REPORTED_CONTEXT', classification: 'ISSUER_REPORTED_FILING_EXCERPT' }))
+    expect(filingTopics).toContainEqual(expect.objectContaining({ key: 'competitivePosition', status: 'INSUFFICIENT_EVIDENCE' }))
+    expect(filingTopics).toContainEqual(expect.objectContaining({ key: 'customerConcentration', status: 'INSUFFICIENT_EVIDENCE' }))
+    expect(unresolved.join(' ')).toContain('Durability of competitive advantages')
+    const independent = buildStructuredInvestmentThesis({ packet: base.packet, filingEvidence: document })
+    expect(independent.status).toBe('INSUFFICIENT_EVIDENCE')
+    expect(independent.researchAssessment.financialSignals).toEqual(financialSignals)
+    expect(independent.boundaries.recommendationAuthority).toBe(false)
+  })
+
+  it('withholds contradictory and misaligned financial conclusions and incomplete narrative evidence', () => {
+    const { packet, valuation } = inputs()
+    const modified = structuredClone(packet)
+    modified.metrics.freeCashFlow.periods.annual.value += 1
+    modified.metrics.operatingIncome.periods.annual.unit = 'EUR'
+    const incomplete = structuredClone(filingEvidence())
+    incomplete.sections[2].coverage = 'INCOMPLETE'
+    const result = buildStructuredInvestmentThesis({ packet: modified, valuation, filingEvidence: incomplete })
+    expect(result.researchAssessment.financialSignals.map(item => item.key)).not.toContain('freeCashFlow')
+    expect(result.researchAssessment.financialSignals.map(item => item.key)).not.toContain('freeCashFlowGrowth')
+    expect(result.researchAssessment.financialSignals.map(item => item.key)).not.toContain('operatingMargin')
+    expect(result.researchAssessment.filingTopics.every(item => item.status === 'INSUFFICIENT_EVIDENCE')).toBe(true)
+    expect(result.qualitativeEvidence).toEqual([])
+  })
+
+  it('identifies an aligned reported decline as counterevidence and preserves measurable human review conditions', () => {
+    const { packet, valuation } = inputs()
+    const declined = structuredClone(packet)
+    const prior = declined.metrics.revenue.history.annual[1]
+    declined.metrics.revenue.periods.annual.value = prior.value * 0.9
+    declined.metrics.revenue.history.annual[0].value = prior.value * 0.9
+    const result = buildStructuredInvestmentThesis({ packet: declined, valuation, filingEvidence: filingEvidence() })
+    const trend = result.researchAssessment.financialSignals.find(signal => signal.key === 'revenueGrowth')
+    expect(trend.tone).toBe('COUNTERARGUMENT')
+    expect(trend.calculation.value).toBeCloseTo(-10)
+    expect(result.invalidationCriteria.map(criterion => criterion.key)).toContain('annualDeteriorationReview')
+    expect(result.boundaries).toMatchObject({ recommendationAuthority: false, automaticExecution: false, liveBrokerExecution: 'NEVER' })
   })
 })

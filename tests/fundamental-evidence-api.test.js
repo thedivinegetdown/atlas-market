@@ -41,6 +41,20 @@ describe('Fundamental Evidence API boundary', () => {
     expect(transport).toHaveBeenCalledTimes(2)
   })
 
+  it('permits the bounded quarterly filing option only through the existing authenticated GET', async () => {
+    const readResearchEvidence = vi.fn(async () => ({ fundamentalEvidence: { status: 'AVAILABLE' }, quarterlyFilingDocumentEvidence: { status: 'AVAILABLE' } }))
+    const handler = createFundamentalEvidenceHandler({ ...options(), serviceFactory: () => ({ readResearchEvidence }) })
+    expect((await handler({ ...event({ symbol: 'AAPL', includeQuarterly: 'true' }), headers: {} })).statusCode).toBe(401)
+    expect((await handler(event({ symbol: 'AAPL', includeQuarterly: 'true', organizationId: 'org-other' }))).statusCode).toBe(403)
+    expect((await handler(event({ symbol: 'AAPL', includeQuarterly: 'arbitrary' }))).statusCode).toBe(400)
+    expect((await handler(event({ symbol: 'AAPL', includeQuarterly: 'true' }, 'POST'))).statusCode).toBe(405)
+    expect(readResearchEvidence).not.toHaveBeenCalled()
+    const response = await handler(event({ symbol: 'AAPL', includeQuarterly: 'true' }))
+    expect(response.statusCode).toBe(200)
+    expect(readResearchEvidence).toHaveBeenCalledExactlyOnceWith('AAPL', { includeQuarterly: true })
+    expect(JSON.parse(response.body).data).toMatchObject({ readOnly: true, recommendationAuthority: false, governedTradingAuthority: false })
+  })
+
   it('keeps thesis history and explicit Save Review on separate authenticated methods', async () => {
     const transport = vi.fn(async (url) => ({ ok: true, status: 200, json: async () => url.endsWith('/csrf-token')
       ? ({ ok: true, data: { token: 'csrf-test', expiresAt: '2099-01-01T00:00:00Z' } })
