@@ -102,6 +102,25 @@ describe('Owner long-term opportunity presentation', () => {
     expect(screen).not.toHaveBeenCalled()
   })
 
+  it('presents the authorized weekly schedule and Owner withdrawal without starting browser screening', async () => {
+    const run = { runId: '76f02ebc-4827-4a73-81ac-589efe2ac930', status:'completed', cycle:emptyDiscoveryCycle(),
+      schedule:{enabled:true,frequencyHours:156},maxSecRequests:220,dueAt:'2026-12-27T23:00:00Z' }
+    vi.spyOn(workspaceApiClient,'getDurableDiscovery').mockResolvedValue({ mode:'DURABLE', enabled:true,schemaReady:true,
+      weeklyRecurring:true,runnerAuthorized:true,authorizationExpiresAt:'2026-12-30T00:00:00Z',nextExpectedExecution:'2026-12-28T11:00:00Z',run })
+    const control = vi.spyOn(workspaceApiClient,'controlDurableDiscovery').mockResolvedValue({run:{...run,status:'disabled',schedule:{...run.schedule,enabled:false}}})
+    const screen = vi.spyOn(workspaceApiClient,'screenInvestmentResearch')
+    const view = render(<MemoryRouter><MarketSessionProvider identityKey="weekly-fixture:owner"><LongTermOpportunityPanel /></MarketSessionProvider></MemoryRouter>)
+    await act(async () => {})
+    expect(view.textContent).toContain('Monday at 6:00 AM Eastern')
+    expect(view.textContent).toContain('2026-12-28T11:00:00Z')
+    const withdraw = [...view.querySelectorAll('button')].find(button=>button.textContent==='Disable and withdraw weekly authorization')
+    expect(withdraw).toBeTruthy()
+    await act(async () => withdraw.click())
+    expect(control).toHaveBeenCalledWith('disable',{runId:run.runId})
+    expect(view.textContent).toContain('Restricted runner not authorized')
+    expect(screen).not.toHaveBeenCalled()
+  })
+
   it('initiates automation with one click, retains in-flight progress across navigation, and respects a provider pause', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))

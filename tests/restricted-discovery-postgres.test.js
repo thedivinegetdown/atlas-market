@@ -49,7 +49,8 @@ describe.runIf(Boolean(url))('restricted discovery on isolated PostgreSQL', () =
     adminPool = new pg.Pool({ connectionString: url, allowExitOnIdle: true, max: 4 })
     admin = adapter(adminPool)
     expect((await admin.query('SELECT current_database() AS db,current_user AS role')).rows[0]).toEqual({ db: 'atlas_restricted_test', role: 'atlas_restricted_test' })
-    expect((await runMigrations(admin, { migrations: MIGRATIONS.slice(0,-1) })).ok).toBe(true)
+    const beforePilot = MIGRATIONS.slice(0, MIGRATIONS.findIndex(migration => migration.id === RESTRICTED_DISCOVERY_ACCESS_MIGRATION.id))
+    expect((await runMigrations(admin, { migrations: beforePilot })).ok).toBe(true)
     await expect(admin.transaction(async client => {
       for (const statement of RESTRICTED_DISCOVERY_ACCESS_MIGRATION.statements) await client.query(statement)
       throw new Error('intentional isolated rollback')
@@ -57,13 +58,13 @@ describe.runIf(Boolean(url))('restricted discovery on isolated PostgreSQL', () =
     expect((await admin.query("SELECT to_regnamespace('atlas_discovery_private') IS NULL AS schema_absent, NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='atlas_discovery_pilot') AS role_absent")).rows[0]).toEqual({schema_absent:true,role_absent:true})
     // Prove an unexpected inherited PUBLIC grant is rejected without modifying it.
     await admin.query('GRANT SELECT ON public.atlas_operator_actions TO PUBLIC')
-    await expect(runMigrations(admin)).rejects.toThrow('Existing grants prevent least-privilege discovery access')
+    await expect(runMigrations(admin, { migrations: [RESTRICTED_DISCOVERY_ACCESS_MIGRATION] })).rejects.toThrow('Existing grants prevent least-privilege discovery access')
     expect((await admin.query("SELECT to_regnamespace('atlas_discovery_private') IS NULL AS schema_absent, NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='atlas_discovery_pilot') AS role_absent")).rows[0]).toEqual({schema_absent:true,role_absent:true})
     await admin.query('REVOKE SELECT ON public.atlas_operator_actions FROM PUBLIC')
     const before = await admin.query("SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema='public'")
-    expect((await runMigrations(admin)).applied).toEqual([RESTRICTED_DISCOVERY_ACCESS_MIGRATION.id])
+    expect((await runMigrations(admin, { migrations: [RESTRICTED_DISCOVERY_ACCESS_MIGRATION] })).applied).toEqual([RESTRICTED_DISCOVERY_ACCESS_MIGRATION.id])
     expect((await admin.query("SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema='public'")).rows).toEqual(before.rows)
-    expect((await runMigrations(admin)).applied).toEqual([])
+    expect((await runMigrations(admin, { migrations: [RESTRICTED_DISCOVERY_ACCESS_MIGRATION] })).applied).toEqual([])
     // LOGIN only exists in the isolated fixture cluster; never in migration SQL.
     await admin.query('ALTER ROLE atlas_discovery_pilot LOGIN')
     parsed.username = 'atlas_discovery_pilot'

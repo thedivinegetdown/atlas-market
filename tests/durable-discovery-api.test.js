@@ -24,6 +24,26 @@ const get = (organizationId = 'org-a') => ({ httpMethod: 'GET', headers, querySt
 const post = (body = {}) => ({ httpMethod: 'POST', headers, body: JSON.stringify({ organizationId: 'org-a', operation: 'start', runId, expectedRunId: null, confirmed: true, maxSecRequests: 220, frequencyHours: null, ...body }) })
 
 describe('durable discovery approval and Owner API', () => {
+  it('requires the weekly authorization, migrated schema and exact weekly limits before Owner enrollment', async () => {
+    const configured = options()
+    configured.env = { ...env, ATLAS_DISCOVERY_APPROVAL: JSON.stringify({ ...JSON.parse(env.ATLAS_DISCOVERY_APPROVAL), weeklyRecurring: true,
+      providerAllowance: { ...allowance, secPerMinute: 2 } }) }
+    configured.discoveryRepository.readyRecurring = vi.fn(async () => true)
+    configured.discoveryRepository.weeklyAuthorization = vi.fn(async () => true)
+    configured.discoveryRepository.get.mockResolvedValue({ ...run, schedule:{enabled:true,frequencyHours:156} })
+    const handler = createLongTermDiscoveryJobsHandler(configured)
+    expect(JSON.parse((await handler(get())).body).data).toMatchObject({ weeklyRecurring: true, runnerAuthorized: true,
+      nextExpectedExecution: '2026-12-21T11:00:00.000Z' })
+    expect((await handler(post({ frequencyHours: 168 }))).statusCode).toBe(400)
+    expect((await handler(post({ frequencyHours: 156, maxSecRequests: 4 }))).statusCode).toBe(400)
+    expect((await handler(post({ frequencyHours: 156 }))).statusCode).toBe(200)
+    expect(configured.discoveryRepository.start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ frequencyHours:156,maxSecRequests:220 }))
+    expect((await handler(post({ operation:'disable', expectedRunId:undefined, confirmed:undefined, maxSecRequests:undefined, frequencyHours:undefined }))).statusCode).toBe(200)
+    expect(configured.discoveryRepository.control).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ weeklyRecurring:true,operation:'disable' }))
+    expect((await runApprovedDiscovery({ env:configured.env,clock:()=>NOW,repositoryFactory:()=>{throw Error('Must not open database')} })).status).toBe('DISABLED')
+    configured.discoveryRepository.readyRecurring.mockResolvedValue(false)
+    expect(JSON.parse((await handler(get())).body).data).toMatchObject({enabled:false,schemaReady:false})
+  })
   it('defaults to browser-only mode and never opens persistence from the private worker without approval', async () => {
     const factory = vi.fn()
     expect(await runApprovedDiscovery({ env: {}, repositoryFactory: factory })).toEqual({ status: 'DISABLED' })

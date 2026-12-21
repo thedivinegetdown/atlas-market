@@ -3,10 +3,11 @@ import { resolve } from 'node:path'
 import { createPostgresRepository } from '../lib/db/postgresRepository.js'
 import { readDiscoveryApproval } from '../lib/discovery/discoveryActivation.js'
 import { createDurableDiscoveryWorker } from '../lib/discovery/durableDiscoveryWorker.js'
+import { isWeeklyDiscoveryConfigured } from '../lib/discovery/recurringDiscoveryActivation.js'
 
 export async function runApprovedDiscovery({ env = process.env, clock = () => new Date().toISOString(),
   repositoryFactory = createPostgresRepository, workerFactory = createDurableDiscoveryWorker } = {}) {
-  if (!readDiscoveryApproval(env, Date.parse(clock()))) return { status: 'DISABLED' }
+  if (isWeeklyDiscoveryConfigured(env) || !readDiscoveryApproval(env, Date.parse(clock()))) return { status: 'DISABLED' }
   const repository = repositoryFactory()
   try {
     if (!repository?.connected) return { status: 'PERSISTENCE_UNAVAILABLE' }

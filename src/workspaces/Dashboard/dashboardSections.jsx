@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { compareFinancialChanges, summarizeDiscoveryCycle } from '../../../lib/discovery/investmentDiscoveryCycle.js'
 import { DISCOVERY_CYCLE_SEC_BUDGET, DISCOVERY_CYCLE_TARGETS } from '../../../lib/discovery/researchUniverse.js'
+import { WEEKLY_DISCOVERY_FREQUENCY_HOURS } from '../../../lib/discovery/recurringDiscoveryPolicy.js'
 import { useDurableDiscovery } from '../../hooks/useDurableDiscovery.js'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
@@ -270,11 +271,12 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable })
     <h3>Full investment discovery</h3>
     <p>Screen the 100-company snapshot and additional registered companies and funds in consecutive read-only batches. No portfolio information or market quotes are required.</p>
     {durable ? <p>Server discovery continues from the saved job when the approved private worker runs. {durable.server.schemaReady === false ? 'The durable discovery schema is not ready.' : durable.server.enabled ? 'Owner enrollment is enabled.' : 'Owner enrollment is disabled or approval expired.'}</p> : null}
-    {durable && !running && !paused ? <fieldset disabled={!durable.server.enabled || durable.busy}><legend>Server cycle settings</legend>
+    {durable && !running && !paused && durable.server.weeklyRecurring ? <p>Weekly discovery · Monday at 6:00 AM Eastern · maximum {DISCOVERY_CYCLE_SEC_BUDGET} SEC requests, zero quotes, two-hour hosted limit.</p> : null}
+    {durable && !running && !paused && !durable.server.weeklyRecurring ? <fieldset disabled={!durable.server.enabled || durable.busy}><legend>Server cycle settings</legend>
       <label>Maximum SEC requests per cycle <input type="number" min="2" max={DISCOVERY_CYCLE_SEC_BUDGET} value={budget} onChange={event => setBudget(event.target.value)} /></label>
       <label>Repeat discovery <select value={frequency} onChange={event => setFrequency(event.target.value)}><option value="">One cycle</option><option value="6">Every 6 hours</option><option value="24">Daily</option><option value="168">Weekly</option></select></label>
     </fieldset> : null}
-    {!running && !paused ? <button type="button" disabled={disabled || cycle.workerActive || cycle.inFlight || cooling || (durable && (!durable.server.enabled || !Number.isInteger(Number(budget)) || Number(budget)<2 || Number(budget)>DISCOVERY_CYCLE_SEC_BUDGET))} onClick={() => durable ? durable.control('start', { runId: crypto.randomUUID(), expectedRunId: durable.server.run?.runId ?? null, confirmed: true, maxSecRequests: Number(budget), frequencyHours: frequency ? Number(frequency) : null }) : controller.start(progress())}>{cycle.status === 'IDLE' ? 'Run full discovery' : 'Start new discovery cycle'}</button> : null}
+    {!running && !paused ? <button type="button" disabled={disabled || cycle.workerActive || cycle.inFlight || cooling || (durable && (!durable.server.enabled || !Number.isInteger(Number(budget)) || Number(budget)<2 || Number(budget)>DISCOVERY_CYCLE_SEC_BUDGET))} onClick={() => durable ? durable.control('start', { runId: crypto.randomUUID(), expectedRunId: durable.server.run?.runId ?? null, confirmed: true, maxSecRequests: durable.server.weeklyRecurring ? DISCOVERY_CYCLE_SEC_BUDGET : Number(budget), frequencyHours: durable.server.weeklyRecurring ? WEEKLY_DISCOVERY_FREQUENCY_HOURS : frequency ? Number(frequency) : null }) : controller.start(progress())}>{durable?.server.weeklyRecurring ? 'Confirm weekly discovery' : cycle.status === 'IDLE' ? 'Run full discovery' : 'Start new discovery cycle'}</button> : null}
     {running || (durable?.server.run?.schedule?.enabled && cycle.status === 'COMPLETED') ? <button type="button" disabled={durable?.busy} onClick={controller.pause}>Pause discovery</button> : null}
     {paused ? <button type="button" disabled={cycle.workerActive || cycle.inFlight || cooling || (durable && (!durable.server.enabled || durable.busy))} onClick={controller.resume}>Resume discovery</button> : null}
     {running || paused ? <button type="button" disabled={durable?.busy} onClick={controller.cancel}>Cancel discovery</button> : null}
@@ -294,8 +296,9 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable })
       {change.symbol} · {display(change.field)}: {display(change.previous.value)} → {display(change.current.value)} · <a href={change.previous.sourceUrl}>Earlier filing</a> · <a href={change.current.sourceUrl}>Newer filing</a>.
       {change.reasons.length ? <small> {change.reasons.join(' ')}</small> : null}
     </li>)}</ul><p>These are dated research classifications. Review the cited evidence before drawing investment conclusions.</p></details> : null}
-    {durable ? <><p>Next eligible worker time: {durable.server.run?.dueAt ?? 'Not queued'}. Repeat: {durable.server.run?.schedule?.enabled ? `every ${durable.server.run.schedule.frequencyHours} hours` : 'disabled'}.</p>
-      {durable.server.run?.schedule?.enabled ? <button type="button" disabled={durable.busy} onClick={() => durable.control('disable', { runId: durable.server.run.runId })}>Disable recurring discovery</button> : null}
+    {durable ? <><p>Next eligible worker time: {durable.server.run?.dueAt ?? 'Not queued'}. Repeat: {durable.server.run?.schedule?.enabled ? durable.server.weeklyRecurring ? 'Monday at 6:00 AM Eastern' : `every ${durable.server.run.schedule.frequencyHours} hours` : 'disabled'}.</p>
+      {durable.server.weeklyRecurring ? <p>Restricted runner {durable.server.runnerAuthorized ? 'authorized' : 'not authorized'}. Next expected scheduled start: {durable.server.run?.schedule?.enabled && durable.server.nextExpectedExecution ? <time>{durable.server.nextExpectedExecution}</time> : 'Unavailable'}. Owner approval expires {durable.server.authorizationExpiresAt ?? 'unavailable'}.</p> : null}
+      {durable.server.run?.schedule?.enabled ? <button type="button" disabled={durable.busy} onClick={() => durable.control('disable', { runId: durable.server.run.runId })}>{durable.server.weeklyRecurring ? 'Disable and withdraw weekly authorization' : 'Disable recurring discovery'}</button> : null}
       {durable.error ? <p role="alert">{durable.error}</p> : null}</> : <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>}
   </section>
 }
