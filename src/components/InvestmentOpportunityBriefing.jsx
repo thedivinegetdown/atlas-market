@@ -58,15 +58,15 @@ export function InvestmentOpportunityBriefing({ results, changes, discovery, rec
   return <section className="investment-briefing" aria-label="Investment opportunity briefing">
     <h3>Investment opportunity briefing</h3>
     <p>Two-minute research review · deterministic financial evidence · no portfolio information or additional acquisition required.</p>
-    <p role="status"><strong>{briefing.screened}/{briefing.total} securities screened</strong>{briefing.screened ? <> · {briefing.qualified} research-qualified · {briefing.valuationQualified} valuation-qualified · {briefing.needsEvidence} requiring current or additional evidence ({briefing.expired} expired or unavailable).</> : ' · no screening evidence available yet.'}</p>
+    <p role="status"><strong>{briefing.screened}/{briefing.total} securities screened</strong>{briefing.screened ? <> · {briefing.qualified} research-qualified · {briefing.valuationQualified} valuation-qualified · {briefing.needsEvidence} requiring current or additional evidence ({briefing.pending ? `${briefing.pending} awaiting timestamp alignment · ` : ''}{briefing.expired} expired or unavailable).</> : ' · no screening evidence available yet.'}</p>
     {briefing.leaders.length ? <>
       <h4>Research leaders by comparable group</h4><p>Showing {briefing.leaders.length} of {briefing.peerGroupCount} industry and cash-expenditure group leaders, ordered by snapshot size rank.</p>
       <div className="investment-briefing-grid">{briefing.leaders.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div>
-    </> : <p>No current comparable research leaders. Run or continue the existing discovery below.</p>}
+    </> : <p>{briefing.pending ? 'Waiting for newly retrieved evidence timestamps to align with the session clock.' : 'No current comparable research leaders. Run or continue the existing discovery below.'}</p>}
     {briefing.otherValuations.length ? <details><summary>Additional valuation-qualified research</summary><div className="investment-briefing-grid">{briefing.otherValuations.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div></details> : null}
     {briefing.unranked.length ? <details><summary>Other research-qualified securities</summary><div className="investment-briefing-grid">{briefing.unranked.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div></details> : null}
-    {briefing.gaps.length ? <details><summary>Evidence requiring attention ({briefing.needsEvidence})</summary><ul>{briefing.gaps.map(({ candidate, current }) => <li key={candidate.symbol}>
-      <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : 'Current evidence unavailable or expired.'} · <Source url={candidate.sourceUrl}>Source</Source>
+    {briefing.gaps.length ? <details><summary>Evidence requiring attention ({briefing.needsEvidence})</summary><ul>{briefing.gaps.map(({ candidate, current, freshnessStatus }) => <li key={candidate.symbol}>
+      <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment.' : 'Current evidence unavailable or expired.'} · <Source url={candidate.sourceUrl}>Source</Source>
     </li>)}</ul><p>See screening results for remaining gaps.</p></details> : null}
     <details><summary>Compare long-term research candidates</summary><ComparativeInvestmentResearch comparison={briefing.comparison} ResearchLink={ResearchLink} /></details>
     <h4>Actionable investment recommendations</h4>

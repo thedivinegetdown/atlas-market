@@ -103,7 +103,8 @@ describe('Owner long-term opportunity presentation', () => {
       cashExpenditureBasis: 'PPE_CASH_PURCHASES', expiresAt: '2026-12-20T18:00:00Z', evidenceReusableUntil: '2026-12-20T18:00:00Z',
       retrievedAt: '2026-12-20T11:59:00Z', freshness: 'FRESH' }
     const listing = { universe: 'top100', universeSize: 3, status: 'COMPLETE', generatedAt: '2026-12-20T12:00:00Z',
-      snapshot: { asOf: '2026-12-16', status: 'DATED', sourceUrl: 'https://www.marketcapleague.com/', identitySourceUrl: 'https://www.sec.gov/files/company_tickers_exchange.json' } }
+      snapshot: broadMarketSnapshotAt('2026-12-20T12:00:00Z'),
+      boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' } }
     const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValueOnce({ ...listing, offset: 0, nextOffset: 2,
       candidates: [{ ...base, sourceRank: 1, symbol: 'AAPL', researchRoute: '/research/AAPL' }, { ...base, sourceRank: 2, symbol: 'GOOGL', researchRoute: '/research/GOOGL?view=financial-screen' }] })
       .mockResolvedValueOnce({ ...listing, offset: 2, nextOffset: null, candidates: [{ ...base, sourceRank: 3, symbol: 'MSFT' }] })

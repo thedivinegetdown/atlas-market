@@ -1,30 +1,28 @@
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { ResearchSections } from './researchSections.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import SymbolResearchWorkspace, { ResearchObservationPanel } from './SymbolResearchWorkspace.jsx'
 import { useMarketSession } from '../../state/marketSessionState.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
-import { useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
+import { useInvestmentEvidenceClock, useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
+import { researchCandidateFreshness } from '../../../lib/discovery/investmentOpportunityBriefing.js'
 import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
 
 function ScreeningResearchDetails({ symbol, result }) {
   const candidate = result?.candidates.find((item) => item.symbol === symbol && item.researchRoute === `/research/${symbol}?view=financial-screen`)
-  const [now, setNow] = useState(Date.now)
-  const deadline = Date.parse(candidate?.expiresAt)
-  useEffect(() => {
-    if (!(deadline > Date.now())) return undefined
-    const timer = setTimeout(() => setNow(Date.now()), deadline - Date.now() + 1)
-    return () => clearTimeout(timer)
-  }, [deadline])
-  const current = candidate && result.snapshot?.status === 'DATED' && deadline > now
+  const results = useMemo(() => ({ top100: result }), [result])
+  const now = useInvestmentEvidenceClock({ results })
+  const freshnessStatus = candidate ? researchCandidateFreshness(candidate, result, now) : 'UNAVAILABLE'
+  const current = freshnessStatus === 'CURRENT'
   return <WorkspacePage title={candidate ? `${symbol} · ${candidate.issuer}` : symbol} description="Financial screening research · read-only">
     <Link to="/dashboard">Return to opportunity discovery</Link>
     {' · '}<Link to={`/research?compare=${symbol}`}>Compare research candidates</Link>
     <WorkspacePanel title="Screening evidence" subtitle="SEC EDGAR · research only">
       {candidate ? <>
-        <p>{current ? candidate.stage.replaceAll('_', ' ') : 'Evidence expired'} · {candidate.suitability.label}</p>
+        <p>{current ? candidate.stage.replaceAll('_', ' ') : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment'
+          : freshnessStatus === 'EXPIRED' ? 'Evidence expired' : 'Evidence unavailable'} · {candidate.suitability.label}</p>
         {current && Number.isFinite(candidate.score) ? <p>{candidate.score}/4 initial financial criteria met in SEC industry group {candidate.comparisonIndustry}.</p> : null}
         <p>Cash expenditure basis: {candidate.cashExpenditureBasis === 'PRODUCTIVE_ASSET_CASH_PURCHASES' ? 'productive assets, including software and intangible assets' : 'property, plant and equipment'}.</p>
         {candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}

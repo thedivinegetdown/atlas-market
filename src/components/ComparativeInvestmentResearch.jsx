@@ -8,7 +8,7 @@ const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 const LABELS = { HIGH_QUALITY_COMPOUNDER: 'High-quality compounder candidate', POTENTIAL_UNDERVALUATION: 'Potential undervaluation',
   EMERGING_GROWTH_OPPORTUNITY: 'Emerging growth research opportunity', FINANCIAL_DETERIORATION: 'Financial deterioration',
   VALUATION_CONCERN: 'Valuation concern', INSUFFICIENT_EVIDENCE: 'Insufficient evidence', SPECIALIZED_ANALYSIS_REQUIRED: 'Specialized analysis required',
-  RESEARCH_QUALIFIED: 'Research-qualified' }
+  RESEARCH_QUALIFIED: 'Research-qualified', PENDING_TIMESTAMP_ALIGNMENT: 'Awaiting timestamp alignment' }
 const CRITERIA = { operatingProfit: 'Positive operating margin', positiveFreeCashFlow: 'Positive free cash flow margin', revenueGrowth: 'Positive annual revenue growth', leverage: 'Debt/equity 0–2' }
 const FINANCIAL_LABELS = { revenue: 'Revenue', operatingIncome: 'Operating income', netIncome: 'Net income', dilutedEps: 'Diluted EPS',
   operatingCashFlow: 'Operating cash flow', freeCashFlow: 'Free cash flow', capitalExpenditure: 'Cash expenditure',
@@ -73,14 +73,15 @@ function FinancialHistory({ financial }) {
 }
 
 function ComparisonCard({ item, rank, ResearchLink }) {
-  const { candidate, current, specialized, financial, valuation, margin, classifications, deterioration, disclosures, score, criteria } = item
+  const { candidate, current, freshnessStatus, specialized, financial, valuation, margin, classifications, deterioration, disclosures, score, criteria } = item
   const route = candidate.researchRoute ?? (candidate.suitability?.financialResearch ? `/research/${candidate.symbol}` : `/research/${candidate.symbol}?view=financial-screen`)
   return <article className="investment-briefing-card">
     <h4>{candidate.symbol} · {candidate.issuer}</h4>
     <p>{classifications.map(key => LABELS[key]).join(' · ')}</p>
     {current && classifications.includes('INSUFFICIENT_EVIDENCE') ? <p>{candidate.reasons?.[0] ?? 'Complete aligned annual and balance-sheet comparison evidence is required.'}</p> : null}
     {current ? <p>Reported period {candidate.asOf ?? 'Unavailable'} · retrieved {candidate.retrievedAt ?? 'Unavailable'} · <FilingLink sourceUrl={candidate.sourceUrl}>Source evidence</FilingLink></p>
-      : <p>Current evidence has expired or is unavailable. Refresh through the existing screening workflow.</p>}
+      : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? <p>Source timestamps are awaiting alignment with the session clock. Evidence will be checked automatically.</p>
+        : <p>Current evidence has expired or is unavailable. Refresh through the existing screening workflow.</p>}
     {rank ? <p><strong>Peer research priority {rank.priority}</strong> · {rank.score}/4 criteria · SEC SIC {candidate.comparisonSic} · {candidate.cashExpenditureBasis.replaceAll('_', ' ').toLowerCase()}. Equal scores share the same priority.</p>
       : score != null ? <p>{score}/4 initial criteria · comparable peer priority unavailable.</p> : <p>Comparable financial priority unavailable.</p>}
     {criteria && score != null ? <ul>{Object.entries(criteria).map(([key, passed]) => <li key={key}>{CRITERIA[key]} · {passed ? 'Met' : 'Not met'}</li>)}</ul> : null}
