@@ -48,5 +48,11 @@ export function InvestmentScreenEvidence({ candidate }) {
       <p>Reported long-term debt is a cross-check on the current and noncurrent amounts. Lease liabilities are shown separately. Missing borrowing components remain unavailable.</p>
       <DollarObservations observations={candidate.borrowingEvidence} labels={BORROWING_LABELS} />
     </details> : null}
+    {candidate.valuationIssues?.length ? <details className="financial-screen-evidence"><summary>Valuation eligibility · {candidate.valuationStatus?.replaceAll('_', ' ').toLowerCase()}</summary>
+      <ul>{candidate.valuationIssues.map(issue => <li key={issue}>{issue.replaceAll('_', ' ')}</li>)}</ul>
+      <dl>{Object.entries({ ...candidate.valuationCapitalClaims, ...candidate.valuationObligations }).map(([key, point]) => <div key={key}>
+        <dt>{key.replace(/([a-z])([A-Z])/g, '$1 $2')}</dt><dd>{point && Number.isFinite(point.value) ? <>{screenNumber.format(point.value)} {point.unit} · {point.end} · <SourceLink url={point.sourceUrl} /></> : 'Unavailable'}</dd>
+      </div>)}</dl>
+    </details> : null}
   </>
 }

@@ -47,7 +47,7 @@ describe('broad market research screening', () => {
     const [first, repeated] = await Promise.all([screen(0), screen(0)])
     expect(first.candidates.map(({ symbol }) => symbol)).toEqual(['AAPL', 'GOOGL'])
     expect(first.candidates[0]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'VALUATION_QUALIFIED' })
-    expect(first.candidates[1]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'UNAVAILABLE', researchRoute: '/research/GOOGL?view=financial-screen' })
+    expect(first.candidates[1]).toMatchObject({ stage: 'RESEARCH_QUALIFIED', score: 4, valuationStatus: 'INSUFFICIENT_EVIDENCE', valuationSummary: null, researchRoute: '/research/GOOGL?view=financial-screen' })
     expect(first.providerBudget).toMatchObject({ maxSecRequests: 4, quoteRequests: 0 })
     expect(repeated.candidates).toEqual(first.candidates)
     expect(repeated.providerBudget).toMatchObject({ cacheHits: 2, maxSecRequests: 0 })
@@ -102,7 +102,7 @@ describe('broad market research screening', () => {
     expect(packet.metrics.freeCashFlow.periods.yearToDate).toMatchObject({ value: -61829000000, start: '2026-01-01', end: '2026-09-30' })
     const screen = createBroadMarketScreen({ fundamentalService: service, clock: () => generatedAt })
     const result = (await screen(BROAD_MARKET_SYMBOLS.indexOf('AMZN'))).candidates[0]
-    expect(result).toMatchObject({ stage: 'SCREENED', score: null, comparisonIndustry: '59', valuationStatus: 'UNAVAILABLE' })
+    expect(result).toMatchObject({ stage: 'SCREENED', score: null, comparisonIndustry: '59', valuationStatus: 'SPECIALIZED_METHODOLOGY_REQUIRED', valuationSummary: null })
     expect(result.reasons).toContain('reported_long_term_debt_components_conflict')
     expect(result.borrowingEvidence).toMatchObject({ reportedLongTermDebt: { value: 180887000000 }, currentLongTermDebt: { value: 6827000000 },
       noncurrentLongTermDebt: { value: 173125000000 }, shortTermBorrowings: { value: 380000000 }, financeLeaseLiability: { value: 14495000000 }, totalBorrowing: null })

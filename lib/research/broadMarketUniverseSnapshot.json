@@ -583,6 +583,7 @@
       "symbol": "TJX",
       "cik": "0000109198",
       "issuer": "TJX COMPANIES INC /DE/",
+      "verifiedFilingNames": [{ "name": "The TJX Companies, Inc.", "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000109198.json", "verifiedOn": "2026-12-20" }],
       "secTicker": "TJX",
       "exchange": "NYSE"
     },

@@ -1,0 +1,4777 @@
+{
+  "COST": {
+    "submissions": {
+      "ok": true,
+      "data": {
+        "cik": "0000909832",
+        "name": "COSTCO WHOLESALE CORP /NEW",
+        "tickers": [
+          "COST"
+        ],
+        "exchanges": [
+          "Nasdaq"
+        ],
+        "sic": "5331",
+        "filings": {
+          "recent": {
+            "accessionNumber": [
+              "0000909832-26-000093",
+              "0000909832-26-000185"
+            ],
+            "form": [
+              "10-K",
+              "10-Q"
+            ],
+            "filingDate": [
+              "2026-10-07",
+              "2026-12-16"
+            ],
+            "reportDate": [
+              "2026-08-30",
+              "2026-11-22"
+            ],
+            "primaryDocument": [
+              "cost-20260830.htm",
+              "cost-20261122.htm"
+            ]
+          }
+        }
+      },
+      "sourceUrl": "https://data.sec.gov/submissions/CIK0000909832.json",
+      "retrievedAt": "2026-12-20T17:03:13.628Z",
+      "cache": "MISS"
+    },
+    "companyFacts": {
+      "ok": true,
+      "data": {
+        "cik": 909832,
+        "entityName": "COSTCO WHOLESALE CORP /NEW",
+        "facts": {
+          "us-gaap": {
+            "Assets": {
+              "label": "Assets",
+              "description": "Sum of the carrying amounts as of the balance sheet date of all assets that are recognized. Assets are probable future economic benefits obtained or controlled by an entity as a result of past transactions or events.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2024-09-01",
+                    "val": 69831000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024Q3I"
+                  },
+                  {
+                    "end": "2025-08-31",
+                    "val": 77099000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 89045000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 89045000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 95167000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "CashAndCashEquivalentsAtCarryingValue": {
+              "label": "Cash and Cash Equivalents, at Carrying Value",
+              "description": "Amount of currency on hand as well as demand deposits with banks or financial institutions. Includes other kinds of accounts that have the general characteristics of demand deposits. Also includes short-term, highly liquid investments that are both readily convertible to known amounts of cash and so near their maturity that they present insignificant risk of changes in value because of changes in interest rates. Excludes cash and cash equivalents within disposal group and discontinued operation.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 14161000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 20207000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 20207000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 22333000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "CommonStockSharesOutstanding": {
+              "label": "Common Stock, Shares, Outstanding",
+              "description": "Number of shares of common stock outstanding. Common stock represent the ownership interest in a corporation.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 443237000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 443266000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 443266000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 443801000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "DividendsPayableCurrent": {
+              "label": "Dividends Payable, Current",
+              "description": "Carrying value as of the balance sheet date of dividends declared but unpaid on equity securities issued by the entity and outstanding. Used to reflect the current portion of the liabilities (due within one year or within the normal operating cycle if longer).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-23",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 13314000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "EarningsPerShareDiluted": {
+              "label": "Earnings Per Share, Diluted",
+              "description": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period and to each share or unit that would have been outstanding assuming the issuance of common shares or units for all dilutive potential common shares or units outstanding during the reporting period.",
+              "units": {
+                "USD/shares": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 16.56,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 18.21,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 4.5,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 20.76,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 5.66,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiability": {
+              "label": "Finance Lease, Liability",
+              "description": "Present value of lessee's discounted obligation for lease payments from finance lease.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 1413000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityCurrent": {
+              "label": "Finance Lease, Liability, Current",
+              "description": "Present value of lessee's discounted obligation for lease payments from finance lease, classified as current.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 78000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 94000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityNoncurrent": {
+              "label": "Finance Lease, Liability, Noncurrent",
+              "description": "Present value of lessee's discounted obligation for lease payments from finance lease, classified as noncurrent.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 1401000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 1319000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDue": {
+              "label": "Finance Lease, Liability, Payment, Due",
+              "description": "Amount of lessee's undiscounted obligation for lease payments for finance lease.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 2290000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDueAfterYearFive": {
+              "label": "Finance Lease, Liability, to be Paid, after Year Five",
+              "description": "Amount of lessee's undiscounted obligation for lease payment for finance lease to be paid after fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 1657000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDueNextTwelveMonths": {
+              "label": "Finance Lease, Liability, to be Paid, Year One",
+              "description": "Amount of lessee's undiscounted obligation for lease payment for finance lease to be paid in next fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 146000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDueYearFive": {
+              "label": "Finance Lease, Liability, to be Paid, Year Five",
+              "description": "Amount of lessee's undiscounted obligation for lease payment for finance lease to be paid in fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 97000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDueYearFour": {
+              "label": "Finance Lease, Liability, to be Paid, Year Four",
+              "description": "Amount of lessee's undiscounted obligation for lease payment for finance lease to be paid in fourth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 118000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDueYearThree": {
+              "label": "Finance Lease, Liability, to be Paid, Year Three",
+              "description": "Amount of lessee's undiscounted obligation for lease payment for finance lease to be paid in third fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 130000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityPaymentsDueYearTwo": {
+              "label": "Finance Lease, Liability, to be Paid, Year Two",
+              "description": "Amount of lessee's undiscounted obligation for lease payment for finance lease to be paid in second fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 142000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "FinanceLeaseLiabilityUndiscountedExcessAmount": {
+              "label": "Finance Lease, Liability, Undiscounted Excess Amount",
+              "description": "Amount of lessee's undiscounted obligation for lease payments in excess of discounted obligation for lease payments for finance lease.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 877000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "Liabilities": {
+              "label": "Liabilities",
+              "description": "Sum of the carrying amounts as of the balance sheet date of all liabilities that are recognized. Liabilities are probable future sacrifices of economic benefits arising from present obligations of an entity to transfer assets or provide services to other entities in the future.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 47935000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 53242000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 53242000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 71301000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtCurrent": {
+              "label": "Long-term Debt, Current Maturities",
+              "description": "Amount, after unamortized (discount) premium and debt issuance costs, of long-term debt, classified as current. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 75000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 2248000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 2248000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 2249000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtFairValue": {
+              "label": "Long-term Debt, Fair Value",
+              "description": "The fair value amount of long-term debt whether such amount is presented as a separate caption or as a parenthetical disclosure. Additionally, this element may be used in connection with the fair value disclosures required in the footnote disclosures to the financial statements. The element may be used in both the balance sheet and disclosure in the same submission.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 5370000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 5689000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 5689000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 5687000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive": {
+              "label": "Long-Term Debt, Maturity, after Year Five",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing after fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 1878000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths": {
+              "label": "Long-Term Debt, Maturity, Year One",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in next fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 2250000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive": {
+              "label": "Long-Term Debt, Maturity, Year Five",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 161000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour": {
+              "label": "Long-Term Debt, Maturity, Year Four",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in fourth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 1750000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree": {
+              "label": "Long-Term Debt, Maturity, Year Three",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in third fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 136000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo": {
+              "label": "Long-Term Debt, Maturity, Year Two",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in second fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtNoncurrent": {
+              "label": "Long-term Debt, Excluding Current Maturities",
+              "description": "Amount after unamortized (discount) premium and debt issuance costs of long-term debt classified as noncurrent and excluding amounts to be repaid within one year or the normal operating cycle, if longer. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 5713000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 3914000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 3914000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 3912000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "NetCashProvidedByUsedInOperatingActivities": {
+              "label": "Net Cash Provided by (Used in) Operating Activities",
+              "description": "Amount of cash inflow (outflow) from operating activities, including discontinued operations. Operating activity cash flows include transactions, adjustments, and changes in value not defined as investing or financing activities.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 11339000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 13335000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 4688000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 15817000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 5426000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "NetIncomeLoss": {
+              "label": "Net Income (Loss) Attributable to Parent",
+              "description": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 7367000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 8099000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 2001000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 9226000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 2514000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "OperatingIncomeLoss": {
+              "label": "Operating Income (Loss)",
+              "description": "The net result for the period of deducting operating expenses from operating revenues.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 9285000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 10383000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 2463000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 11685000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 2920000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiability": {
+              "label": "Operating Lease, Liability",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-30",
+                    "val": 2606000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiabilityCurrent": {
+              "label": "Operating Lease, Liability, Current",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as current.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 208000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 192000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiabilityNoncurrent": {
+              "label": "Operating Lease, Liability, Noncurrent",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as noncurrent.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 2460000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 2414000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 2414000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 2340000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "PaymentsToAcquirePropertyPlantAndEquipment": {
+              "label": "Payments to Acquire Property, Plant, and Equipment",
+              "description": "The cash outflow associated with the acquisition of long-lived, physical assets that are used in the normal conduct of business to produce goods and services and not intended for resale; includes cash outflows to pay for construction of self-constructed assets.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 4710000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 5498000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 1526000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 6435000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 2180000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "PreferredStockParOrStatedValuePerShare": {
+              "label": "Preferred Stock, Par or Stated Value Per Share",
+              "description": "Face amount or stated value per share of preferred stock nonredeemable or redeemable solely at the option of the issuer.",
+              "units": {
+                "USD/shares": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 0.005,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0.005,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0.005,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 0.005,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesAuthorized": {
+              "label": "Preferred Stock, Shares Authorized",
+              "description": "The maximum number of nonredeemable preferred shares (or preferred stock redeemable solely at the option of the issuer) permitted to be issued by an entity's charter and bylaws.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 100000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 100000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 100000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 100000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesIssued": {
+              "label": "Preferred Stock, Shares Issued",
+              "description": "Total number of nonredeemable preferred shares (or preferred stock redeemable solely at the option of the issuer) issued to shareholders (includes related preferred shares that were issued, repurchased, and remain in the treasury). May be all or portion of the number of preferred shares authorized. Excludes preferred shares that are classified as debt.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesOutstanding": {
+              "label": "Preferred Stock, Shares Outstanding",
+              "description": "Aggregate share number for all nonredeemable preferred stock (or preferred stock redeemable solely at the option of the issuer) held by stockholders. Does not include preferred shares that have been repurchased.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockValue": {
+              "label": "Preferred Stock, Value, Issued",
+              "description": "Aggregate par or stated value of issued nonredeemable preferred stock (or preferred stock redeemable solely at the option of the issuer). This item includes treasury stock repurchased by the entity. Note: elements for number of nonredeemable preferred shares, par value and other disclosure concepts are in another section within stockholders' equity.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-08-31",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 0,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "RevenueFromContractWithCustomerExcludingAssessedTax": {
+              "label": "Revenue from Contract with Customer, Excluding Assessed Tax",
+              "description": "Amount, excluding tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value added and excise.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 254453000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 275235000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 67307000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 303154000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 75767000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "ShareBasedCompensation": {
+              "label": "Share-based Payment Arrangement, Noncash Expense",
+              "description": "Amount of noncash expense for share-based payment arrangement.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 818000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 860000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 486000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 924000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 490000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            },
+            "StockholdersEquity": {
+              "label": "Stockholders' Equity Attributable to Parent",
+              "description": "Total of all stockholders' equity (deficit) items, net of receivables from officers, directors, owners, and affiliates of the entity which are attributable to the parent. The amount of the economic entity's stockholders' equity attributable to the parent excludes the amount of stockholders' equity which is allocable to that ownership interest in subsidiary equity which is not attributable to the parent (noncontrolling interest, minority interest). This excludes temporary equity and is sometimes called permanent equity.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2023-09-03",
+                    "val": 25058000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2023Q3I"
+                  },
+                  {
+                    "end": "2024-09-01",
+                    "val": 23622000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024Q3I"
+                  },
+                  {
+                    "end": "2025-08-31",
+                    "val": 29164000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2025-08-31",
+                    "val": 29164000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2025-11-23",
+                    "val": 30303000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 35803000000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07"
+                  },
+                  {
+                    "end": "2026-08-30",
+                    "val": 35803000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  },
+                  {
+                    "end": "2026-11-22",
+                    "val": 23866000000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4I"
+                  }
+                ]
+              }
+            },
+            "WeightedAverageNumberOfDilutedSharesOutstanding": {
+              "label": "Weighted Average Number of Shares Outstanding, Diluted",
+              "description": "The average number of shares or units issued and outstanding that are used in calculating diluted EPS or earnings per unit (EPU), determined based on the timing of issuance of shares or units in the period.",
+              "units": {
+                "shares": [
+                  {
+                    "start": "2023-09-04",
+                    "end": "2024-09-01",
+                    "val": 444759000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-09-02",
+                    "end": "2025-08-31",
+                    "val": 444803000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2025-11-23",
+                    "val": 444515000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q4"
+                  },
+                  {
+                    "start": "2025-09-01",
+                    "end": "2026-08-30",
+                    "val": 444427000,
+                    "accn": "0000909832-26-000093",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-10-07",
+                    "frame": "CY2026"
+                  },
+                  {
+                    "start": "2026-08-31",
+                    "end": "2026-11-22",
+                    "val": 444176000,
+                    "accn": "0000909832-26-000185",
+                    "fy": 2027,
+                    "fp": "Q1",
+                    "form": "10-Q",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q4"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000909832.json",
+      "retrievedAt": "2026-12-20T17:03:13.979Z",
+      "cache": "MISS"
+    }
+  },
+  "AVGO": {
+    "submissions": {
+      "ok": true,
+      "data": {
+        "cik": "0001730168",
+        "name": "Broadcom Inc.",
+        "tickers": [
+          "AVGO"
+        ],
+        "exchanges": [
+          "Nasdaq"
+        ],
+        "sic": "3674",
+        "filings": {
+          "recent": {
+            "accessionNumber": [
+              "0001730168-26-000094",
+              "0001730168-26-000080"
+            ],
+            "form": [
+              "10-K",
+              "10-Q"
+            ],
+            "filingDate": [
+              "2026-12-16",
+              "2026-09-10"
+            ],
+            "reportDate": [
+              "2026-11-01",
+              "2026-08-02"
+            ],
+            "primaryDocument": [
+              "avgo-20261101.htm",
+              "avgo-20260802.htm"
+            ]
+          }
+        }
+      },
+      "sourceUrl": "https://data.sec.gov/submissions/CIK0001730168.json",
+      "retrievedAt": "2026-12-20T17:03:13.333Z",
+      "cache": "MISS"
+    },
+    "companyFacts": {
+      "ok": true,
+      "data": {
+        "cik": 1730168,
+        "entityName": "Broadcom Inc.",
+        "facts": {
+          "us-gaap": {
+            "Assets": {
+              "label": "Assets",
+              "description": "Sum of the carrying amounts as of the balance sheet date of all assets that are recognized. Assets are probable future economic benefits obtained or controlled by an entity as a result of past transactions or events.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 171092000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 171092000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 188148000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 203203000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "CashAndCashEquivalentsAtCarryingValue": {
+              "label": "Cash and Cash Equivalents, at Carrying Value",
+              "description": "Amount of currency on hand as well as demand deposits with banks or financial institutions. Includes other kinds of accounts that have the general characteristics of demand deposits. Also includes short-term, highly liquid investments that are both readily convertible to known amounts of cash and so near their maturity that they present insignificant risk of changes in value because of changes in interest rates. Excludes cash and cash equivalents within disposal group and discontinued operation.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 16178000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 16178000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 23975000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 28624000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "CommonStockSharesOutstanding": {
+              "label": "Common Stock, Shares, Outstanding",
+              "description": "Number of shares of common stock outstanding. Common stock represent the ownership interest in a corporation.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 4741000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 4741000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 4774000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 4784000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "EarningsPerShareDiluted": {
+              "label": "Earnings Per Share, Diluted",
+              "description": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period and to each share or unit that would have been outstanding assuming the issuance of common shares or units for all dilutive potential common shares or units outstanding during the reporting period.",
+              "units": {
+                "USD/shares": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 1.23,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 3.02,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-05-05",
+                    "end": "2025-08-03",
+                    "val": 0.85,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q2"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 4.77,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 6.09,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2026-05-04",
+                    "end": "2026-08-02",
+                    "val": 2.68,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 9.31,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "Liabilities": {
+              "label": "Liabilities",
+              "description": "Sum of the carrying amounts as of the balance sheet date of all liabilities that are recognized. Liabilities are probable future sacrifices of economic benefits arising from present obligations of an entity to transfer assets or provide services to other entities in the future.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 89800000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 89800000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 88458000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 90715000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebt": {
+              "label": "Long-term Debt",
+              "description": "Amount, after unamortized (discount) premium and debt issuance costs, of long-term debt. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 65136000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 65136000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 59419000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 57223000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtCurrent": {
+              "label": "Long-term Debt, Current Maturities",
+              "description": "Amount, after unamortized (discount) premium and debt issuance costs, of long-term debt, classified as current. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 3152000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 3152000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 2252000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive": {
+              "label": "Long-Term Debt, Maturity, after Year Five",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing after fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-11-01",
+                    "val": 38033000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths": {
+              "label": "Long-Term Debt, Maturity, Year One",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in next fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive": {
+              "label": "Long-Term Debt, Maturity, Year Five",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-11-01",
+                    "val": 6856000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour": {
+              "label": "Long-Term Debt, Maturity, Year Four",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in fourth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-02",
+                    "val": 6406000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 6406000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree": {
+              "label": "Long-Term Debt, Maturity, Year Three",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in third fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-02",
+                    "val": 2405000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 2405000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo": {
+              "label": "Long-Term Debt, Maturity, Year Two",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in second fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-02",
+                    "val": 5127000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 5127000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalRemainderOfFiscalYear": {
+              "label": "Long-Term Debt, Maturity, Remainder of Fiscal Year",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in remainder of current fiscal year.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-02",
+                    "val": 2252000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtNoncurrent": {
+              "label": "Long-term Debt, Excluding Current Maturities",
+              "description": "Amount after unamortized (discount) premium and debt issuance costs of long-term debt classified as noncurrent and excluding amounts to be repaid within one year or the normal operating cycle, if longer. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 61984000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 61984000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 57167000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 57223000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "NetCashProvidedByUsedInOperatingActivities": {
+              "label": "Net Cash Provided by (Used in) Operating Activities",
+              "description": "Amount of cash inflow (outflow) from operating activities, including discontinued operations. Operating activity cash flows include transactions, adjustments, and changes in value not defined as investing or financing activities.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 19962000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 19834000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 27537000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 32950000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 47239000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "OperatingIncomeLoss": {
+              "label": "Operating Income (Loss)",
+              "description": "The net result for the period of deducting operating expenses from operating revenues.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 13463000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 17976000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-05-05",
+                    "end": "2025-08-03",
+                    "val": 5887000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q2"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 25484000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 35306000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2026-05-04",
+                    "end": "2026-08-02",
+                    "val": 15955000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 54742000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiability": {
+              "label": "Operating Lease, Liability",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-11-01",
+                    "val": 1159000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiabilityCurrent": {
+              "label": "Operating Lease, Liability, Current",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as current.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 144000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 141000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiabilityNoncurrent": {
+              "label": "Operating Lease, Liability, Noncurrent",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as noncurrent.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 1181000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 1018000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "OtherCommitment": {
+              "label": "Other Commitment",
+              "description": "Minimum amount of other commitment not otherwise specified in the taxonomy. Excludes commitments explicitly modeled in the taxonomy, including but not limited to, long-term and short-term purchase commitments, recorded and unrecorded purchase obligations, supply commitments, registration payment arrangements, leases, debt, product warranties, guarantees, environmental remediation obligations, and pensions.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-08-02",
+                    "val": 3941000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 3660000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PaymentsToAcquirePropertyPlantAndEquipment": {
+              "label": "Payments to Acquire Property, Plant, and Equipment",
+              "description": "The cash outflow associated with the acquisition of long-lived, physical assets that are used in the normal conduct of business to produce goods and services and not intended for resale; includes cash outflows to pay for construction of self-constructed assets.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 548000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 386000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 623000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 1013000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 1958000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "PreferredStockParOrStatedValuePerShare": {
+              "label": "Preferred Stock, Par or Stated Value Per Share",
+              "description": "Face amount or stated value per share of preferred stock nonredeemable or redeemable solely at the option of the issuer.",
+              "units": {
+                "USD/shares": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 0.001,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 0.001,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 0.001,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 0.001,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesAuthorized": {
+              "label": "Preferred Stock, Shares Authorized",
+              "description": "The maximum number of nonredeemable preferred shares (or preferred stock redeemable solely at the option of the issuer) permitted to be issued by an entity's charter and bylaws.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 100000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 100000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 100000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 100000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesIssued": {
+              "label": "Preferred Stock, Shares Issued",
+              "description": "Total number of nonredeemable preferred shares (or preferred stock redeemable solely at the option of the issuer) issued to shareholders (includes related preferred shares that were issued, repurchased, and remain in the treasury). May be all or portion of the number of preferred shares authorized. Excludes preferred shares that are classified as debt.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesOutstanding": {
+              "label": "Preferred Stock, Shares Outstanding",
+              "description": "Aggregate share number for all nonredeemable preferred stock (or preferred stock redeemable solely at the option of the issuer) held by stockholders. Does not include preferred shares that have been repurchased.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockValue": {
+              "label": "Preferred Stock, Value, Issued",
+              "description": "Aggregate par or stated value of issued nonredeemable preferred stock (or preferred stock redeemable solely at the option of the issuer). This item includes treasury stock repurchased by the entity. Note: elements for number of nonredeemable preferred shares, par value and other disclosure concepts are in another section within stockholders' equity.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 0,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 0,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "RevenueFromContractWithCustomerExcludingAssessedTax": {
+              "label": "Revenue from Contract with Customer, Excluding Assessed Tax",
+              "description": "Amount, excluding tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value added and excise.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 51574000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 45872000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-05-05",
+                    "end": "2025-08-03",
+                    "val": 15952000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q2"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 63887000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 71089000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2026-05-04",
+                    "end": "2026-08-02",
+                    "val": 29591000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 106531000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "ShareBasedCompensation": {
+              "label": "Share-based Payment Arrangement, Noncash Expense",
+              "description": "Amount of noncash expense for share-based payment arrangement.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 5741000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 5373000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 7568000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 6287000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 8328000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": {
+              "label": "Stockholders' Equity, Including Portion Attributable to Noncontrolling Interest",
+              "description": "Amount of stockholders' equity (deficit), net of receivables from officers, directors, owners, and affiliates of the entity, attributable to both the parent and noncontrolling interests. Amount excludes temporary equity. Alternate caption for the concept is permanent equity.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2023-10-29",
+                    "val": 23988000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2023Q3I"
+                  },
+                  {
+                    "end": "2024-11-03",
+                    "val": 67678000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2024-11-03",
+                    "val": 67678000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024Q3I"
+                  },
+                  {
+                    "end": "2025-02-02",
+                    "val": 69789000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-05-04",
+                    "val": 69586000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q1I"
+                  },
+                  {
+                    "end": "2025-08-03",
+                    "val": 73277000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q2I"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 81292000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 81292000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-02-01",
+                    "val": 79872000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-05-03",
+                    "val": 87691000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q1I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 99690000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 112488000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "WeightedAverageNumberOfDilutedSharesOutstanding": {
+              "label": "Weighted Average Number of Shares Outstanding, Diluted",
+              "description": "The average number of shares or units issued and outstanding that are used in calculating diluted EPS or earnings per unit (EPU), determined based on the timing of issuance of shares or units in the period.",
+              "units": {
+                "shares": [
+                  {
+                    "start": "2023-10-30",
+                    "end": "2024-11-03",
+                    "val": 4778000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-08-03",
+                    "val": 4841000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2025-05-05",
+                    "end": "2025-08-03",
+                    "val": 4860000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2025Q2"
+                  },
+                  {
+                    "start": "2024-11-04",
+                    "end": "2025-11-02",
+                    "val": 4853000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-08-02",
+                    "val": 4884000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "start": "2026-05-04",
+                    "end": "2026-08-02",
+                    "val": 4887000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2"
+                  },
+                  {
+                    "start": "2025-11-03",
+                    "end": "2026-11-01",
+                    "val": 4883000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtAndCapitalLeaseObligations": {
+              "label": "Long-term Debt and Lease Obligation",
+              "description": "Amount of long-term debt and lease obligation, classified as noncurrent.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-11-02",
+                    "val": 61984000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10"
+                  },
+                  {
+                    "end": "2025-11-02",
+                    "val": 61984000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-08-02",
+                    "val": 57167000000,
+                    "accn": "0001730168-26-000080",
+                    "fy": 2026,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-09-10",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-11-01",
+                    "val": 57223000000,
+                    "accn": "0001730168-26-000094",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-12-16",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001730168.json",
+      "retrievedAt": "2026-12-20T17:03:13.519Z",
+      "cache": "MISS"
+    }
+  },
+  "TJX": {
+    "submissions": {
+      "ok": true,
+      "data": {
+        "cik": "0000109198",
+        "name": "TJX COMPANIES INC /DE/",
+        "tickers": [
+          "TJX"
+        ],
+        "exchanges": [
+          "NYSE"
+        ],
+        "sic": "5651",
+        "filings": {
+          "recent": {
+            "accessionNumber": [
+              "0000109198-26-000008",
+              "0000109198-26-000062"
+            ],
+            "form": [
+              "10-K",
+              "10-Q"
+            ],
+            "filingDate": [
+              "2026-03-31",
+              "2026-12-01"
+            ],
+            "reportDate": [
+              "2026-01-31",
+              "2026-10-31"
+            ],
+            "primaryDocument": [
+              "tjx-20260131.htm",
+              "tjx-20261031.htm"
+            ]
+          }
+        }
+      },
+      "sourceUrl": "https://data.sec.gov/submissions/CIK0000109198.json",
+      "retrievedAt": "2026-12-20T19:58:58.732Z",
+      "cache": "MISS"
+    },
+    "companyFacts": {
+      "ok": true,
+      "data": {
+        "cik": 109198,
+        "entityName": "The TJX Companies, Inc.",
+        "facts": {
+          "us-gaap": {
+            "Assets": {
+              "label": "Assets",
+              "description": "Sum of the carrying amounts as of the balance sheet date of all assets that are recognized. Assets are probable future economic benefits obtained or controlled by an entity as a result of past transactions or events.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2024-02-03",
+                    "val": 29747000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023Q4I"
+                  },
+                  {
+                    "end": "2025-02-01",
+                    "val": 31749000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 35188000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 35767000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 35767000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 38059000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "CashAndCashEquivalentsAtCarryingValue": {
+              "label": "Cash and Cash Equivalents, at Carrying Value",
+              "description": "Amount of currency on hand as well as demand deposits with banks or financial institutions. Includes other kinds of accounts that have the general characteristics of demand deposits. Also includes short-term, highly liquid investments that are both readily convertible to known amounts of cash and so near their maturity that they present insignificant risk of changes in value because of changes in interest rates. Excludes cash and cash equivalents within disposal group and discontinued operation.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 5335000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 4640000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 6230000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 6230000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 4610000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "CommonStockSharesOutstanding": {
+              "label": "Common Stock, Shares, Outstanding",
+              "description": "Number of shares of common stock outstanding. Common stock represent the ownership interest in a corporation.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 1119333622,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 1110418570,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1107087991,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1107087991,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 1094531288,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "DividendsPayableCurrent": {
+              "label": "Dividends Payable, Current",
+              "description": "Carrying value as of the balance sheet date of dividends declared but unpaid on equity securities issued by the entity and outstanding. Used to reflect the current portion of the liabilities (due within one year or within the normal operating cycle if longer).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 427000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 477000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "EarningsPerShareDiluted": {
+              "label": "Earnings Per Share, Diluted",
+              "description": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period and to each share or unit that would have been outstanding assuming the issuance of common shares or units for all dilutive potential common shares or units outstanding during the reporting period.",
+              "units": {
+                "USD/shares": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 3.86,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 4.26,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 3.3,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-08-03",
+                    "end": "2025-11-01",
+                    "val": 1.28,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 4.87,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 3.94,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2026-08-02",
+                    "end": "2026-10-31",
+                    "val": 1.39,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtCurrent": {
+              "label": "Long-term Debt, Current Maturities",
+              "description": "Amount, after unamortized (discount) premium and debt issuance costs, of long-term debt, classified as current. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 999000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 999000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 999000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtFairValue": {
+              "label": "Long-term Debt, Fair Value",
+              "description": "The fair value amount of long-term debt whether such amount is presented as a separate caption or as a parenthetical disclosure. Additionally, this element may be used in connection with the fair value disclosures required in the footnote disclosures to the financial statements. The element may be used in both the balance sheet and disclosure in the same submission.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 2634000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 1742000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1738000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1738000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 1688000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive": {
+              "label": "Long-Term Debt, Maturity, after Year Five",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing after fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 885000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths": {
+              "label": "Long-Term Debt, Maturity, Year One",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in next fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 1000000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive": {
+              "label": "Long-Term Debt, Maturity, Year Five",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in fifth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 496000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour": {
+              "label": "Long-Term Debt, Maturity, Year Four",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in fourth fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree": {
+              "label": "Long-Term Debt, Maturity, Year Three",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in third fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 500000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo": {
+              "label": "Long-Term Debt, Maturity, Year Two",
+              "description": "Amount of long-term debt payable, sinking fund requirement, and other securities issued that are redeemable by holder at fixed or determinable price and date, maturing in second fiscal year following current fiscal year. Excludes interim and annual periods when interim periods are reported from current statement of financial position date (rolling approach).",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "LongTermDebtNoncurrent": {
+              "label": "Long-term Debt, Excluding Current Maturities",
+              "description": "Amount after unamortized (discount) premium and debt issuance costs of long-term debt classified as noncurrent and excluding amounts to be repaid within one year or the normal operating cycle, if longer. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 2866000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 1870000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1870000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1870000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 1872000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "NetCashProvidedByUsedInOperatingActivities": {
+              "label": "Net Cash Provided by (Used in) Operating Activities",
+              "description": "Amount of cash inflow (outflow) from operating activities, including discontinued operations. Operating activity cash flows include transactions, adjustments, and changes in value not defined as investing or financing activities.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 6057000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 6116000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 3717000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 6874000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 5042000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  }
+                ]
+              }
+            },
+            "NetIncomeLoss": {
+              "label": "Net Income (Loss) Attributable to Parent",
+              "description": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 4474000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 4864000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 3721000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-08-03",
+                    "end": "2025-11-01",
+                    "val": 1442000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 5494000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 4395000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2026-08-02",
+                    "end": "2026-10-31",
+                    "val": 1543000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiability": {
+              "label": "Operating Lease, Liability",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2026-01-31",
+                    "val": 10620000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025Q4I"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiabilityCurrent": {
+              "label": "Operating Lease, Liability, Current",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as current.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 1636000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 1709000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1726000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1726000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 1734000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "OperatingLeaseLiabilityNoncurrent": {
+              "label": "Operating Lease, Liability, Noncurrent",
+              "description": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as noncurrent.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 8276000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 8616000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 8894000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 8894000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 9811000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PaymentsToAcquirePropertyPlantAndEquipment": {
+              "label": "Payments to Acquire Property, Plant, and Equipment",
+              "description": "The cash outflow associated with the acquisition of long-lived, physical assets that are used in the normal conduct of business to produce goods and services and not intended for resale; includes cash outflows to pay for construction of self-constructed assets.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 1722000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 1918000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 1489000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 1957000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 1722000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  }
+                ]
+              }
+            },
+            "PreferredStockParOrStatedValuePerShare": {
+              "label": "Preferred Stock, Par or Stated Value Per Share",
+              "description": "Face amount or stated value per share of preferred stock nonredeemable or redeemable solely at the option of the issuer.",
+              "units": {
+                "USD/shares": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 1,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 1,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 1,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 1,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesAuthorized": {
+              "label": "Preferred Stock, Shares Authorized",
+              "description": "The maximum number of nonredeemable preferred shares (or preferred stock redeemable solely at the option of the issuer) permitted to be issued by an entity's charter and bylaws.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 5000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 5000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 5000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 5000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 5000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockSharesIssued": {
+              "label": "Preferred Stock, Shares Issued",
+              "description": "Total number of nonredeemable preferred shares (or preferred stock redeemable solely at the option of the issuer) issued to shareholders (includes related preferred shares that were issued, repurchased, and remain in the treasury). May be all or portion of the number of preferred shares authorized. Excludes preferred shares that are classified as debt.",
+              "units": {
+                "shares": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "PreferredStockValue": {
+              "label": "Preferred Stock, Value, Issued",
+              "description": "Aggregate par or stated value of issued nonredeemable preferred stock (or preferred stock redeemable solely at the option of the issuer). This item includes treasury stock repurchased by the entity. Note: elements for number of nonredeemable preferred shares, par value and other disclosure concepts are in another section within stockholders' equity.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2025-02-01",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 0,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "RevenueFromContractWithCustomerIncludingAssessedTax": {
+              "label": "Revenue from Contract with Customer, Including Assessed Tax",
+              "description": "Amount, including tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value-added and excise.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 54217000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 56360000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 42629000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-08-03",
+                    "end": "2025-11-01",
+                    "val": 15117000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 60372000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 45455000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2026-08-02",
+                    "end": "2026-10-31",
+                    "val": 15952000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3"
+                  }
+                ]
+              }
+            },
+            "ShareBasedCompensation": {
+              "label": "Share-based Payment Arrangement, Noncash Expense",
+              "description": "Amount of noncash expense for share-based payment arrangement.",
+              "units": {
+                "USD": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 160000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 183000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 131000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 214000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 154000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  }
+                ]
+              }
+            },
+            "StockholdersEquity": {
+              "label": "Stockholders' Equity Attributable to Parent",
+              "description": "Total of all stockholders' equity (deficit) items, net of receivables from officers, directors, owners, and affiliates of the entity which are attributable to the parent. The amount of the economic entity's stockholders' equity attributable to the parent excludes the amount of stockholders' equity which is allocable to that ownership interest in subsidiary equity which is not attributable to the parent (noncontrolling interest, minority interest). This excludes temporary equity and is sometimes called permanent equity.",
+              "units": {
+                "USD": [
+                  {
+                    "end": "2023-01-28",
+                    "val": 6364000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2022Q4I"
+                  },
+                  {
+                    "end": "2024-02-03",
+                    "val": 7302000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023Q4I"
+                  },
+                  {
+                    "end": "2025-02-01",
+                    "val": 8393000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2025-02-01",
+                    "val": 8393000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2024Q4I"
+                  },
+                  {
+                    "end": "2025-08-02",
+                    "val": 8866000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q2I"
+                  },
+                  {
+                    "end": "2025-11-01",
+                    "val": 9359000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3I"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 10190000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31"
+                  },
+                  {
+                    "end": "2026-01-31",
+                    "val": 10190000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q4I"
+                  },
+                  {
+                    "end": "2026-08-01",
+                    "val": 10651000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q2I"
+                  },
+                  {
+                    "end": "2026-10-31",
+                    "val": 10733000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3I"
+                  }
+                ]
+              }
+            },
+            "WeightedAverageNumberOfDilutedSharesOutstanding": {
+              "label": "Weighted Average Number of Shares Outstanding, Diluted",
+              "description": "The average number of shares or units issued and outstanding that are used in calculating diluted EPS or earnings per unit (EPU), determined based on the timing of issuance of shares or units in the period.",
+              "units": {
+                "shares": [
+                  {
+                    "start": "2023-01-29",
+                    "end": "2024-02-03",
+                    "val": 1159000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2023"
+                  },
+                  {
+                    "start": "2024-02-04",
+                    "end": "2025-02-01",
+                    "val": 1142000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2024"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2025-11-01",
+                    "val": 1129000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2025-08-03",
+                    "end": "2025-11-01",
+                    "val": 1126000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2025Q3"
+                  },
+                  {
+                    "start": "2025-02-02",
+                    "end": "2026-01-31",
+                    "val": 1128000000,
+                    "accn": "0000109198-26-000008",
+                    "fy": 2026,
+                    "fp": "FY",
+                    "form": "10-K",
+                    "filed": "2026-03-31",
+                    "frame": "CY2025"
+                  },
+                  {
+                    "start": "2026-02-01",
+                    "end": "2026-10-31",
+                    "val": 1115000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01"
+                  },
+                  {
+                    "start": "2026-08-02",
+                    "end": "2026-10-31",
+                    "val": 1109000000,
+                    "accn": "0000109198-26-000062",
+                    "fy": 2027,
+                    "fp": "Q3",
+                    "form": "10-Q",
+                    "filed": "2026-12-01",
+                    "frame": "CY2026Q3"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000109198.json",
+      "retrievedAt": "2026-12-20T19:58:59.234Z",
+      "cache": "MISS"
+    }
+  }
+}
