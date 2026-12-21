@@ -3,6 +3,7 @@ import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 import { MIGRATIONS } from '../lib/db/migrations.js'
 import { createLongTermRecommendationRepository } from '../lib/intelligence/longTermRecommendationRepository.js'
+import { createPostgresRepository } from '../lib/db/postgresRepository.js'
 import { RESEARCH_OBSERVATION_ACCOUNT, RESEARCH_OBSERVATION_DOMAIN, RESEARCH_OBSERVATION_VERSION,
   RESEARCH_OBSERVATION_BOUNDARIES, RESEARCH_EVIDENCE_ONLY } from '../lib/intelligence/researchObservationContract.js'
 
@@ -57,5 +58,12 @@ describe.skipIf(!databaseUrl)('research observations on the existing PostgreSQL 
     const financialScope = { ...scoped, accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' }
     expect(await reopened.listHistory({ scope: financialScope, symbol: 'AAPL' })).toEqual([])
     expect(await reopened.listObservations({ scope: financialScope, recordId: baseline.id, symbol: 'AAPL' })).toEqual([])
+    const actionId = 'existing-paper-action-' + randomUUID()
+    await pool.query('INSERT INTO atlas_operator_actions (id, payload, organization_id, team_workspace_id, user_id, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$6)',
+      [actionId, { accountId: 'paper-portfolio' }, scoped.organizationId, scoped.teamWorkspaceId, scoped.userId, '2026-12-19T12:00:00Z'])
+    const operatorActions = createPostgresRepository({ database: { connected: true, query: (...params) => pool.query(...params) } }).getStore('operatorActions')
+    expect((await operatorActions.listScoped({ ...scoped, limit: 1 })).map(row => row.id)).toEqual([actionId])
+    expect(await operatorActions.getScoped(baseline.id, scoped)).toBeNull()
+    expect(await operatorActions.get(baseline.id)).toBeNull()
   })
 })
