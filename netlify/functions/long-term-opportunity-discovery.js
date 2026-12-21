@@ -1,4 +1,5 @@
 import { buildLongTermOpportunityDiscovery } from '../../lib/discovery/longTermOpportunityDiscovery.js'
+import { discoveryConfigured } from '../../lib/discovery/discoveryActivation.js'
 import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch, createBroadMarketScreen } from '../../lib/discovery/investmentResearchScreen.js'
 import { BROAD_MARKET_SYMBOLS } from '../../lib/research/broadMarketUniverse.js'
 import { buildLongTermPortfolioOverview } from '../../lib/discovery/longTermPortfolioOverview.js'
@@ -53,6 +54,10 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
   return createOrganizationAuthenticatedApiHandler(async ({ query, tenantContext, user, repository }) => {
     if (query.mode === 'screen') {
+      // A configured durable deployment has one shared admission path. An
+      // expired or invalid approval cannot silently fall back to direct scans.
+      if (discoveryConfigured(env)) return { ok: false, statusCode: 409,
+        error: { code: 'durable_discovery_required', message: 'Use durable discovery controls for financial screening' } }
       const requestedOffset = query.offset ?? '0'
       const offset = Number(requestedOffset)
       const universe = query.universe ?? 'registered'

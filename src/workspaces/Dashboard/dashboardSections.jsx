@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { compareFinancialChanges, summarizeDiscoveryCycle } from '../../../lib/discovery/investmentDiscoveryCycle.js'
 import { DISCOVERY_CYCLE_SEC_BUDGET, DISCOVERY_CYCLE_TARGETS } from '../../../lib/discovery/researchUniverse.js'
+import { useDurableDiscovery } from '../../hooks/useDurableDiscovery.js'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { DEFAULT_LONG_TERM_RESEARCH_SYMBOLS, MAX_LONG_TERM_RESEARCH_SYMBOLS } from '../../../lib/market/longTermWatchlist.js'
 import { FUNDAMENTAL_ISSUERS, FUNDAMENTAL_SUPPORT_STATES } from '../../../lib/research/fundamentalIssuerRegistry.js'
@@ -252,28 +253,35 @@ const EMPTY_CYCLE = Object.freeze({ status: 'IDLE', checked: [], results: {}, ch
 const emptyCycleSnapshot = () => EMPTY_CYCLE
 const emptyCycleSubscribe = () => () => {}
 
-function DiscoveryCyclePanel({ controller, cycle, progress, disabled }) {
+function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable }) {
   const [now, setNow] = useState(Date.now)
+  const [budget, setBudget] = useState(DISCOVERY_CYCLE_SEC_BUDGET)
+  const [frequency, setFrequency] = useState('')
   useEffect(() => {
     const deadlines = [cycle.retryAt, ...Object.values(cycle.results).flatMap(result => (result?.candidates ?? []).map(candidate => Date.parse(candidate.expiresAt)))].filter(deadline => deadline > Date.now())
     const timer = deadlines.length ? setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, Math.max(1, Math.min(...deadlines) - Date.now() + 1))) : null
     return () => clearTimeout(timer)
   }, [cycle, now])
   const summary = summarizeDiscoveryCycle(cycle, Math.max(now, cycle.updatedAt ?? 0))
-  const running = cycle.status === 'RUNNING'
+  const running = ['RUNNING', 'QUEUED'].includes(cycle.status)
   const paused = cycle.status === 'PAUSED'
   const cooling = (cycle.retryAt ?? 0) > Math.max(now, cycle.updatedAt ?? 0)
   return <section className="financial-screen-evidence" aria-label="Complete investment discovery cycle">
     <h3>Full investment discovery</h3>
     <p>Screen the 100-company snapshot and additional registered companies and funds in consecutive read-only batches. No portfolio information or market quotes are required.</p>
-    {!running && !paused ? <button type="button" disabled={disabled || cycle.workerActive || cycle.inFlight || cooling} onClick={() => controller.start(progress())}>{cycle.status === 'IDLE' ? 'Run full discovery' : 'Start new discovery cycle'}</button> : null}
-    {running ? <button type="button" onClick={controller.pause}>Pause discovery</button> : null}
-    {paused ? <button type="button" disabled={cycle.workerActive || cycle.inFlight || cooling} onClick={controller.resume}>Resume discovery</button> : null}
-    {running || paused ? <button type="button" onClick={controller.cancel}>Cancel discovery</button> : null}
+    {durable ? <p>Server discovery continues from the saved job when the approved private worker runs. {durable.server.schemaReady === false ? 'The durable discovery schema is not ready.' : durable.server.enabled ? 'Owner enrollment is enabled.' : 'Owner enrollment is disabled or approval expired.'}</p> : null}
+    {durable && !running && !paused ? <fieldset disabled={!durable.server.enabled || durable.busy}><legend>Server cycle settings</legend>
+      <label>Maximum SEC requests per cycle <input type="number" min="2" max={DISCOVERY_CYCLE_SEC_BUDGET} value={budget} onChange={event => setBudget(event.target.value)} /></label>
+      <label>Repeat discovery <select value={frequency} onChange={event => setFrequency(event.target.value)}><option value="">One cycle</option><option value="6">Every 6 hours</option><option value="24">Daily</option><option value="168">Weekly</option></select></label>
+    </fieldset> : null}
+    {!running && !paused ? <button type="button" disabled={disabled || cycle.workerActive || cycle.inFlight || cooling || (durable && (!durable.server.enabled || !Number.isInteger(Number(budget)) || Number(budget)<2 || Number(budget)>DISCOVERY_CYCLE_SEC_BUDGET))} onClick={() => durable ? durable.control('start', { runId: crypto.randomUUID(), expectedRunId: durable.server.run?.runId ?? null, confirmed: true, maxSecRequests: Number(budget), frequencyHours: frequency ? Number(frequency) : null }) : controller.start(progress())}>{cycle.status === 'IDLE' ? 'Run full discovery' : 'Start new discovery cycle'}</button> : null}
+    {running || (durable?.server.run?.schedule?.enabled && cycle.status === 'COMPLETED') ? <button type="button" disabled={durable?.busy} onClick={controller.pause}>Pause discovery</button> : null}
+    {paused ? <button type="button" disabled={cycle.workerActive || cycle.inFlight || cooling || (durable && (!durable.server.enabled || durable.busy))} onClick={controller.resume}>Resume discovery</button> : null}
+    {running || paused ? <button type="button" disabled={durable?.busy} onClick={controller.cancel}>Cancel discovery</button> : null}
     <p role="status">{display(cycle.status)} · {summary.screened} of {DISCOVERY_CYCLE_TARGETS.length} securities screened · {summary.broadScreened} of 100 broad-market companies.</p>
     <progress value={summary.screened} max={DISCOVERY_CYCLE_TARGETS.length} aria-label="Discovery progress" />
     <p>{summary.researchQualified} research-qualified · {summary.valuationQualified} valuation-qualified · {summary.additionalEvidence} requiring additional evidence or specialized review · {summary.expiredOrUnavailable} expired or unavailable.</p>
-    <p>SEC request allowance reserved: {cycle.reservedSec}/{DISCOVERY_CYCLE_SEC_BUDGET}. Reported acquisition ceiling: {cycle.reportedSecCeiling}. Quote requests: 0.</p>
+    <p>SEC request allowance reserved: {cycle.reservedSec}/{durable?.server.run?.maxSecRequests ?? DISCOVERY_CYCLE_SEC_BUDGET}. Reported acquisition ceiling: {cycle.reportedSecCeiling}. Quote requests: 0.</p>
     {cycle.notice ? <p>{cycle.notice}</p> : null}
     {cooling ? <p>Resume after <time>{new Date(cycle.retryAt).toISOString()}</time>.</p> : null}
     {summary.groupLeaders.length ? <details><summary>Highest-ranked research candidates within comparable groups</summary><ul>
@@ -282,7 +290,9 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled }) {
     {summary.changes.length ? <details open><summary>Material financial changes in newer reporting periods</summary><ul>{summary.changes.map(change => <li key={`${change.symbol}:${change.metric}:${change.current.end}`}>
       {change.symbol} · {change.metric} changed from {change.previous.value.toFixed(2)} to {change.current.value.toFixed(2)} {change.current.unit} · <a href={change.previous.sourceUrl}>Earlier filing</a> · <a href={change.current.sourceUrl}>Newer filing</a>
     </li>)}</ul></details> : <p>No material changes confirmed against retained comparable prior screening evidence.</p>}
-    <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>
+    {durable ? <><p>Next eligible worker time: {durable.server.run?.dueAt ?? 'Not queued'}. Repeat: {durable.server.run?.schedule?.enabled ? `every ${durable.server.run.schedule.frequencyHours} hours` : 'disabled'}.</p>
+      {durable.server.run?.schedule?.enabled ? <button type="button" disabled={durable.busy} onClick={() => durable.control('disable', { runId: durable.server.run.runId })}>Disable recurring discovery</button> : null}
+      {durable.error ? <p role="alert">{durable.error}</p> : null}</> : <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>}
   </section>
 }
 
@@ -294,6 +304,9 @@ function LinkOrAnchor({ to, children }) {
 export function LongTermOpportunityPanel({ state } = {}) {
   const marketSession = useMarketSession()
   const controller = marketSession?.discoveryCycle
+  const durable = useDurableDiscovery(!state ? marketSession?.identityKey : null)
+  const durableMode = durable.server?.mode === 'DURABLE'
+  const durableRun = durable.server?.run
   const cycle = useSyncExternalStore(controller?.subscribe ?? emptyCycleSubscribe, controller?.getSnapshot ?? emptyCycleSnapshot, emptyCycleSnapshot)
   const cycleActive = cycle.status === 'RUNNING' || cycle.status === 'PAUSED' || cycle.workerActive || cycle.inFlight
   const [restored] = useState(() => marketSession?.readResearchScreenProgress?.() ?? { universe: 'registered', results: {}, retryAt: null })
@@ -307,10 +320,18 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const resolved = state ?? liveState
   const { retryAt } = screen
   useEffect(() => {
-    if (cycle.status === 'IDLE' || !cycle.updatedAt) return
+    if (!durableMode) return
+    controller?.cancel()
+    if (durableRun?.cycle?.results) {
+      resultsRef.current = durableRun.cycle.results
+      setScreen(previous => ({ ...previous, result: resultsRef.current[screenUniverse] ?? null, retryAt: null, receivedAt: Date.now() }))
+    }
+  }, [durableMode, durableRun, controller, screenUniverse])
+  useEffect(() => {
+    if (durableMode || cycle.status === 'IDLE' || !cycle.updatedAt) return
     resultsRef.current = { ...resultsRef.current, ...cycle.results }
     setScreen(previous => ({ ...previous, result: resultsRef.current[screenUniverse] ?? null, retryAt: cycle.retryAt }))
-  }, [cycle, screenUniverse])
+  }, [cycle, screenUniverse, durableMode])
   useEffect(() => {
     resultsRef.current = { ...resultsRef.current, [screenUniverse]: screen.result }
     setBriefingResults(resultsRef.current)
@@ -348,7 +369,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
     }
   }
   async function researchScreen(offset) {
-    if (cycleActive || researchInFlight.current || screen.loading || resolved.isLoading || retryAt != null) return
+    if (durableMode || cycleActive || researchInFlight.current || screen.loading || resolved.isLoading || retryAt != null) return
     if (offset == null) {
       setScreen((previous) => ({ ...previous, notice: previous.result?.status === 'REFRESH_REQUIRED'
         ? 'The dated universe needs a refresh before more screening.' : 'All screened candidates retain reusable evidence. Refresh after their evidence expires.' }))
@@ -384,8 +405,8 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const discovery = resolved.discovery
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
-    <InvestmentOpportunityBriefing results={briefingResults} changes={[...screen.changes, ...cycle.changes]} discovery={discovery}
-      receivedAt={Math.max(screen.receivedAt, cycle.updatedAt ?? 0, resolved.receivedAt ?? 0)} ResearchLink={LinkOrAnchor} />
+    <InvestmentOpportunityBriefing results={durableMode ? durableRun?.cycle?.results ?? {} : briefingResults} changes={durableMode ? durableRun?.cycle?.changes ?? [] : [...screen.changes, ...cycle.changes]} discovery={discovery}
+      receivedAt={Math.max(screen.receivedAt, durableRun?.cycle?.updatedAt ?? cycle.updatedAt ?? 0, resolved.receivedAt ?? 0)} ResearchLink={LinkOrAnchor} />
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>
       <label>Research universe <select value={screenUniverse} disabled={screen.loading || resolved.isLoading || retryAt != null} onChange={(event) => {
@@ -394,18 +415,20 @@ export function LongTermOpportunityPanel({ state } = {}) {
         setScreenUniverse(universe)
         setScreen((previous) => ({ ...previous, result: resultsRef.current[universe] ?? null, error: null, notice: null }))
       }}><option value="registered">Registered companies and ETFs</option><option value="top100">Top 100 US-listed snapshot</option></select></label>
-      <button type="button" disabled={cycleActive || screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screenUniverse === 'top100'
+      {!durableMode ? <button type="button" disabled={cycleActive || screen.loading || resolved.isLoading || retryAt != null} onClick={() => researchScreen(screenUniverse === 'top100'
         ? nextBroadScreenOffset(screen.result, Date.now()) : screen.result?.nextOffset ?? 0)}>
         {screen.loading ? 'Screening research…' : retryAt != null ? 'Waiting for SEC…'
           : screen.result?.pausedSymbol ? `Resume screening at ${screen.result.pausedSymbol}`
             : screenUniverse === 'top100' && screen.result?.candidates.length === screen.result?.universeSize && screen.result ? 'Refresh expired or unavailable evidence'
               : screen.result?.nextOffset != null ? 'Screen next securities' : screen.result ? 'Start research screening again' : 'Screen research candidates'}
-      </button>
+      </button> : null}
       {screen.error ? <p role="alert">{screen.error}</p> : null}
       {screen.notice ? <p role="status">{screen.notice}</p> : null}
       {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
     </details> : null}
-    {!state && controller ? <DiscoveryCyclePanel controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
+    {!state && controller ? durableMode ? <DiscoveryCyclePanel durable={durable} cycle={durableRun ? { ...durableRun.cycle, status: durableRun.status.toUpperCase(), workerActive: false, inFlight: false } : EMPTY_CYCLE}
+      controller={{ pause: () => durable.control('pause', { runId: durableRun.runId }), resume: () => durable.control('resume', { runId: durableRun.runId }), cancel: () => durable.control('cancel', { runId: durableRun.runId }) }} disabled={durable.busy} />
+      : <DiscoveryCyclePanel controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
     <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals.</p>
     {!state ? <details><summary>Choose research symbols ({symbols.length} of {MAX_LONG_TERM_RESEARCH_SYMBOLS})</summary>
       <fieldset disabled={resolved.isLoading}><legend>Choose up to {MAX_LONG_TERM_RESEARCH_SYMBOLS} verified symbols</legend><ul>

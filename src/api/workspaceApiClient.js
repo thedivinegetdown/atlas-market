@@ -307,6 +307,15 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.investmentResearchScreen
     },
 
+    getDurableDiscovery() {
+      return request('long-term-discovery-jobs', { organizationId: 'org-atlas-local' }, 'Unable to load server discovery state')
+    },
+
+    controlDurableDiscovery(operation, parameters = {}) {
+      return request('long-term-discovery-jobs', {}, 'Unable to update server discovery', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', operation, ...parameters } })
+    },
+
     saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols, vtiTargetAllocationPercent }) {
       return request('investment-account-contexts', {}, 'Unable to save investment account context', { method: 'POST',
         body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols,

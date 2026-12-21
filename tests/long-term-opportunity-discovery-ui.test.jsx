@@ -11,6 +11,7 @@ import { MarketSessionProvider } from '../src/state/MarketSessionProvider.jsx'
 import { broadScreenPageSize, nextBroadScreenOffset } from '../src/state/marketSessionState.js'
 import ResearchWorkspace from '../src/workspaces/Research/ResearchWorkspace.jsx'
 import { broadMarketSnapshotAt } from '../lib/research/broadMarketUniverse.js'
+import { emptyDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCycle.js'
 
 let root; let container
 function render(element) { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); act(() => root.render(element)); return container }
@@ -61,6 +62,44 @@ describe('Owner long-term opportunity presentation', () => {
     expect(briefing.textContent).toContain('0 research-qualified')
     expect(screening).toHaveBeenCalledOnce()
     expect(decisions).not.toHaveBeenCalled()
+  })
+
+  it('uses approved durable discovery controls in the existing panel without dispatching browser screening', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    const run = { runId: '76f02ebc-4827-4a73-81ac-589efe2ac930', status: 'queued', cycle: emptyDiscoveryCycle(),
+      schedule: { enabled: true, frequencyHours: 24 }, maxSecRequests: 220, dueAt: '2026-12-20T12:00:00Z' }
+    vi.spyOn(workspaceApiClient, 'getDurableDiscovery').mockResolvedValue({ mode: 'DURABLE', enabled: true, schemaReady: true, run: null })
+    const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/annual.htm'
+    const observation = { value: 18, unit: 'percent', start: '2025-10-01', end: '2026-09-30', sourceUrl }
+    const candidate = { symbol: 'AAPL', issuer: 'Apple Inc.', sourceRank: 1, stage: 'RESEARCH_QUALIFIED', freshness: 'FRESH',
+      retrievedAt: '2026-12-20T12:00:01Z', expiresAt: '2026-12-20T12:01:00Z', evidenceReusableUntil: '2026-12-20T12:01:00Z',
+      score: 4, comparisonIndustry: '35', cashExpenditureBasis: 'PPE_CASH_PURCHASES', sourceUrl, asOf: '2026-09-30',
+      quality: 'MEETS_INITIAL_CRITERIA', suitability: { label: 'Operating company', financialResearch: true, companyDecisionModel: true },
+      metrics: { operatingMargin: observation, revenueGrowth: { ...observation, value: 12 }, freeCashFlowMargin: { ...observation, value: 20 } },
+      reasons: [], riskSignals: [], valuationStatus: 'UNAVAILABLE', researchRoute: '/research/AAPL' }
+    const updated = { ...run, status: 'paused', cycle: { ...run.cycle, checked: ['AAPL'], updatedAt: Date.parse(candidate.retrievedAt),
+      results: { top100: { universe: 'top100', offset: 0, universeSize: 100, status: 'COMPLETE', generatedAt: candidate.retrievedAt,
+        snapshot: broadMarketSnapshotAt(candidate.retrievedAt), candidates: [candidate],
+        boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' } } } } }
+    const control = vi.spyOn(workspaceApiClient, 'controlDurableDiscovery').mockResolvedValueOnce({ run }).mockResolvedValueOnce({ run: updated })
+    const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch')
+    const view = render(<MemoryRouter><MarketSessionProvider identityKey="org-durable:owner-durable"><LongTermOpportunityPanel /></MarketSessionProvider></MemoryRouter>)
+    await act(async () => {})
+    expect(view.textContent).toContain('Server discovery continues')
+    const select = [...view.querySelectorAll('select')].find(element => [...element.options].some(option => option.textContent === 'Daily'))
+    await act(async () => { select.value = '24'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    const button = label => [...view.querySelectorAll('button')].find(item => item.textContent === label)
+    await act(async () => button('Run full discovery').click())
+    expect(control).toHaveBeenCalledWith('start', expect.objectContaining({ expectedRunId: null, confirmed: true, frequencyHours: 24, maxSecRequests: 220 }))
+    expect(view.textContent).toContain('QUEUED · 0 of 110')
+    await act(async () => button('Pause discovery').click())
+    expect(control).toHaveBeenCalledWith('pause', { runId: run.runId })
+    expect(view.textContent).toContain('PAUSED · 1 of 110')
+    const briefing = view.querySelector('[aria-label="Investment opportunity briefing"]')
+    expect(briefing.textContent).toContain('AAPL · Apple Inc.')
+    expect(briefing.textContent).toContain('1 research-qualified')
+    expect(screen).not.toHaveBeenCalled()
   })
 
   it('initiates automation with one click, retains in-flight progress across navigation, and respects a provider pause', async () => {
