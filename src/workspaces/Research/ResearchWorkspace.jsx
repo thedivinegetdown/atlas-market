@@ -6,6 +6,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import SymbolResearchWorkspace, { ResearchObservationPanel } from './SymbolResearchWorkspace.jsx'
 import { useMarketSession } from '../../state/marketSessionState.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
+import { useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
+import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
 
 function ScreeningResearchDetails({ symbol, result }) {
   const candidate = result?.candidates.find((item) => item.symbol === symbol && item.researchRoute === `/research/${symbol}?view=financial-screen`)
@@ -19,6 +21,7 @@ function ScreeningResearchDetails({ symbol, result }) {
   const current = candidate && result.snapshot?.status === 'DATED' && deadline > now
   return <WorkspacePage title={candidate ? `${symbol} · ${candidate.issuer}` : symbol} description="Financial screening research · read-only">
     <Link to="/dashboard">Return to opportunity discovery</Link>
+    {' · '}<Link to={`/research?compare=${symbol}`}>Compare research candidates</Link>
     <WorkspacePanel title="Screening evidence" subtitle="SEC EDGAR · research only">
       {candidate ? <>
         <p>{current ? candidate.stage.replaceAll('_', ' ') : 'Evidence expired'} · {candidate.suitability.label}</p>
@@ -58,6 +61,15 @@ function ResearchObservationIndex() {
   </WorkspacePanel>
 }
 
+function ComparativeResearchPanel({ initialSymbol }) {
+  const marketSession = useMarketSession()
+  const progress = marketSession?.readResearchScreenProgress?.()
+  const briefing = useInvestmentOpportunityBriefing({ results: progress?.results, changes: progress?.changes })
+  return <WorkspacePanel title="Comparative investment research" subtitle="Research evidence · no account inputs">
+    <ComparativeInvestmentResearch key={initialSymbol} comparison={briefing.comparison} ResearchLink={Link} initialSymbol={initialSymbol} />
+  </WorkspacePanel>
+}
+
 export default function ResearchWorkspace() {
   const { symbol: routeSymbol } = useParams()
   const [query] = useSearchParams()
@@ -69,9 +81,9 @@ export default function ResearchWorkspace() {
   return (
     <WorkspacePage title="Research" description="Research intelligence, context, market intelligence, decisions, multi-timeframe research, and research AI.">
       <nav aria-label="Issuer and fund research"><a href="/research/VTI">VTI fund evidence</a>{' · '}<a href="/research/QQQ">QQQ fund evidence</a>{' · '}<a href="/research/SE">Sea annual filings</a></nav>
+      <ComparativeResearchPanel initialSymbol={query.get('compare')} />
       <ResearchObservationIndex />
       <ResearchSections />
     </WorkspacePage>
   )
 }
-

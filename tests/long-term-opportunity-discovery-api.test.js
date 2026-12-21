@@ -7,6 +7,8 @@ import { buildFundamentalEvidencePacket } from '../lib/research/fundamentalEvide
 import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { APPLE_IDENTITY, RETRIEVED_AT, appleAcquisitionFixture } from './fixtures/secAppleFundamentalFixtures.js'
 import { microsoftEarningsPacket } from './fixtures/secMicrosoftEarningsFixture.js'
+import { createFundamentalEvidenceService } from '../lib/research/fundamentalEvidenceService.js'
+import { COMPARISON_FIXTURE_NOW, sourceWithCompensation } from './fixtures/comparativeResearchFixtures.js'
 
 const authentication = { authenticate: async () => ({ ok: true, user: { id: 'user-a', status: 'active' },
   session: { id: 'session-a', userId: 'user-a', status: 'active', expiresAt: '2099-01-01T00:00:00.000Z' } }) }
@@ -40,6 +42,26 @@ function options(overrides = {}) {
 }
 
 describe('long-term opportunity discovery API', () => {
+  it('returns comparative financial evidence only through authenticated tenant-scoped screening', async () => {
+    const readIssuer = vi.fn(async () => sourceWithCompensation('AAPL'))
+    const fundamentalService = createFundamentalEvidenceService({ secClient: { readIssuer }, clock: () => COMPARISON_FIXTURE_NOW })
+    const configured = options({ fundamentalService, clock: () => COMPARISON_FIXTURE_NOW })
+    const handler = createLongTermOpportunityDiscoveryHandler(configured)
+    const request = { ...event(), queryStringParameters: { organizationId: 'org-a', mode: 'screen', universe: 'top100', offset: '0', limit: '1' } }
+    expect((await handler({ ...request, headers: {} })).statusCode).toBe(401)
+    expect((await handler({ ...request, queryStringParameters: { ...request.queryStringParameters, organizationId: 'other-org' } })).statusCode).toBe(403)
+    expect(readIssuer).not.toHaveBeenCalled()
+    const response = await handler(request)
+    expect(response.statusCode).toBe(200)
+    const result = JSON.parse(response.body).data.investmentResearchScreen
+    expect(result.boundaries).toMatchObject({ researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' })
+    expect(result.candidates[0].comparisonEvidence.fiscalYears[0].facts.stockBasedCompensation.value).toBe(10000)
+    expect(result.candidates[0]).not.toHaveProperty('recommendation')
+    expect(result.candidates[0]).not.toHaveProperty('sizing')
+    expect(readIssuer).toHaveBeenCalledOnce()
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(configured.decisionComposer).not.toHaveBeenCalled()
+  })
   it('authorizes the broad universe before any SEC acquisition and keeps recommendations separate', async () => {
     const readScreeningPacket = vi.fn(async () => ({ profile: 'UNCLASSIFIED', issues: ['sec_evidence_unavailable'] }))
     const configured = options({ fundamentalService: { readScreeningPacket }, clock: () => '2026-12-20T12:00:00Z' })

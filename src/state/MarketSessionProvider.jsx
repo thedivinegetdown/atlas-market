@@ -19,6 +19,7 @@ function immutableSnapshot(snapshot) {
 export function MarketSessionProvider({ identityKey, children }) {
   const snapshotRef = useRef(null)
   const screeningRef = useRef(null)
+  const comparisonDisclosuresRef = useRef(null)
   const discoveryCycle = useMemo(() => {
     let storage
     try { storage = typeof window === 'undefined' ? undefined : window.sessionStorage } catch { /* Session-memory fallback. */ }
@@ -61,6 +62,16 @@ export function MarketSessionProvider({ identityKey, children }) {
     return snapshot
   }, [identityKey])
 
+  const readComparisonDisclosures = useCallback(() => {
+    const snapshot = comparisonDisclosuresRef.current
+    return identityKey && snapshot?.identityKey === identityKey ? snapshot.disclosures : {}
+  }, [identityKey])
+
+  const writeComparisonDisclosures = useCallback(disclosure => {
+    if (!identityKey || !disclosure?.symbol) return
+    comparisonDisclosuresRef.current = { identityKey, disclosures: { ...readComparisonDisclosures(), [disclosure.symbol]: disclosure } }
+  }, [identityKey, readComparisonDisclosures])
+
   const writeWatchlist = useCallback(({ quotes, selectedSymbol, selectedGroup, nextRefreshAt } = {}) => {
     const reusableQuotes = (Array.isArray(quotes) ? quotes : []).filter((quote) => isReusableQuoteEvidence(quote))
     const requestedSymbol = normalizeMarketSessionSymbol(selectedSymbol)
@@ -95,8 +106,10 @@ export function MarketSessionProvider({ identityKey, children }) {
     writeWatchlist,
     readResearchScreenProgress,
     writeResearchScreenProgress,
+    readComparisonDisclosures,
+    writeComparisonDisclosures,
     discoveryCycle,
-  }), [identityKey, readQuote, readWatchlist, selectWatchlistSymbol, writeWatchlist, readResearchScreenProgress, writeResearchScreenProgress, discoveryCycle])
+  }), [identityKey, readQuote, readWatchlist, selectWatchlistSymbol, writeWatchlist, readResearchScreenProgress, writeResearchScreenProgress, readComparisonDisclosures, writeComparisonDisclosures, discoveryCycle])
 
   return <MarketSessionContext.Provider value={value}>{children}</MarketSessionContext.Provider>
 }

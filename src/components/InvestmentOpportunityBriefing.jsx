@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { buildInvestmentOpportunityBriefing, researchSourceUrl } from '../../lib/discovery/investmentOpportunityBriefing.js'
+import { researchSourceUrl } from '../../lib/discovery/investmentOpportunityBriefing.js'
 import { InvestmentScreenEvidence } from './InvestmentScreenEvidence.jsx'
+import { ComparativeInvestmentResearch } from './ComparativeInvestmentResearch.jsx'
+import { useInvestmentOpportunityBriefing } from '../hooks/useInvestmentOpportunityBriefing.js'
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -53,18 +54,7 @@ function ResearchOpportunity({ item, ResearchLink }) {
 }
 
 export function InvestmentOpportunityBriefing({ results, changes, discovery, receivedAt = 0, ResearchLink }) {
-  const [checkedAt, setCheckedAt] = useState(Date.now)
-  const now = Math.max(checkedAt, receivedAt)
-  useEffect(() => {
-    const deadlines = [...Object.values(results ?? {}).flatMap(page => (page?.candidates ?? []).map(candidate => Date.parse(candidate.expiresAt))),
-      ...(discovery?.companyComparison?.companies ?? []).map(company => Date.parse(company.marginOfSafety?.expiresAt)),
-      ...(discovery?.qualified ?? []).flatMap(candidate => [Date.parse(candidate.summary?.price?.expiresAt), Date.parse(candidate.proposedPlan?.quoteExpiresAt)])]
-    const earliest = Math.min(...deadlines.filter(deadline => deadline > Date.now()))
-    if (!Number.isFinite(earliest)) return
-    const timer = setTimeout(() => setCheckedAt(Date.now()), Math.min(2_147_483_647, Math.max(1, earliest - Date.now() + 1)))
-    return () => clearTimeout(timer)
-  }, [results, discovery, checkedAt])
-  const briefing = buildInvestmentOpportunityBriefing({ results, changes, discovery, now })
+  const briefing = useInvestmentOpportunityBriefing({ results, changes, discovery, receivedAt })
   return <section className="investment-briefing" aria-label="Investment opportunity briefing">
     <h3>Investment opportunity briefing</h3>
     <p>Two-minute research review · deterministic financial evidence · no portfolio information or additional acquisition required.</p>
@@ -78,6 +68,7 @@ export function InvestmentOpportunityBriefing({ results, changes, discovery, rec
     {briefing.gaps.length ? <details><summary>Evidence requiring attention ({briefing.needsEvidence})</summary><ul>{briefing.gaps.map(({ candidate, current }) => <li key={candidate.symbol}>
       <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : 'Current evidence unavailable or expired.'} · <Source url={candidate.sourceUrl}>Source</Source>
     </li>)}</ul><p>See screening results for remaining gaps.</p></details> : null}
+    <details><summary>Compare long-term research candidates</summary><ComparativeInvestmentResearch comparison={briefing.comparison} ResearchLink={ResearchLink} /></details>
     <h4>Actionable investment recommendations</h4>
     {briefing.recommendations.length ? <>
       <p>{briefing.recommendationCount} existing portfolio proposals eligible for human review. Review the complete evaluation below.</p>

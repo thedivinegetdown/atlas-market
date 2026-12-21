@@ -6,7 +6,8 @@ import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { useSymbolResearch } from '../../hooks/useSymbolResearch.js'
 import { calculateTechnicalLevels } from '../../../lib/market/technicalLevels.js'
-import { buildStructuredInvestmentThesis, getInvestmentThesisReviewSchedule } from '../../../lib/research/investmentThesisEngine.js'
+import { buildStructuredInvestmentThesis, getInvestmentThesisReviewSchedule, readComparativeFilingDisclosures } from '../../../lib/research/investmentThesisEngine.js'
+import { useMarketSession } from '../../state/marketSessionState.js'
 import { buildValuationAnalysis } from '../../../lib/research/valuationEngine.js'
 import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../../lib/research/fundEvidenceRegistry.js'
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
@@ -875,6 +876,11 @@ export default function SymbolResearchWorkspace({
     includeCompanyResearch: !fund, includeThesisHistory: !fund && !annualResearchOnly })
   const fundamentalEvidence = research.fundamentalEvidence?.symbol === symbol ? research.fundamentalEvidence : null
   const filingDocumentEvidence = research.filingDocumentEvidence?.issuer?.symbol === symbol ? research.filingDocumentEvidence : null
+  const marketSession = useMarketSession()
+  useEffect(() => {
+    const disclosure = readComparativeFilingDisclosures(fundamentalEvidence, filingDocumentEvidence, Date.now())
+    if (disclosure) marketSession?.writeComparisonDisclosures?.(disclosure)
+  }, [fundamentalEvidence, filingDocumentEvidence, marketSession])
   const overview = research.overview?.quote?.symbol === symbol || research.overview?.provisionalResearch?.symbol === symbol ? research.overview : null
   const quote = overview?.quote ?? null
   const valuation = useMemo(() => buildValuationAnalysis({

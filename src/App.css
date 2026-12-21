@@ -2191,3 +2191,24 @@ tr:last-child td {
 #long-term-opportunity-research select {
   max-width: 100%;
 }
+
+.comparative-research, .comparative-research-controls {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.comparative-research-controls {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.comparative-research-controls label, .comparative-research-controls select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+
+.comparative-research-controls select {
+  display: block;
+}
