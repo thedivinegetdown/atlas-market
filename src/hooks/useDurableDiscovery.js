@@ -38,7 +38,8 @@ export function useDurableDiscovery(identityKey) {
     try {
       const result = await workspaceApiClient.controlDurableDiscovery(operation, parameters)
       if (generation.current === request) setServer(previous => ({ ...previous, run: result.run,
-        ...(previous?.weeklyRecurring && ['cancel', 'disable'].includes(operation) ? { runnerAuthorized: false, nextExpectedExecution: null } : {}) }))
+        ...(operation === 'authorize-sec-budget' ? { secBudgetAdjustment: result.secBudgetAdjustment } : {}),
+        ...(previous?.weeklyRecurring && ['start', 'cancel', 'disable'].includes(operation) ? { runnerAuthorized: false, secBudgetAdjustmentAvailable: false, secBudgetAdjustment: null, nextExpectedExecution: null } : {}) }))
     } catch (failure) {
       if (generation.current === request) setError({ identityKey, message: failure instanceof Error ? failure.message : 'Server discovery is unavailable.' })
     } finally {

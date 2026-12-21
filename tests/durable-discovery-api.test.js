@@ -44,6 +44,28 @@ describe('durable discovery approval and Owner API', () => {
     configured.discoveryRepository.readyRecurring.mockResolvedValue(false)
     expect(JSON.parse((await handler(get())).body).data).toMatchObject({enabled:false,schemaReady:false})
   })
+  it('requires authenticated, CSRF-protected Owner confirmation of the bounded SEC-only adjustment', async () => {
+    const configured = options()
+    configured.env = { ...env, ATLAS_DISCOVERY_APPROVAL: JSON.stringify({ ...JSON.parse(env.ATLAS_DISCOVERY_APPROVAL), weeklyRecurring:true,
+      providerAllowance:{...allowance,secPerMinute:2} }) }
+    configured.discoveryRepository.readyRecurring = vi.fn(async()=>true)
+    configured.discoveryRepository.weeklyAuthorization = vi.fn(async()=>true)
+    configured.discoveryRepository.authorizeSecBudget = vi.fn(async()=>({status:'INCREASED'}))
+    const request = (overrides={}) => ({httpMethod:'POST',headers,body:JSON.stringify({organizationId:'org-a',operation:'authorize-sec-budget',runId,confirmed:true,maxSecRequests:220,...overrides})})
+    const handler = createLongTermDiscoveryJobsHandler(configured)
+    expect((await handler({...request(),headers:{'content-type':'application/json'}})).statusCode).toBe(401)
+    expect((await handler({...request(),headers:{authorization:headers.authorization,'content-type':'application/json'}})).statusCode).toBe(403)
+    expect((await handler(request({organizationId:'org-b'}))).statusCode).toBe(403)
+    for (const invalid of [{confirmed:false},{maxSecRequests:221},{quotesPerDay:1},{userId:'other'}]) expect((await handler(request(invalid))).statusCode).toBe(400)
+    const admin = createLongTermDiscoveryJobsHandler({...configured,organizationMembershipRepository:options('admin').organizationMembershipRepository})
+    expect((await admin(request())).statusCode).toBe(403)
+    expect((await createLongTermDiscoveryJobsHandler({...configured,clock:()=> '2026-12-22T00:00:00Z'})(request())).statusCode).toBe(503)
+    expect(configured.discoveryRepository.authorizeSecBudget).not.toHaveBeenCalled()
+    expect(JSON.parse((await handler(request())).body).data).toMatchObject({secBudgetAdjustment:{status:'INCREASED'},run})
+    expect(configured.discoveryRepository.authorizeSecBudget).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({scope:{organizationId:'org-a',userId:user.id,teamWorkspaceId:null},runId,maxSecRequests:220,ownerConfirmed:true}))
+    configured.discoveryRepository.authorizeSecBudget.mockResolvedValue(null)
+    expect((await handler(request())).statusCode).toBe(409)
+  })
   it('defaults to browser-only mode and never opens persistence from the private worker without approval', async () => {
     const factory = vi.fn()
     expect(await runApprovedDiscovery({ env: {}, repositoryFactory: factory })).toEqual({ status: 'DISABLED' })

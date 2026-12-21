@@ -7,6 +7,7 @@ import { runRestrictedRecurringDiscovery } from '../lib/discovery/restrictedRecu
 import { DISCOVERY_CYCLE_TARGETS } from '../lib/discovery/researchUniverse.js'
 import { broadMarketSnapshotAt } from '../lib/research/broadMarketUniverse.js'
 import { summarizeDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCycle.js'
+import { createLongTermMonitoringProviderBudget, recordLongTermSecCooldown } from '../lib/research/longTermMonitoringProviderBudget.js'
 
 const url = process.env.ATLAS_RECURRING_DISCOVERY_TEST_DATABASE_URL
 const scope = { organizationId: 'recurring-fixture-a', userId: 'netlify-identity:recurring-fixture-a', teamWorkspaceId: null }
@@ -58,6 +59,7 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     await admin.query('DELETE FROM atlas_discovery_private.recurring_authorization')
     await admin.query('DELETE FROM atlas_investment_discovery_runs')
     await admin.query('DELETE FROM atlas_investment_discovery_provider_state')
+    await admin.query("DELETE FROM atlas_enterprise_audit_records WHERE category='discovery-sec-budget-approval' AND organization_id=$1", [scope.organizationId])
     await admin.query("DELETE FROM atlas_operator_actions WHERE id IN ('long-term-monitor-provider-budget-v1','recurring-financial-fixture')")
     await admin.query("INSERT INTO atlas_operator_actions(id,status,severity,payload) VALUES('recurring-financial-fixture','active','information','{\"private\":true}')")
     for (const tenant of [scope, other]) {
@@ -81,6 +83,12 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
   })
   const rpc = async (operation, args = {}, reference = 'recurring-fixture') => (await runner.query('SELECT atlas_discovery_private.recurring_call($1,$2,$3::jsonb) AS result', [reference, operation, args])).rows[0].result
   const admissionArgs = () => ({ manifest: DISCOVERY_CYCLE_TARGETS, snapshot: snapshot.asOf, expiresAt: expiry })
+  const approveBudget = (overrides={}) => jobs.authorizeSecBudget({ scope, runId, approval:{reference:'recurring-fixture',expiresAt:expiry,providerAllowance:allowance},maxSecRequests:220,ownerConfirmed:true,...overrides })
+  const budgetRow = async () => (await admin.query("SELECT payload FROM atlas_operator_actions WHERE id='long-term-monitor-provider-budget-v1'")).rows[0]?.payload
+  const seedPilotReservation = async () => {
+    const reserve = createLongTermMonitoringProviderBudget({database:admin,allowance:{...allowance,secPerDay:4}})
+    expect(await reserve({maxQuoteRequests:0,maxSecRequests:2})).toEqual({allowed:true})
+  }
 
   // Simulate passage of time in the dedicated test cluster, not in the worker:
   // provider reservations still execute the actual SQL and retain the daily total.
@@ -104,6 +112,86 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     expect(await rpc('finish', { status: 'completed' })).toBeNull()
     expect(await jobs.weeklyAuthorization(other, runId, clock())).toBe(false)
   })
+
+  it('atomically approves a same-day increase once and keeps every prior request and outstanding minute reservation', async () => {
+    await seedPilotReservation()
+    // Keep even a rate-limit cooldown intact during the allowance adjustment.
+    expect(await recordLongTermSecCooldown(admin,120)).toBe(true)
+    const before=await budgetRow()
+    expect(before).toMatchObject({limits:[0,2,0,4],minuteSec:2,daySec:2,dayQuotes:0})
+    await expect(runner.query("UPDATE public.atlas_operator_actions SET payload=jsonb_set(payload,'{limits,3}','220') WHERE id='long-term-monitor-provider-budget-v1'")).rejects.toMatchObject({code:'42501'})
+    await expect(runner.query('SELECT * FROM public.atlas_enterprise_audit_records')).rejects.toMatchObject({code:'42501'})
+    expect(await rpc('authorize-sec-budget',{maxSecRequests:220})).toBeNull()
+    expect(await approveBudget({scope:other})).toBeNull()
+    expect(await approveBudget({ownerConfirmed:false})).toBeNull()
+    expect(await approveBudget({maxSecRequests:221})).toBeNull()
+    expect(await approveBudget({approval:{reference:'wrong',expiresAt:expiry,providerAllowance:allowance}})).toBeNull()
+    const results=await Promise.all([approveBudget(),approveBudget()])
+    expect(results.map(result=>result.status).sort()).toEqual(['ALREADY_AUTHORIZED','INCREASED'])
+    expect(await budgetRow()).toEqual({...before,limits:[0,2,0,220]})
+    const audits=(await admin.query("SELECT organization_id,user_id,payload FROM atlas_enterprise_audit_records WHERE category='discovery-sec-budget-approval' AND organization_id=$1",[scope.organizationId])).rows
+    expect(audits).toHaveLength(1)
+    expect(audits[0]).toMatchObject({organization_id:scope.organizationId,user_id:scope.userId,payload:{runId,previousSecPerDay:4,approvedSecPerDay:220,reservedSec:2,liveOrders:false}})
+    const reserve = createLongTermMonitoringProviderBudget({database:admin,allowance})
+    expect(await reserve({maxQuoteRequests:0,maxSecRequests:2})).toEqual({allowed:false})
+    expect(await budgetRow()).toEqual({...before,limits:[0,2,0,220]})
+  })
+
+  it('withholds an increase for expired, withdrawn, unqualified or conflicting grants', async () => {
+    await seedPilotReservation()
+    const before=await budgetRow()
+    await admin.query("UPDATE atlas_discovery_private.recurring_authorization SET capacity_month=capacity_month-interval '1 month'")
+    expect(await approveBudget()).toBeNull()
+    await admin.query("UPDATE atlas_discovery_private.recurring_authorization SET capacity_month=date_trunc('month',statement_timestamp() AT TIME ZONE 'America/New_York')::date")
+    await admin.query("UPDATE atlas_organization_memberships SET role='admin' WHERE organization_id=$1 AND user_id=$2",[scope.organizationId,scope.userId])
+    expect(await approveBudget()).toBeNull()
+    await admin.query("UPDATE atlas_organization_memberships SET role='owner' WHERE organization_id=$1 AND user_id=$2",[scope.organizationId,scope.userId])
+    await admin.query("UPDATE atlas_operator_actions SET payload=jsonb_set(payload,'{limits,2}','1') WHERE id='long-term-monitor-provider-budget-v1'")
+    expect(await approveBudget()).toBeNull()
+    expect(await budgetRow()).toEqual({...before,limits:[0,2,1,4]})
+    await admin.query("UPDATE atlas_operator_actions SET payload=$1 WHERE id='long-term-monitor-provider-budget-v1'",[before])
+    await admin.query("UPDATE atlas_discovery_private.recurring_authorization SET issued_at=statement_timestamp()-interval '1 day',expires_at=statement_timestamp()-interval '1 second'")
+    expect(await approveBudget()).toBeNull()
+    await admin.query("UPDATE atlas_discovery_private.recurring_authorization SET issued_at=statement_timestamp(),expires_at=$1,withdrawn_at=statement_timestamp()",[expiry])
+    expect(await approveBudget()).toBeNull()
+    expect(await budgetRow()).toEqual(before)
+    expect((await admin.query("SELECT count(*)::int AS n FROM atlas_enterprise_audit_records WHERE category='discovery-sec-budget-approval' AND organization_id=$1",[scope.organizationId])).rows[0].n).toBe(0)
+  })
+
+  it('serializes a concurrent reservation under the prior daily limit with the Owner adjustment', async () => {
+    await seedPilotReservation()
+    await fastForward(0)
+    const reserve = createLongTermMonitoringProviderBudget({database:admin,allowance:{...allowance,secPerDay:4}})
+    const [adjustment,reservation]=await Promise.all([approveBudget(),reserve({maxQuoteRequests:0,maxSecRequests:2})])
+    expect(adjustment).toEqual({status:'INCREASED'})
+    const expected=reservation.allowed ? 4 : 2
+    expect(await budgetRow()).toMatchObject({limits:[0,2,0,220],daySec:expected,dayQuotes:0})
+    const {rows:[audit]}=await admin.query("SELECT payload FROM atlas_enterprise_audit_records WHERE category='discovery-sec-budget-approval' AND organization_id=$1",[scope.organizationId])
+    expect(audit.payload.reservedSec).toBe(expected)
+  })
+
+  it('continues the same-day weekly cycle after explicit approval without resetting the prior two reservations', async () => {
+    await seedPilotReservation()
+    // Use the existing fixture clock progression to let the first minute elapse.
+    expect(await approveBudget()).toEqual({status:'INCREASED'})
+    await fastForward(0)
+    const requestPage=vi.fn(async batch=>pageFor(batch))
+    expect(await run({requestPage})).toEqual({status:'COMPLETED'})
+    expect(requestPage).toHaveBeenCalledTimes(110)
+    expect((await jobs.get(scope)).cycle).toMatchObject({reservedSec:216,checked:DISCOVERY_CYCLE_TARGETS.map(target=>target.symbol)})
+    expect(await budgetRow()).toMatchObject({limits:[0,2,0,220],daySec:218,dayQuotes:0})
+    expect(await approveBudget()).toBeNull()
+    expect(await jobs.control({scope,runId,operation:'disable',now:clock(),weeklyRecurring:true})).toMatchObject({status:'disabled'})
+    expect(await approveBudget()).toBeNull()
+    expect((await budgetRow()).daySec).toBe(218)
+    // The deployment-wide ceiling still includes every earlier reservation.
+    const reserve=createLongTermMonitoringProviderBudget({database:admin,allowance})
+    await fastForward(0)
+    expect(await reserve({maxQuoteRequests:0,maxSecRequests:2})).toEqual({allowed:true})
+    await fastForward(0)
+    expect(await reserve({maxQuoteRequests:0,maxSecRequests:2})).toEqual({allowed:false})
+    expect((await budgetRow()).daySec).toBe(220)
+  },120_000)
 
   it('completes the full universe through the real worker and restricted RPC, then reuses a cached next cycle', async () => {
     const requestPage = vi.fn(async batch => pageFor(batch))

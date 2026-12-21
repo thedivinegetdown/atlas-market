@@ -298,6 +298,11 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable })
     </li>)}</ul><p>These are dated research classifications. Review the cited evidence before drawing investment conclusions.</p></details> : null}
     {durable ? <><p>Next eligible worker time: {durable.server.run?.dueAt ?? 'Not queued'}. Repeat: {durable.server.run?.schedule?.enabled ? durable.server.weeklyRecurring ? 'Monday at 6:00 AM Eastern' : `every ${durable.server.run.schedule.frequencyHours} hours` : 'disabled'}.</p>
       {durable.server.weeklyRecurring ? <p>Restricted runner {durable.server.runnerAuthorized ? 'authorized' : 'not authorized'}. Next expected scheduled start: {durable.server.run?.schedule?.enabled && durable.server.nextExpectedExecution ? <time>{durable.server.nextExpectedExecution}</time> : 'Unavailable'}. Owner approval expires {durable.server.authorizationExpiresAt ?? 'unavailable'}.</p> : null}
+      {durable.server.secBudgetAdjustmentAvailable && durable.server.run?.runId ? <div>
+        <p>Confirm a shared daily SEC research limit of {DISCOVERY_CYCLE_SEC_BUDGET} requests. Earlier requests and reservations count against this limit. Market quote allowances and provider pacing stay unchanged.</p>
+        <button type="button" disabled={durable.busy} onClick={() => durable.control('authorize-sec-budget', {runId:durable.server.run.runId,confirmed:true,maxSecRequests:DISCOVERY_CYCLE_SEC_BUDGET})}>Authorize today's SEC research limit</button>
+        {durable.server.secBudgetAdjustment ? <p role="status">{durable.server.secBudgetAdjustment.status === 'INCREASED' ? 'Daily SEC research limit increased.' : 'The approved daily SEC limit is already compatible.'}</p> : null}
+      </div> : null}
       {durable.server.run?.schedule?.enabled ? <button type="button" disabled={durable.busy} onClick={() => durable.control('disable', { runId: durable.server.run.runId })}>{durable.server.weeklyRecurring ? 'Disable and withdraw weekly authorization' : 'Disable recurring discovery'}</button> : null}
       {durable.error ? <p role="alert">{durable.error}</p> : null}</> : <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>}
   </section>

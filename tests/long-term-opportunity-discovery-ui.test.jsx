@@ -106,13 +106,18 @@ describe('Owner long-term opportunity presentation', () => {
     const run = { runId: '76f02ebc-4827-4a73-81ac-589efe2ac930', status:'completed', cycle:emptyDiscoveryCycle(),
       schedule:{enabled:true,frequencyHours:156},maxSecRequests:220,dueAt:'2026-12-27T23:00:00Z' }
     vi.spyOn(workspaceApiClient,'getDurableDiscovery').mockResolvedValue({ mode:'DURABLE', enabled:true,schemaReady:true,
-      weeklyRecurring:true,runnerAuthorized:true,authorizationExpiresAt:'2026-12-30T00:00:00Z',nextExpectedExecution:'2026-12-28T11:00:00Z',run })
-    const control = vi.spyOn(workspaceApiClient,'controlDurableDiscovery').mockResolvedValue({run:{...run,status:'disabled',schedule:{...run.schedule,enabled:false}}})
+      weeklyRecurring:true,runnerAuthorized:true,secBudgetAdjustmentAvailable:true,authorizationExpiresAt:'2026-12-30T00:00:00Z',nextExpectedExecution:'2026-12-28T11:00:00Z',run })
+    const control = vi.spyOn(workspaceApiClient,'controlDurableDiscovery').mockResolvedValueOnce({run,secBudgetAdjustment:{status:'INCREASED'}}).mockResolvedValue({run:{...run,status:'disabled',schedule:{...run.schedule,enabled:false}}})
     const screen = vi.spyOn(workspaceApiClient,'screenInvestmentResearch')
     const view = render(<MemoryRouter><MarketSessionProvider identityKey="weekly-fixture:owner"><LongTermOpportunityPanel /></MarketSessionProvider></MemoryRouter>)
     await act(async () => {})
     expect(view.textContent).toContain('Monday at 6:00 AM Eastern')
     expect(view.textContent).toContain('2026-12-28T11:00:00Z')
+    const approve = [...view.querySelectorAll('button')].find(button=>button.textContent==="Authorize today's SEC research limit")
+    expect(approve).toBeTruthy()
+    await act(async () => approve.click())
+    expect(control).toHaveBeenCalledWith('authorize-sec-budget',{runId:run.runId,confirmed:true,maxSecRequests:220})
+    expect(view.textContent).toContain('Daily SEC research limit increased.')
     const withdraw = [...view.querySelectorAll('button')].find(button=>button.textContent==='Disable and withdraw weekly authorization')
     expect(withdraw).toBeTruthy()
     await act(async () => withdraw.click())

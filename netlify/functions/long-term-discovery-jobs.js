@@ -27,8 +27,16 @@ export function createLongTermDiscoveryJobsHandler({ env = process.env, clock = 
       const nextExpected = runnerAuthorized && run?.schedule?.enabled && ['queued','running','completed'].includes(run.status) ? nextWeeklyDiscoveryTime(now) : null
       return { mode: 'DURABLE', enabled: Boolean(approval), schemaReady: true,
         maxSecRequests: DISCOVERY_CYCLE_SEC_BUDGET, authorizationExpiresAt: approval?.expiresAt ?? null, run,
-        ...(weeklyRecurring ? { weeklyRecurring: true, runnerAuthorized,
+        ...(weeklyRecurring ? { weeklyRecurring: true, runnerAuthorized, secBudgetAdjustmentAvailable: runnerAuthorized && membership.role === 'owner',
           nextExpectedExecution: nextExpected && Date.parse(nextExpected) < Date.parse(approval.expiresAt) ? nextExpected : null } : {}) }
+    }
+    if (body.operation === 'authorize-sec-budget' && Object.keys(body).every(key => ['organizationId', 'operation', 'runId', 'confirmed', 'maxSecRequests'].includes(key))
+      && body.confirmed === true && uuid(body.runId) && body.maxSecRequests === DISCOVERY_CYCLE_SEC_BUDGET) {
+      if (membership.role !== 'owner') return error(403, 'discovery_owner_required', 'Owner authority is required to increase the shared SEC research budget')
+      if (!weeklyRecurring || !approval) return error(503, 'discovery_approval_required', 'An active weekly discovery approval is required')
+      const adjustment = await jobs.authorizeSecBudget({ scope, runId: body.runId, approval, maxSecRequests: body.maxSecRequests, ownerConfirmed: true })
+      if (!adjustment) return error(409, 'discovery_sec_budget_unavailable', 'SEC budget adjustment requires a current restricted grant, available capacity and compatible provider limits')
+      return { secBudgetAdjustment: adjustment, run: await jobs.get(scope) }
     }
     if (body.operation === 'start' && Object.keys(body).every(key => ['organizationId', 'operation', 'runId', 'expectedRunId', 'confirmed', 'maxSecRequests', 'frequencyHours'].includes(key))
       && body.confirmed === true && uuid(body.runId) && (body.expectedRunId === null || uuid(body.expectedRunId))
