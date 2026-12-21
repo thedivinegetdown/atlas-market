@@ -187,7 +187,9 @@ describe('long-term Decision Intelligence API', () => {
       organizationId: 'org-a', userId: 'user-a', role: 'owner', status: 'active',
     }) }, fundamentalService: { readResearchEvidence: async () => ({
       fundamentalEvidence: buildFundamentalEvidencePacket({ symbol: 'AAPL', identity: APPLE_IDENTITY, acquisition: appleAcquisitionFixture(), generatedAt: now }),
-      filingDocumentEvidence: { ...filingDocumentEvidence, retrievedAt: now },
+      filingDocumentEvidence: buildFilingDocumentEvidence({ identity: { ...APPLE_IDENTITY, symbol: 'AAPL' },
+        filing: filingDocumentEvidence.filing, documentResult: { ok: true, text: appleAnnualFilingHtmlFixture(),
+          sourceUrl: filingDocumentEvidence.filing.sourceUrl, retrievedAt: now } }),
     }) } })
     const evaluation = await createLongTermDecisionIntelligenceHandler(configured)(event())
     const { reviewFingerprint } = JSON.parse(evaluation.body).data.recommendationReview

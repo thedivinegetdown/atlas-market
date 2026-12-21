@@ -64,6 +64,8 @@ describe('structured investment thesis', () => {
     expect(rejected.reviewFingerprint).not.toContain(mismatched.documentSha256)
     const wrongPeriod = structuredClone(filingEvidence()); wrongPeriod.sections[1].evidence.reportDate = '2023-09-30'
     expect(buildStructuredInvestmentThesis({ ...base, filingEvidence: wrongPeriod }).researchAssessment.filingTopics.every(topic => topic.status === 'INSUFFICIENT_EVIDENCE')).toBe(true)
+    const inconsistentRetrieval = structuredClone(filingEvidence()); inconsistentRetrieval.retrievedAt = new Date(Date.parse(RETRIEVED_AT) + 10_000).toISOString()
+    expect(buildStructuredInvestmentThesis({ ...base, filingEvidence: inconsistentRetrieval }).qualitativeEvidence).toEqual([])
   })
 
   it('presents financial support and financial counterarguments with cited inputs, and abstains on unsupported qualitative topics', () => {
