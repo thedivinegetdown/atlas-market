@@ -10,6 +10,7 @@ import { summarizeDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCyc
 import { createLongTermMonitoringProviderBudget, recordLongTermSecCooldown } from '../lib/research/longTermMonitoringProviderBudget.js'
 import { createInAppNotificationRepository } from '../lib/system/inAppNotificationService.js'
 import { createInvestmentThesisRepository } from '../lib/research/investmentThesisRepository.js'
+import { DISCOVERY_NOTIFICATION_MIGRATION } from '../lib/db/discoveryNotificationMigration.js'
 
 const url = process.env.ATLAS_RECURRING_DISCOVERY_TEST_DATABASE_URL
 const scope = { organizationId: 'recurring-fixture-a', userId: 'netlify-identity:recurring-fixture-a', teamWorkspaceId: null }
@@ -271,6 +272,20 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     const list = tenantContext=>notifications.list({tenantContext,discoveryChanges:true})
     expect(await list(scope)).toEqual([])
     expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:true,lastDelivered:0})
+    const completed=await jobs.get(scope)
+    expect(await enable({operation:'disable-notifications'})).toEqual({enabled:false})
+    // A later Owner pause/resume can advance the job timestamp while the
+    // completed source evidence still belongs to the original comparison time.
+    await admin.query("UPDATE atlas_investment_discovery_runs SET updated_at=statement_timestamp()+interval '1 day' WHERE id=$1",[jobId])
+    await admin.query('DELETE FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1',[jobId])
+    await admin.query(DISCOVERY_NOTIFICATION_MIGRATION.statements.find(sql=>sql.startsWith('INSERT INTO atlas_discovery_private.discovery_notification_baseline')))
+    const seeded=(await admin.query('SELECT baseline_at,enabled FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1',[jobId])).rows[0]
+    expect(seeded.enabled).toBe(false)
+    expect(seeded.baseline_at.getTime()).toBe(completed.cycle.updatedAt)
+    expect(await list(scope)).toEqual([])
+    expect(await enable()).toEqual({enabled:true})
+    expect((await admin.query('SELECT baseline_at FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1',[jobId])).rows[0].baseline_at.getTime()).toBe(completed.cycle.updatedAt)
+    await admin.query('UPDATE atlas_investment_discovery_runs SET updated_at=statement_timestamp() WHERE id=$1',[jobId])
     await admin.query("UPDATE atlas_discovery_private.recurring_execution SET week_start=week_start-7,deadline=statement_timestamp()-interval '1 second'")
     await admin.query("UPDATE atlas_investment_discovery_runs SET due_at=statement_timestamp()-interval '1 second' WHERE id=$1",[jobId])
     await admin.query("UPDATE atlas_investment_discovery_provider_state SET expires_at=statement_timestamp()-interval '1 second' WHERE id LIKE 'discovery-page-v1:%:AAPL:%'")
