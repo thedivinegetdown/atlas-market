@@ -1,8 +1,9 @@
+import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { useEffect, useState } from 'react'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { ResearchSections } from './researchSections.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import SymbolResearchWorkspace from './SymbolResearchWorkspace.jsx'
+import SymbolResearchWorkspace, { ResearchObservationPanel } from './SymbolResearchWorkspace.jsx'
 import { useMarketSession } from '../../state/marketSessionState.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 
@@ -30,7 +31,31 @@ function ScreeningResearchDetails({ symbol, result }) {
       </> : <p role="status">Financial screening evidence is unavailable in this signed-in session. Screen the issuer from the Dashboard to view its financial research.</p>}
       <p>Valuation and actionable recommendations require the existing qualified company decision workflow.</p>
     </WorkspacePanel>
+    <ResearchObservationPanel key={symbol} symbol={symbol} />
   </WorkspacePage>
+}
+
+function ResearchObservationIndex() {
+  const [records, setRecords] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  async function load() {
+    setLoading(true)
+    setError(null)
+    try { setRecords(await workspaceApiClient.getResearchObservationRecords()) }
+    catch (failure) { setError(failure?.message ?? 'Research observations unavailable.') }
+    finally { setLoading(false) }
+  }
+  return <WorkspacePanel title="Investment research observations" subtitle="Forward research history">
+    <p>Review saved baselines independently of current holdings or discovery eligibility. These selected observations cannot establish market-wide investment effectiveness.</p>
+    <button type="button" onClick={load} disabled={loading}>Load tracked research</button>
+    {error ? <p role="alert">{error}</p> : null}
+    {records?.length === 0 ? <p>No research baselines saved.</p> : null}
+    {records?.length ? <ul>{records.map(record => <li key={record.id}>
+      <Link to={`/research/${record.payload.symbol}?view=financial-screen`}>{record.payload.symbol}</Link>
+      {' · Original observation '}{new Date(record.payload.reviewedAt).toLocaleString()}
+    </li>)}</ul> : null}
+  </WorkspacePanel>
 }
 
 export default function ResearchWorkspace() {
@@ -44,6 +69,7 @@ export default function ResearchWorkspace() {
   return (
     <WorkspacePage title="Research" description="Research intelligence, context, market intelligence, decisions, multi-timeframe research, and research AI.">
       <nav aria-label="Issuer and fund research"><a href="/research/VTI">VTI fund evidence</a>{' · '}<a href="/research/QQQ">QQQ fund evidence</a>{' · '}<a href="/research/SE">Sea annual filings</a></nav>
+      <ResearchObservationIndex />
       <ResearchSections />
     </WorkspacePage>
   )

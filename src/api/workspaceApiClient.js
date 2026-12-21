@@ -247,6 +247,26 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', symbol, recordId, operation: 'observe', observationConfirmed: true } })
     },
 
+    async getResearchObservationRecords(symbol) {
+      const response = await request('long-term-recommendation-records', { view: 'research', ...(symbol ? { symbol } : {}), organizationId: 'org-atlas-local' }, 'Unable to load research baseline')
+      return response.records ?? []
+    },
+
+    startResearchObservation(symbol) {
+      return request('long-term-recommendation-records', {}, 'Unable to start research observation', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', view: 'research', symbol, operation: 'start', reviewConfirmed: true } })
+    },
+
+    async getResearchObservations({ symbol, recordId }) {
+      const response = await request('long-term-recommendation-records', { view: 'research', symbol, recordId, organizationId: 'org-atlas-local' }, 'Unable to load research observations')
+      return response.observations ?? []
+    },
+
+    captureResearchObservation({ symbol, recordId }) {
+      return request('long-term-recommendation-records', {}, 'Unable to capture research observation', { method: 'POST',
+        body: { organizationId: 'org-atlas-local', view: 'research', symbol, recordId, operation: 'observe', observationConfirmed: true } })
+    },
+
     checkLongTermHolding(symbol, checkType) {
       return request('long-term-fundamental-monitor', {}, 'Unable to check the holding', { method: 'POST',
         body: { organizationId: 'org-atlas-local', symbol, checkConfirmed: true, checkType } })

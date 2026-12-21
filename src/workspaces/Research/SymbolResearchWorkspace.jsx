@@ -1,3 +1,4 @@
+import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
 import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
@@ -11,7 +12,8 @@ import { getFundResearchEvidence, supportsLongTermFundAllocation } from '../../.
 import { FUNDAMENTAL_SUPPORT_STATES, getFundamentalIssuerRecord } from '../../../lib/research/fundamentalIssuerRegistry.js'
 import { getValuationAssumptions } from '../../../lib/research/valuationAssumptions.js'
 import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
-import { summarizeLongTermForwardPrices } from '../../../lib/intelligence/longTermRecommendationBenchmark.js'
+import { DISCOVERY_CYCLE_TARGETS } from '../../../lib/discovery/researchUniverse.js'
+import { summarizeResearchHorizons, summarizeLongTermForwardPrices } from '../../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { normalizeLongTermExecutionCosts } from '../../../lib/intelligence/longTermTotalReturn.js'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import './SymbolResearchWorkspace.css'
@@ -519,7 +521,7 @@ function SavedRecommendationEvidence({ evidence }) {
   </details>
 }
 
-function ForwardPriceObservations({ symbol, record }) {
+function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
   const [observations, setObservations] = useState(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState(null)
@@ -536,12 +538,12 @@ function ForwardPriceObservations({ symbol, record }) {
     try {
       const identity = { symbol, recordId: record.id }
       if (capture) {
-        const result = await workspaceApiClient.captureLongTermForwardObservation(identity)
+        const result = await (researchOnly ? workspaceApiClient.captureResearchObservation(identity) : workspaceApiClient.captureLongTermForwardObservation(identity))
         if (result.savedObservation) {
           setObservations((previous) => [result.savedObservation, ...(previous ?? []).filter((item) => item.id !== result.savedObservation.id)])
-          setNotice(result.idempotent ? 'An observation for this date is already saved.' : 'Forward price observation saved.')
+          setNotice(result.idempotent ? 'An observation for this date is already saved.' : researchOnly ? 'Research observation saved.' : 'Forward price observation saved.')
         } else setNotice('A later, fresh source quote is required. Capture becomes eligible at least 24 hours after the original quote.')
-      } else setObservations(await workspaceApiClient.getLongTermForwardObservations(identity))
+      } else setObservations(await (researchOnly ? workspaceApiClient.getResearchObservations(identity) : workspaceApiClient.getLongTermForwardObservations(identity)))
     } catch (error) {
       setNotice(error?.message ?? 'Forward price observations are unavailable.')
     } finally {
@@ -550,12 +552,12 @@ function ForwardPriceObservations({ symbol, record }) {
     }
   }
 
-  return <details><summary>Forward price observations</summary>
+  return <details><summary>{researchOnly ? 'Forward research observations' : 'Forward price observations'}</summary>
     <p>{benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? 'This review tracks absolute VTI price movement.'
       : benchmark?.mark ? `VTI baseline: ${currency(benchmark.mark.value)} at ${timestamp(benchmark.mark.asOf)}.` : 'VTI baseline unavailable for this review.'}
       {' '}Price comparisons exclude distributions, corporate actions and execution costs.</p>
     <button type="button" disabled={pending} onClick={() => requestObservation(false)}>Load observations</button>{' '}
-    <button type="button" disabled={pending} onClick={() => requestObservation(true)}>Capture price observation</button>
+    <button type="button" disabled={pending} onClick={() => requestObservation(true)}>{researchOnly ? 'Confirm & capture research observation' : 'Capture price observation'}</button>
     {notice ? <p role="status">{notice}</p> : null}
     {observations?.length === 0 ? <p>No forward observations are saved.</p> : null}
     {summary.status === 'SAMPLED' ? <div aria-label="Sampled price performance">
@@ -577,6 +579,7 @@ function ForwardPriceObservations({ symbol, record }) {
         : <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
           : `Sampled drawdown from unadjusted quotes ${percent(summary.sampledDrawdownPercent)}.`}</p>}
     </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
+    {researchOnly && observations ? <ResearchObservationHistory record={record} observations={observations} /> : null}
     {summary.waitComparison ? <section aria-label="WAIT comparison with cash">
       <h4>WAIT comparison with cash</h4>
       <p>As of {timestamp(summary.waitComparison.asOf)}, the difference between a hypothetical purchase at the reviewed quote and holding cash was{' '}
@@ -601,6 +604,81 @@ function ForwardPriceObservations({ symbol, record }) {
       </li>
     })}</ul> : null}
   </details>
+}
+
+function ResearchObservationHistory({ record, observations }) {
+  const horizons = summarizeResearchHorizons(record, observations)
+  return <section aria-label="Research observation history">
+    <h4>Observation horizons</h4>
+    <p>First available qualifying mark at or after each horizon, from up to 370 latest saved observations. No interpolation or inferred historical prices.</p>
+    <ul>{horizons.map(horizon => <li key={horizon.days}>{horizon.days} days · {horizon.asOf
+      ? <>Observed at {horizon.elapsedDays} days: price {percent(horizon.targetReturnPercent)} · VTI {percent(horizon.benchmarkReturnPercent)}
+        {horizon.totalReturnPercent == null ? ' · Total return unavailable' : ' · Cash-inclusive return ' + percent(horizon.totalReturnPercent)}</>
+      : 'Insufficient observations'}</li>)}</ul>
+    <p>Observations are research samples. Investment effectiveness requires broader forward evidence.</p>
+    <h4>Financial and thesis observations</h4>
+    {observations.map(row => {
+      const observation = row.payload?.observation
+      const snapshot = observation?.research
+      if (!snapshot) return null
+      const changes = observation.changes
+      return <details key={row.id}><summary>{timestamp(observation.observedAt)} · {snapshot.stage.replaceAll('_', ' ')}</summary>
+        <p>Evidence period {snapshot.asOf ?? 'unavailable'} · retrieved {timestamp(snapshot.retrievedAt)} · {snapshot.freshness}</p>
+        {snapshot.sourceUrl ? <a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">Financial source</a> : null}
+        <InvestmentScreenEvidence candidate={snapshot} />
+        {snapshot.reasons.map(reason => <p key={reason}>{reason}</p>)}
+        {changes?.financialChanges?.length ? <ul>{changes.financialChanges.map(change => <li key={change.metric}>
+          {change.metric} · {change.direction.toLowerCase()} · {change.previous.value.toFixed(2)} to {change.current.value.toFixed(2)} {change.current.unit}
+          {' '}<a href={change.previous.sourceUrl}>Earlier evidence</a>{' · '}<a href={change.current.sourceUrl}>Current evidence</a>
+        </li>)}</ul> : <p>No material comparable financial change established from the saved observations.</p>}
+        {changes?.valuationChange ? <p>Comparable modeled base value changed from {currency(changes.valuationChange.previous.range.base)} to {currency(changes.valuationChange.current.range.base)} per share.</p> : null}
+        {changes?.valuationStatusChanged ? <p>Valuation qualification changed: {snapshot.valuationStatus}.</p> : null}
+        {changes?.thesisChange ? <p>Human-reviewed thesis version changed on {timestamp(changes.thesisChange.current.reviewedAt)}.</p> : <p>No later reviewed thesis change established.</p>}
+      </details>
+    })}
+  </section>
+}
+
+export function ResearchObservationPanel({ symbol }) {
+  const [record, setRecord] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const inFlight = useRef(false)
+  const evidence = record?.payload?.evidence
+  async function access(start) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setPending(true)
+    try {
+      const saved = start ? (await workspaceApiClient.startResearchObservation(symbol)).savedRecord
+        : (await workspaceApiClient.getResearchObservationRecords(symbol))[0]
+      setRecord(saved ?? null)
+      setNotice(saved ? (start ? 'Original research baseline saved or already exists.' : null) : 'No research baseline saved yet.')
+    } catch (error) {
+      setNotice(error?.message ?? 'Research observations are unavailable.')
+    } finally {
+      inFlight.current = false
+      setPending(false)
+    }
+  }
+  const registered = DISCOVERY_CYCLE_TARGETS.some(target => target.symbol === symbol && symbol !== 'SPCX')
+  return <WorkspacePanel title="Investment performance observation" subtitle="Research only · no account inputs">
+    <p>Track this issuer from a human-confirmed, fresh research-qualified baseline. Manual capture may request market data within existing provider limits. The original evidence and any qualifying reference price are retained. Observed price returns are separate from hypothetical recommendations and actual portfolio performance.</p>
+    <button type="button" disabled={pending} onClick={() => access(false)}>Load research baseline</button>{' '}
+    <button type="button" disabled={pending || Boolean(record) || !registered} onClick={() => access(true)}>Confirm & start research observation</button>
+    {notice ? <p role="status">{notice}</p> : null}
+    {!registered ? <p>New baselines are unavailable for this issuer. Previously saved research can still be loaded.</p> : null}
+    {evidence ? <>
+      <p>Original observation {timestamp(evidence.observedAt)} · {evidence.research.stage.replaceAll('_', ' ')} · financial period {evidence.research.asOf}.</p>
+      <p>Source retrieved {timestamp(evidence.research.retrievedAt)} · original freshness {evidence.research.freshness} · evidence deadline {timestamp(evidence.research.expiresAt)}.</p>
+      {evidence.research.sourceUrl ? <a href={evidence.research.sourceUrl} target="_blank" rel="noreferrer">Original research evidence</a> : null}
+      <p>{evidence.sources.price ? 'Reference price ' + currency(evidence.sources.price.value) + ' · ' + evidence.sources.price.source + ' · ' + timestamp(evidence.sources.price.asOf)
+        : 'No qualifying reference price was captured. Price performance remains unavailable for this baseline.'}</p>
+      {evidence.research.valuationSummary ? <p>Original modeled bear/base/bull {currency(evidence.research.valuationSummary.range.low)} / {currency(evidence.research.valuationSummary.range.base)} / {currency(evidence.research.valuationSummary.range.high)} per share · {evidence.research.valuationSummary.assumptionProfileVersion}.</p> : <p>Original valuation unavailable.</p>}
+      <InvestmentScreenEvidence candidate={evidence.research} />
+      <ForwardPriceObservations key={record.id} symbol={symbol} record={record} researchOnly />
+    </> : null}
+  </WorkspacePanel>
 }
 
 export function LongTermDecisionPanel({ symbol }) {
@@ -875,6 +953,7 @@ export default function SymbolResearchWorkspace({
     </> : null}
     </>}
 
+    <ResearchObservationPanel key={symbol} symbol={symbol} />
     <WorkspacePanel id="symbol-research-chart" className="symbol-research-panel" title="Price & volume history" subtitle={`${history?.provider ?? 'unknown'} daily candles`}>
       {!historyCompleted && !provisional ? <p className="research-insufficient" role="status">Daily session completion is {historyCompletion}. History, indicators, and technical levels require independently qualified completion evidence. Intraday quotes remain separate.</p> : null}
       <div className="research-timeframes" role="group" aria-label="Historical timeframe">

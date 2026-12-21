@@ -1,3 +1,6 @@
+import { handleResearchObservation } from '../../lib/intelligence/researchObservationService.js'
+import { createBroadMarketScreen } from '../../lib/discovery/investmentResearchScreen.js'
+import { createInvestmentThesisRepository } from '../../lib/research/investmentThesisRepository.js'
 import { AppError } from '../../lib/errors/appError.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer } from '../../lib/intelligence/longTermDecisionComposer.js'
@@ -41,9 +44,15 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
   const fundamentalService = providedFundamentalService ?? createFundamentalEvidenceService()
   const marketDataService = providedMarketDataService ?? createMarketDataService({ finnhubApiKey: env.FINNHUB_API_KEY, twelveDataApiKey: env.TWELVEDATA_API_KEY })
   const composeLongTermDecision = decisionComposer ?? createLongTermDecisionComposer({ fundamentalService, marketDataService, thesisRepository, accountContextRepository, clock })
+  const broadScreen = createBroadMarketScreen({ fundamentalService, clock })
   const executionCostAssumptions = normalizeLongTermExecutionCosts(longTermExecutionCostAssumptions)
   return createOrganizationAuthenticatedApiHandler(async ({ event, query, body, tenantContext, user, membership, repository }) => {
     const input = event.httpMethod === 'GET' ? query : body
+    if (input.view === 'research') return handleResearchObservation({ event, input, user, membership,
+      scope: { organizationId: tenantContext.organizationId, teamWorkspaceId: tenantContext.teamWorkspaceId, userId: tenantContext.userId ?? user.id },
+      records: recommendationRepository ?? createLongTermRecommendationRepository({ database: repository }),
+      thesisRepository: thesisRepository ?? createInvestmentThesisRepository({ database: repository }),
+      fundamentalService, broadScreen, marketDataService, clock, corporateActionEvidenceReader, readCorporateActionEvidence })
     const observe = event.httpMethod === 'POST' && body.operation === 'observe'
     const coverage = event.httpMethod === 'GET' && query.view === 'coverage'
     const historyParameters = coverage ? ['organizationId', 'view'] : ['organizationId', 'symbol', 'limit', 'recordId']
