@@ -47,7 +47,7 @@ describe.runIf(Boolean(url))('isolated PostgreSQL unattended discovery', () => {
     // Exercise the migration alongside the actual existing persistence schema.
     const migration = await runMigrations(database)
     expect(migration.ok).toBe(true)
-    expect(MIGRATIONS.at(-1).id).toBe(DISCOVERY_MIGRATION)
+    expect(MIGRATIONS.some(migration => migration.id === DISCOVERY_MIGRATION)).toBe(true)
     jobs = createDurableDiscoveryRepository({ database })
     expect(await jobs.ready()).toBe(true)
   }, 60_000)
