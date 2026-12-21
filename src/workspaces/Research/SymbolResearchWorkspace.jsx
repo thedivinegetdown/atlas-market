@@ -678,12 +678,14 @@ export function ResearchObservationPanel({ symbol }) {
   const [notice, setNotice] = useState(null)
   const inFlight = useRef(false)
   const evidence = record?.payload?.evidence
-  async function access(start) {
+  async function access(start, requireAlignedBenchmark = false) {
     if (inFlight.current) return
     inFlight.current = true
     setPending(true)
     try {
-      const saved = start ? (await workspaceApiClient.startResearchObservation(symbol)).savedRecord
+      const saved = start ? (await (requireAlignedBenchmark
+        ? workspaceApiClient.startResearchObservation(symbol, { requireAlignedBenchmark: true })
+        : workspaceApiClient.startResearchObservation(symbol))).savedRecord
         : (await workspaceApiClient.getResearchObservationRecords(symbol))[0]
       setRecord(saved ?? null)
       setNotice(saved ? (start ? 'Original research baseline saved or already exists.' : null) : 'No research baseline saved yet.')
@@ -699,6 +701,10 @@ export function ResearchObservationPanel({ symbol }) {
     <p>Track this issuer from a human-confirmed, fresh research-qualified baseline. Manual capture may request market data within existing provider limits. The original evidence and any qualifying reference price are retained. Observed price returns are separate from hypothetical recommendations and actual portfolio performance.</p>
     <button type="button" disabled={pending} onClick={() => access(false)}>Load research baseline</button>{' '}
     <button type="button" disabled={pending || Boolean(record) || !registered} onClick={() => access(true)}>Confirm & start research observation</button>
+    {registered && symbol !== 'VTI' ? <>
+      <p>For comparative performance, capture both the company and VTI in the same fresh quote window. A comparative reference is saved only when both qualify. Existing references are immutable.</p>
+      <button type="button" disabled={pending || Boolean(record)} onClick={() => access(true, true)}>Confirm & start VTI comparison</button>
+    </> : null}
     {notice ? <p role="status">{notice}</p> : null}
     {!registered ? <p>New baselines are unavailable for this issuer. Previously saved research can still be loaded.</p> : null}
     {evidence ? <>
@@ -707,6 +713,7 @@ export function ResearchObservationPanel({ symbol }) {
       {evidence.research.sourceUrl ? <a href={evidence.research.sourceUrl} target="_blank" rel="noreferrer">Original research evidence</a> : null}
       <p>{evidence.sources.price ? 'Reference price ' + currency(evidence.sources.price.value) + ' · ' + evidence.sources.price.source + ' · ' + timestamp(evidence.sources.price.asOf)
         : 'No qualifying reference price was captured. Price performance remains unavailable for this baseline.'}</p>
+      {evidence.benchmark?.status === 'CAPTURED_AT_SAVE_REVIEW' && evidence.benchmark.mark ? <p>VTI reference {currency(evidence.benchmark.mark.value)} · {evidence.benchmark.mark.source} · {timestamp(evidence.benchmark.mark.asOf)}.</p> : null}
       {evidence.research.valuationSummary ? <p>Original modeled bear/base/bull {currency(evidence.research.valuationSummary.range.low)} / {currency(evidence.research.valuationSummary.range.base)} / {currency(evidence.research.valuationSummary.range.high)} per share · {evidence.research.valuationSummary.assumptionProfileVersion}.</p> : <p>Original valuation unavailable.</p>}
       <InvestmentScreenEvidence candidate={evidence.research} />
       <ForwardPriceObservations key={record.id} symbol={symbol} record={record} researchOnly />
@@ -726,8 +733,10 @@ export function LongTermDecisionPanel({ symbol }) {
   const requestPending = useRef(false)
   const busy = loading || historyStatus === 'loading'
   const deadline = getLongTermQuoteDeadline(decision)
+  const comparisonDeadline = decision?.valuationComparison ? Math.min(Date.parse(decision.price?.expiresAt), Date.parse(decision.researchExpiresAt)) : NaN
   const disclosureDeadline = Date.parse(decision?.vtiIssuerExposure?.expiresAt)
-  const nextExpiry = deadline != null && disclosureDeadline >= checkedAt ? Math.min(deadline, disclosureDeadline) : deadline
+  const deadlines = [deadline, disclosureDeadline, comparisonDeadline].filter(value => Number.isFinite(value) && value >= checkedAt)
+  const nextExpiry = deadlines.length ? Math.min(...deadlines) : null
   const exposureCurrent = disclosureDeadline >= checkedAt
   const reviewEligible = decision?.recommendationReview?.eligibility === 'ELIGIBLE_FOR_HUMAN_SAVE_REVIEW'
   const hasQuoteTerms = Boolean(decision?.price || decision?.sizing?.status === 'OWNER_REPORTED_CONTEXT' || reviewEligible)
@@ -822,14 +831,24 @@ export function LongTermDecisionPanel({ symbol }) {
           {' · '}{timestamp(mark.asOf)}.</li>)}</ul>
         {exposureCurrent ? null : <p>Fund holdings and indirect issuer exposure are unavailable in this calculation.</p>}
       </div> : null}
-      {decision.valuation ? <p>Valuation range: <strong>{currency(decision.valuation.intrinsicValueRange.low)}–{currency(decision.valuation.intrinsicValueRange.high)}</strong>. Model estimate, not a market fact.</p> : null}
+      {decision.valuation ? <p>Modeled bear, base and bull values <strong>{currency(decision.valuation.intrinsicValueRange.low)} / {currency(decision.valuation.intrinsicValueRange.base)} / {currency(decision.valuation.intrinsicValueRange.high)}</strong> per share. Model estimate, not a market fact.</p> : null}
+      {decision.valuationComparison && checkedAt <= comparisonDeadline ? <section aria-label="Portfolio-independent valuation comparison">
+        <p><strong>{decision.valuationComparison.classification === 'ABOVE_ALL_MODELED_SCENARIOS' ? 'Current price exceeds all modeled valuation scenarios.'
+          : decision.valuationComparison.classification === 'BELOW_ALL_MODELED_SCENARIOS' ? 'Current price is below all modeled valuation scenarios.' : 'Current price is within the modeled valuation range.'}</strong></p>
+        <p>Margin of safety (bear / base / bull) {percent(decision.valuationComparison.bear.marginOfSafetyPercent)} / <strong>{percent(decision.valuationComparison.base.marginOfSafetyPercent)}</strong> / {percent(decision.valuationComparison.bull.marginOfSafetyPercent)}.</p>
+        <p>Base implied upside or downside {percent(decision.valuationComparison.base.impliedUpsidePercent)}. Conditional valuation reference {currency(decision.valuationComparison.policyEntryReferenceUsd)} at the policy's {percent(decision.valuationComparison.policyMarginOfSafetyPercent)} margin of safety.</p>
+        <p>Research estimate only. Personalized eligibility and sizing depend on the evidence gates below.</p>
+      </section> : decision.valuation ? <p>Current price-relative valuation comparison unavailable. Qualifying valuation and fresh price evidence are required.</p> : null}
       {decision.fundAllocation ? <p>Reviewed VTI target <strong>{percent(decision.fundAllocation.targetPercent)}</strong> · direct allocation{' '}
         <strong>{decision.fundAllocation.currentPercent == null || quoteExpired ? 'unavailable' : percent(decision.fundAllocation.currentPercent)}</strong>.
         {' '}<a href={decision.fundAllocation.indexSourceUrl} target="_blank" rel="noreferrer">{decision.fundAllocation.indexName}</a>
         {' · '}<a href={decision.fundAllocation.feeSourceUrl} target="_blank" rel="noreferrer">{percent(decision.fundAllocation.expensePercent)} annual expense ratio</a>
         {' · '}<a href={decision.fundAllocation.holdingsSourceUrl} target="_blank" rel="noreferrer">Holdings as of {decision.fundAllocation.holdingsAsOfDate}</a>.</p> : null}
-      {decision.marginOfSafetyPercent != null ? <p>Base-value margin of safety: <strong>{percent(decision.marginOfSafetyPercent)}</strong> · policy {decision.actionPolicy?.version ?? 'unavailable'}.</p> : null}
+      {decision.marginOfSafetyPercent != null && !decision.valuationComparison && !quoteExpired ? <p>Base-value margin of safety: <strong>{percent(decision.marginOfSafetyPercent)}</strong> · policy {decision.actionPolicy?.version ?? 'unavailable'}.</p> : null}
       {decision.actionReasons?.length ? <div className="decision-blockers"><strong>Deterministic action reasons</strong><ul>{decision.actionReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div> : null}
+      {decision.businessResearch ? <details><summary>Business and financial quality · source-linked research</summary>
+        <ThesisResearchAssessment assessment={decision.businessResearch} />
+      </details> : null}
       {decision.thesisExit ? <details open><summary>Reviewed thesis exit evidence</summary>
         <p>Thesis reviewed {timestamp(decision.thesisExit.reviewedAt)}.</p>
         <ul>{decision.thesisExit.evidence.map((item) => <li key={`${item.measure}-${item.end}`}>

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFundamentalEvidenceService } from '../lib/research/fundamentalEvidenceService.js'
 import { createLongTermRecommendationRecordsHandler } from '../netlify/functions/long-term-recommendation-records.js'
-import { buildLongTermForwardObservation, summarizeResearchHorizons, summarizeLongTermForwardPrices } from '../lib/intelligence/longTermRecommendationBenchmark.js'
+import { buildLongTermForwardObservation, hasAlignedResearchReference, summarizeResearchHorizons, summarizeLongTermForwardPrices } from '../lib/intelligence/longTermRecommendationBenchmark.js'
 import { compareResearchObservations, snapshotResearchCandidate } from '../lib/intelligence/researchObservationService.js'
 import { RESEARCH_OBSERVATION_ACCOUNT, RESEARCH_OBSERVATION_DOMAIN, RESEARCH_OBSERVATION_VERSION, RESEARCH_OBSERVATION_BOUNDARIES } from '../lib/intelligence/researchObservationContract.js'
 import { appleAcquisitionFixture, RETRIEVED_AT } from './fixtures/secAppleFundamentalFixtures.js'
@@ -133,6 +133,79 @@ describe('research-only investment observation', () => {
     expect(summarizeLongTermForwardPrices(first.savedRecord, [data(actual).savedObservation]).targetCount).toBe(0)
   })
 
+  it('saves an aligned comparative reference with original timestamps and returns the immutable duplicate', async () => {
+    const c = configuration()
+    const input = request('POST', { operation: 'start', reviewConfirmed: true, requireAlignedBenchmark: true })
+    const first = await c.handler(input)
+    expect(first.statusCode).toBe(200)
+    expect(data(first).savedRecord.payload.evidence).toMatchObject({ requireAlignedBenchmark: true,
+      sources: { price: mark('AAPL', 100) }, benchmark: { mark: mark('VTI', 200) } })
+    c.advance(LATER)
+    expect(data(await c.handler(input))).toMatchObject({ idempotent: true, savedRecord: data(first).savedRecord })
+    expect(c.getQuote).toHaveBeenCalledTimes(2)
+    expect(c.records.saveResearchBaseline).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['missing', 'expired', 'future', 'wrong-identity', 'expires-during-pair'])('rejects a %s benchmark and never saves a partial reference', async (failure) => {
+    const c = configuration()
+    const actualQuote = c.getQuote.getMockImplementation()
+    c.getQuote.mockImplementation(async symbol => {
+      if (symbol !== 'VTI') return actualQuote(symbol)
+      const quote = await actualQuote(symbol)
+      if (failure === 'missing') return null
+      if (failure === 'expired') quote.provenance.observedAt = new Date(Date.parse(NOW) - 90_001).toISOString()
+      if (failure === 'future') quote.provenance.observedAt = new Date(Date.parse(NOW) + 1).toISOString()
+      if (failure === 'wrong-identity') quote.instrumentIdentity.mic = 'XNAS'
+      if (failure === 'expires-during-pair') {
+        c.advance(new Date(Date.parse(NOW) + 90_001).toISOString())
+        quote.provenance.observedAt = new Date(Date.parse(NOW) + 90_001).toISOString()
+      }
+      return quote
+    })
+    const input = request('POST', { operation: 'start', reviewConfirmed: true, requireAlignedBenchmark: true })
+    expect((await c.handler(input)).statusCode).toBe(409)
+    expect(c.records.saveResearchBaseline).not.toHaveBeenCalled()
+    expect(c.getQuote).toHaveBeenCalledTimes(2)
+  })
+
+  it('reuses a still-current server-verified candidate mark on a later explicit capture attempt', async () => {
+    const c = configuration()
+    const actualQuote = c.getQuote.getMockImplementation()
+    c.getQuote.mockImplementationOnce(actualQuote).mockResolvedValueOnce(null)
+    const input = request('POST', { operation: 'start', reviewConfirmed: true, requireAlignedBenchmark: true })
+    expect((await c.handler(input)).statusCode).toBe(409)
+    expect((await c.handler(input)).statusCode).toBe(200)
+    expect(c.getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'VTI', 'VTI'])
+  })
+
+  it('accepts the existing 90-second boundary and rejects a pair even one millisecond outside it', () => {
+    const candidate = evidence(mark('AAPL', 100, new Date(Date.parse(NOW) - 90_000).toISOString()))
+    expect(hasAlignedResearchReference(candidate)).toBe(true)
+    expect(hasAlignedResearchReference(candidate, new Date(Date.parse(NOW) + 1).toISOString())).toBe(false)
+    expect(hasAlignedResearchReference({ ...candidate, benchmark: { ...candidate.benchmark, mark: mark('VTI', 200, new Date(Date.parse(NOW) + 1).toISOString()) } })).toBe(false)
+  })
+
+  it('reports persistence-time expiry without a success record', async () => {
+    const c = configuration()
+    c.records.saveResearchBaseline.mockResolvedValueOnce({ code: 'research_comparative_quotes_required' })
+    const response = await c.handler(request('POST', { operation: 'start', reviewConfirmed: true, requireAlignedBenchmark: true }))
+    expect(response.statusCode).toBe(409)
+    expect(data(response)?.savedRecord).toBeUndefined()
+    expect(c.records.saveResearchBaseline).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves a standalone baseline and rejects strict self-comparison without acquiring quotes', async () => {
+    const c = configuration({ withPrice: false })
+    const ordinary = request('POST', { operation: 'start', reviewConfirmed: true })
+    const first = data(await c.handler(ordinary)).savedRecord
+    const strict = request('POST', { operation: 'start', reviewConfirmed: true, requireAlignedBenchmark: true })
+    expect((await c.handler(strict)).statusCode).toBe(409)
+    expect((await c.handler(request('POST', { operation: 'start', symbol: 'VTI', reviewConfirmed: true, requireAlignedBenchmark: true }))).statusCode).toBe(400)
+    expect(data(await c.handler(ordinary)).savedRecord).toEqual(first)
+    expect(c.getQuote).toHaveBeenCalledTimes(1)
+    expect(c.records.saveResearchBaseline).toHaveBeenCalledTimes(1)
+  })
+
   it('requires authentication, matching tenant, Owner confirmation and server-generated evidence', async () => {
     const c = configuration()
     const get = request('GET', {})
@@ -140,6 +213,8 @@ describe('research-only investment observation', () => {
     expect((await c.handler(request('GET', { organizationId: 'org-other' }))).statusCode).toBe(403)
     expect((await c.handler(request('POST', { operation: 'start' }))).statusCode).toBe(400)
     expect((await c.handler(request('POST', { operation: 'start', reviewConfirmed: true, observedAt: NOW }))).statusCode).toBe(400)
+    expect((await c.handler(request('POST', { operation: 'start', reviewConfirmed: true, requireAlignedBenchmark: 'true' }))).statusCode).toBe(400)
+    expect((await c.handler(request('POST', { operation: 'start', organizationId: 'org-other', reviewConfirmed: true, requireAlignedBenchmark: true }))).statusCode).toBe(403)
     expect((await c.handler(request('POST', { operation: 'start', reviewConfirmed: true, accountId: 'fidelity-roth-ira' }))).statusCode).toBe(400)
     expect((await c.handler(request('GET', { recordId: 'long-term-recommendation-0123456789abcdef0123456789abcdef' }))).statusCode).toBe(400)
     expect((await c.handler(request('POST', { operation: 'start', reviewConfirmed: true, symbol: 'SPCX' }))).statusCode).toBe(400)

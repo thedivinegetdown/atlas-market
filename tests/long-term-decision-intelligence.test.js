@@ -82,6 +82,28 @@ describe('long-term Decision Intelligence foundation', () => {
       .toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null })
   })
 
+  it('compares a qualifying price above all scenarios without portfolio data or a reviewed thesis', () => {
+    const inputs = evidence()
+    const { low, base, high } = inputs.valuation.intrinsicValueRange
+    inputs.priceEvidence.price = high * 1.2
+    const result = buildLongTermDecisionIntelligence({ ...inputs, accountContext: null, thesisReview: null,
+      actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })
+    expect(result).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', recommendationEligibility: 'BLOCKED',
+      sizing: { proposedAmountUsd: null, proposedShareQuantity: null }, valuationComparison: { researchOnly: true,
+        classification: 'ABOVE_ALL_MODELED_SCENARIOS', policyMarginOfSafetyPercent: 25 } })
+    for (const [scenario, value] of [['bear', low], ['base', base], ['bull', high]]) {
+      expect(result.valuationComparison[scenario].marginOfSafetyPercent).toBeCloseTo((value - inputs.priceEvidence.price) / value * 100, 5)
+    }
+    expect(result.valuationComparison.policyEntryReferenceUsd).toBeCloseTo(Math.floor(base * 75) / 100, 2)
+    expect(result.researchContext.facts.length).toBeGreaterThan(0)
+    expect(result.businessResearch).toEqual(inputs.thesis.researchAssessment)
+    const expired = buildLongTermDecisionIntelligence({ ...inputs, accountContext: null,
+      generatedAt: new Date(Date.parse(RETRIEVED_AT) + 90_001).toISOString() })
+    expect(expired.valuationComparison).toBeNull()
+    expect(buildLongTermDecisionIntelligence({ ...inputs, valuation: { ...inputs.valuation, boundaries: { decisionEligible: false } },
+      generatedAt: RETRIEVED_AT }).valuationComparison).toBeNull()
+  })
+
   it('applies the versioned action policy without granting execution authority', () => {
     const inputs = evidence()
     inputs.priceEvidence.price = inputs.valuation.intrinsicValueRange.base * 0.7

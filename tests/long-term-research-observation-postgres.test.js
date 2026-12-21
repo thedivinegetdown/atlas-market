@@ -66,4 +66,30 @@ describe.skipIf(!databaseUrl)('research observations on the existing PostgreSQL 
     expect(await operatorActions.getScoped(baseline.id, scoped)).toBeNull()
     expect(await operatorActions.get(baseline.id)).toBeNull()
   })
+
+  it('enforces the comparative deadline at insert and preserves first-writer uniqueness', async () => {
+    const tenant = { ...scoped, organizationId: 'test-comparative-' + randomUUID() }
+    const databaseNow = new Date((await pool.query('SELECT clock_timestamp() AS now')).rows[0].now).getTime()
+    const iso = offset => new Date(databaseNow + offset).toISOString()
+    const price = (symbol, asOf) => ({ symbol, asOf, value: 100, source: 'fixture-provider', dataStatus: 'LIVE', currency: 'USD', mic: symbol === 'VTI' ? 'ARCX' : 'XNAS' })
+    const comparative = (observedAt, quoteAt) => ({ ...source, observedAt, requireAlignedBenchmark: true,
+      research: { ...source.research, expiresAt: iso(600_000) }, sources: { price: price('AAPL', quoteAt) },
+      benchmark: { status: 'CAPTURED_AT_SAVE_REVIEW', mark: price('VTI', quoteAt) } })
+    const save = (evidence, scope = tenant) => records.saveResearchBaseline({ evidence, scope, reviewedByUserId: scope.userId,
+      reviewedAt: evidence.observedAt, reviewConfirmed: true })
+    // Both prices were valid at application capture but have expired at actual persistence.
+    expect(await save(comparative(iso(-100_000), iso(-100_000)))).toEqual({ code: 'research_comparative_quotes_required' })
+    expect(await records.listHistory({ scope: tenant, symbol: 'AAPL' })).toEqual([])
+    const current = comparative(iso(-1000), iso(-2000))
+    const [a, b] = await Promise.all([save(current), save(current)])
+    expect(a.record.id).toBe(b.record.id)
+    expect([a.idempotent, b.idempotent].sort()).toEqual([false, true])
+    expect(a.record.payload.evidence).toMatchObject({ requireAlignedBenchmark: true, sources: current.sources, benchmark: current.benchmark })
+    expect(await records.listHistory({ scope: { ...tenant, userId: 'other' }, symbol: 'AAPL' })).toEqual([])
+    const standaloneTenant = { ...tenant, organizationId: 'test-standalone-' + randomUUID() }
+    const standalone = { ...current, requireAlignedBenchmark: false, benchmark: { status: 'UNAVAILABLE' } }
+    const first = await save(standalone, standaloneTenant)
+    expect(await save(current, standaloneTenant)).toEqual({ code: 'research_comparative_baseline_conflict' })
+    expect(await records.listHistory({ scope: standaloneTenant, symbol: 'AAPL' })).toEqual([first.record])
+  })
 })

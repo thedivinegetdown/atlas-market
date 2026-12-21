@@ -252,9 +252,10 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return response.records ?? []
     },
 
-    startResearchObservation(symbol) {
+    startResearchObservation(symbol, { requireAlignedBenchmark = false } = {}) {
       return request('long-term-recommendation-records', {}, 'Unable to start research observation', { method: 'POST',
-        body: { organizationId: 'org-atlas-local', view: 'research', symbol, operation: 'start', reviewConfirmed: true } })
+        body: { organizationId: 'org-atlas-local', view: 'research', symbol, operation: 'start', reviewConfirmed: true,
+          ...(requireAlignedBenchmark ? { requireAlignedBenchmark: true } : {}) } })
     },
 
     async getResearchObservations({ symbol, recordId }) {

@@ -135,6 +135,35 @@ describe('long-term Decision Intelligence presentation', () => {
     expect(container.textContent).toContain('Recommendation history is unavailable')
   })
 
+  it.each([320, 390, 1280])('shows price-relative research without portfolio eligibility at %s px and withdraws it on expiry', async width => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'))
+    container = document.createElement('div')
+    container.style.width = `${width}px`
+    document.body.appendChild(container)
+    root = createRoot(container)
+    vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'INSUFFICIENT_EVIDENCE', recommendationEligibility: 'BLOCKED',
+      evidenceQuality: { completeness: '4/6', consistency: 'INCOMPLETE', freshness: 'FRESH' },
+      price: { value: 339.41, source: 'fixture-provider', asOf: '2026-11-29T12:00:00Z', expiresAt: '2026-11-29T12:01:30Z' },
+      researchExpiresAt: '2026-11-30T12:00:00Z', valuation: { intrinsicValueRange: { low: 149.80, base: 205.97, high: 262.15 } },
+      valuationComparison: { classification: 'ABOVE_ALL_MODELED_SCENARIOS', bear: { marginOfSafetyPercent: -126.58 },
+        base: { marginOfSafetyPercent: -64.78, impliedUpsidePercent: -39.31 }, bull: { marginOfSafetyPercent: -29.47 },
+        policyMarginOfSafetyPercent: 25, policyEntryReferenceUsd: 154.47 },
+      missingEvidence: [{ key: 'ownerAccountContext', reason: 'Owner-reported cash and holdings required' }],
+      sizing: { status: 'WITHHELD', proposedAmountUsd: null, proposedShareQuantity: null } })
+    act(() => root.render(<LongTermDecisionPanel symbol="AAPL" />))
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Evaluate long-term evidence').click())
+    expect(container.textContent).toContain('Current price exceeds all modeled valuation scenarios')
+    expect(container.textContent).toContain('-64.78%')
+    expect(container.textContent).toContain('$154.47')
+    expect(container.textContent).toContain('Owner-reported cash and holdings required')
+    expect([...container.querySelectorAll('button')].find(button => button.textContent === 'Save Recommendation Review').disabled).toBe(true)
+    await act(async () => vi.advanceTimersByTimeAsync(90_001))
+    expect(container.textContent).not.toContain('Current price exceeds all modeled valuation scenarios')
+    expect(container.textContent).not.toContain('$154.47')
+    expect(container.textContent).toContain('Current price-relative valuation comparison unavailable')
+  })
+
   it('labels an eligible policy plan as manual and Owner-reported without execution controls', async () => {
     vi.spyOn(workspaceApiClient, 'getLongTermDecisionIntelligence').mockResolvedValue({ recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
       evidenceQuality: { completeness: '6/6', consistency: 'CONSISTENT', freshness: 'FRESH' },
