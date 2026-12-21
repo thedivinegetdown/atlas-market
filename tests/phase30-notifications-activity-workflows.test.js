@@ -203,6 +203,17 @@ describe('Phase 30D in-app notification center', () => {
     expect(stored.tenantScope.userId).toBe(stored.userId)
   })
 
+  it('rejects forged discovery notifications and retrieves only the existing authorized scope', async () => {
+    const create=vi.fn(),list=vi.fn(async()=>[])
+    const handler=createInAppNotificationsHandler({repositoryFactory:()=>createMockPersistenceRepository(),organizationMembershipRepository:membershipRepository('owner'),preferenceRepository:preferenceRepository(),notificationRepository:{create,list},env:{TRADING_MODE:'paper'}})
+    const forged=parseResponse(await handler(authEvent('POST',{notification:{id:'long-term-discovery-change-forged',title:'Fake research notice'}})))
+    expect(forged.statusCode).toBe(400)
+    expect(create).not.toHaveBeenCalled()
+    const response=parseResponse(await handler({...authEvent('GET'),queryStringParameters:{...authEvent('GET').queryStringParameters,discoveryChanges:'true'}}))
+    expect(response.statusCode).toBe(200)
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({discoveryChanges:true,tenantContext:expect.objectContaining({organizationId:tenantContext.organizationId})}))
+  })
+
   it('serves notification APIs without external delivery or sensitive session material', async () => {
     const options = {
       repositoryFactory: () => createMockPersistenceRepository(),

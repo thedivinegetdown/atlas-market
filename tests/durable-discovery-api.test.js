@@ -24,6 +24,28 @@ const get = (organizationId = 'org-a') => ({ httpMethod: 'GET', headers, querySt
 const post = (body = {}) => ({ httpMethod: 'POST', headers, body: JSON.stringify({ organizationId: 'org-a', operation: 'start', runId, expectedRunId: null, confirmed: true, maxSecRequests: 220, frequencyHours: null, ...body }) })
 
 describe('durable discovery approval and Owner API', () => {
+  it('requires a scoped authenticated Owner, CSRF and explicit consent to control investment notifications', async () => {
+    const configured=options()
+    configured.env={...env,ATLAS_DISCOVERY_APPROVAL:JSON.stringify({...JSON.parse(env.ATLAS_DISCOVERY_APPROVAL),weeklyRecurring:true,providerAllowance:{...allowance,secPerMinute:2}})}
+    Object.assign(configured.discoveryRepository,{readyRecurring:vi.fn(async()=>true),weeklyAuthorization:vi.fn(async()=>true),
+      readyNotifications:vi.fn(async()=>true),notificationStatus:vi.fn(async()=>({enabled:false})),controlNotifications:vi.fn(async()=>({enabled:true}))})
+    const handler=createLongTermDiscoveryJobsHandler(configured)
+    const request=(overrides={})=>({httpMethod:'POST',headers,body:JSON.stringify({organizationId:'org-a',operation:'enable-notifications',runId,confirmed:true,...overrides})})
+    expect(JSON.parse((await handler(get())).body).data).toMatchObject({notificationMonitoringAvailable:true,notificationMonitoring:{enabled:false}})
+    expect((await handler({...request(),headers:{'content-type':'application/json'}})).statusCode).toBe(401)
+    expect((await handler({...request(),headers:{authorization:headers.authorization,'content-type':'application/json'}})).statusCode).toBe(403)
+    expect((await handler(request({organizationId:'org-b'}))).statusCode).toBe(403)
+    expect((await handler(request({confirmed:false}))).statusCode).toBe(400)
+    expect((await handler(request({userId:'other'}))).statusCode).toBe(400)
+    expect((await createLongTermDiscoveryJobsHandler({...configured,organizationMembershipRepository:options('admin').organizationMembershipRepository})(request())).statusCode).toBe(403)
+    expect((await createLongTermDiscoveryJobsHandler({...configured,clock:()=> '2026-12-22T00:00:00Z'})(request())).statusCode).toBe(503)
+    expect(configured.discoveryRepository.controlNotifications).not.toHaveBeenCalled()
+    expect((await handler(request())).statusCode).toBe(200)
+    expect(configured.discoveryRepository.controlNotifications).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({scope:{organizationId:'org-a',userId:user.id,teamWorkspaceId:null},ownerConfirmed:true,runId}))
+    expect((await createLongTermDiscoveryJobsHandler({...configured,clock:()=> '2026-12-22T00:00:00Z'})(request({operation:'disable-notifications'}))).statusCode).toBe(200)
+    configured.discoveryRepository.readyNotifications.mockResolvedValue(false)
+    expect((await handler(request())).statusCode).toBe(503)
+  })
   it('requires the weekly authorization, migrated schema and exact weekly limits before Owner enrollment', async () => {
     const configured = options()
     configured.env = { ...env, ATLAS_DISCOVERY_APPROVAL: JSON.stringify({ ...JSON.parse(env.ATLAS_DISCOVERY_APPROVAL), weeklyRecurring: true,

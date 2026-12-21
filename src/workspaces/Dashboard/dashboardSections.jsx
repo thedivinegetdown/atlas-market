@@ -254,7 +254,40 @@ const EMPTY_CYCLE = Object.freeze({ status: 'IDLE', checked: [], results: {}, ch
 const emptyCycleSnapshot = () => EMPTY_CYCLE
 const emptyCycleSubscribe = () => () => {}
 
-function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable }) {
+function DiscoveryChangeNotifications({ durable, identityKey }) {
+  const [loaded, setLoaded] = useState(null)
+  const monitoring = durable.server.notificationMonitoring
+  const available = durable.server.notificationMonitoringAvailable
+  const completedAt = monitoring?.lastCompletedAt
+  const runId = durable.server.run?.runId
+  const running = durable.server.run?.status === 'running'
+  useEffect(() => {
+    if (!available || !identityKey) return
+    let disposed = false
+    workspaceApiClient.getDiscoveryChangeNotifications().then(items => {
+      if (!disposed) setLoaded({ identityKey, items })
+    }).catch(() => { if (!disposed) setLoaded({ identityKey, error: true }) })
+    return () => { disposed = true }
+  }, [available, identityKey, completedAt, runId])
+  if (!available) return null
+  const items = loaded?.identityKey === identityKey ? loaded.items ?? [] : []
+  const evidence = (value, name) => <span>{name}: {value.value ?? 'Unavailable'} {value.unit !== 'classification' ? value.unit : ''}{value.period ? ` (${value.period})` : ''}{value.sourceUrl ? <> · <a href={value.sourceUrl}>{name} filing</a></> : null}</span>
+  return <section className="financial-screen-evidence" aria-label="Investment research notifications">
+    <h4>Investment research notifications</h4>
+    <p>{monitoring?.enabled ? 'Enabled for the current weekly discovery authorization.' : 'Disabled. Confirm monitoring to receive in-app research changes after completed weekly discovery.'} The initial scan establishes a baseline. No additional provider requests or automatic trades.</p>
+    {runId ? <button type="button" disabled={durable.busy || (!monitoring?.enabled && (!durable.server.runnerAuthorized || running))}
+      onClick={() => durable.control(monitoring?.enabled ? 'disable-notifications' : 'enable-notifications', { runId, confirmed: true })}>{monitoring?.enabled ? 'Disable investment notifications' : 'Enable investment notifications'}</button> : null}
+    {completedAt ? <p>Last completed comparison <time>{completedAt}</time> · {monitoring.lastDelivered} new notifications.</p> : null}
+    {loaded?.identityKey === identityKey && loaded.error ? <p role="alert">Saved notifications are temporarily unavailable.</p> : null}
+    {items.length ? items.map(item => <details key={item.id} style={{ overflowWrap: 'anywhere' }}><summary>{item.researchChange.symbol} · {item.researchChange.issuer || item.title} · {display(item.severity)}</summary>
+      <p>{item.message} <time>{item.createdAt}</time></p>
+      <ul>{item.researchChange.events.map((event,index) => <li key={`${event.kind}-${index}`}><strong>{event.label}</strong><p>{evidence(event.previous,'Previous')}<br />{evidence(event.current,'Current')}</p><p>{event.why}</p></li>)}</ul>
+      <LinkOrAnchor to={item.researchChange.route}>Review company research and risks</LinkOrAnchor>
+    </details>) : <p>No saved material research changes to review.</p>}
+  </section>
+}
+
+function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable, identityKey }) {
   const [now, setNow] = useState(Date.now)
   const [budget, setBudget] = useState(DISCOVERY_CYCLE_SEC_BUDGET)
   const [frequency, setFrequency] = useState('')
@@ -304,6 +337,7 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable })
         {durable.server.secBudgetAdjustment ? <p role="status">{durable.server.secBudgetAdjustment.status === 'INCREASED' ? 'Daily SEC research limit increased.' : 'The approved daily SEC limit is already compatible.'}</p> : null}
       </div> : null}
       {durable.server.run?.schedule?.enabled ? <button type="button" disabled={durable.busy} onClick={() => durable.control('disable', { runId: durable.server.run.runId })}>{durable.server.weeklyRecurring ? 'Disable and withdraw weekly authorization' : 'Disable recurring discovery'}</button> : null}
+      <DiscoveryChangeNotifications durable={durable} identityKey={identityKey} />
       {durable.error ? <p role="alert">{durable.error}</p> : null}</> : <p>Discovery runs while the authenticated Atlas session is open. Progress is retained across workspace navigation and can be resumed after an interruption when browser session storage is available. No unattended monitoring is enabled.</p>}
   </section>
 }
@@ -438,7 +472,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
       {screen.notice ? <p role="status">{screen.notice}</p> : null}
       {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
     </details> : null}
-    {!state && controller ? durableMode ? <DiscoveryCyclePanel durable={durable} cycle={durableRun ? { ...durableRun.cycle, status: durableRun.status.toUpperCase(), workerActive: false, inFlight: false } : EMPTY_CYCLE}
+    {!state && controller ? durableMode ? <DiscoveryCyclePanel durable={durable} identityKey={marketSession?.identityKey} cycle={durableRun ? { ...durableRun.cycle, status: durableRun.status.toUpperCase(), workerActive: false, inFlight: false } : EMPTY_CYCLE}
       controller={{ pause: () => durable.control('pause', { runId: durableRun.runId }), resume: () => durable.control('resume', { runId: durableRun.runId }), cancel: () => durable.control('cancel', { runId: durableRun.runId }) }} disabled={durable.busy} />
       : <DiscoveryCyclePanel controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
     <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals.</p>

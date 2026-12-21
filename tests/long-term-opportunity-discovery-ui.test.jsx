@@ -27,6 +27,27 @@ function candidate(symbol, classification, recommendation, rankingScore = null, 
 }
 
 describe('Owner long-term opportunity presentation', () => {
+  it('presents saved financial change evidence and independent monitoring controls without provider acquisition', async () => {
+    const run={runId:'76f02ebc-4827-4a73-81ac-589efe2ac930',status:'completed',cycle:emptyDiscoveryCycle(),schedule:{enabled:true,frequencyHours:156},maxSecRequests:220}
+    const source='https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/aapl.htm'
+    vi.spyOn(workspaceApiClient,'getDurableDiscovery').mockResolvedValue({mode:'DURABLE',enabled:true,schemaReady:true,weeklyRecurring:true,runnerAuthorized:true,notificationMonitoringAvailable:true,notificationMonitoring:{enabled:false},run})
+    const load=vi.spyOn(workspaceApiClient,'getDiscoveryChangeNotifications').mockResolvedValue([{id:'fixture',title:'Investment review',message:'Review risks',severity:'caution',createdAt:'2026-12-21T18:00:00Z',researchChange:{symbol:'AAPL',route:'/research/AAPL?view=financial-screen',events:[{kind:'FINANCIAL_DECLINE',label:'Free cash flow',why:'Review sustainability',previous:{value:'100',unit:'USD',period:'2025-09-30',sourceUrl:source},current:{value:'70',unit:'USD',period:'2026-09-30',sourceUrl:source}}]}}])
+    const control=vi.spyOn(workspaceApiClient,'controlDurableDiscovery').mockResolvedValue({run,notificationMonitoring:{enabled:true}})
+    const screen=vi.spyOn(workspaceApiClient,'screenInvestmentResearch')
+    const view=render(<MemoryRouter><MarketSessionProvider identityKey="monitor-fixture:owner"><LongTermOpportunityPanel/></MarketSessionProvider></MemoryRouter>)
+    await act(async()=>{})
+    const panel=view.querySelector('[aria-label="Investment research notifications"]')
+    expect(load).toHaveBeenCalledOnce()
+    expect(panel.textContent).toContain('Previous: 100 USD (2025-09-30)')
+    expect(panel.textContent).toContain('Current: 70 USD (2026-09-30)')
+    expect(panel.textContent).toContain('Review sustainability')
+    expect(panel.querySelector(`a[href="${source}"]`)).toBeTruthy()
+    expect(panel.querySelector('a[href="/research/AAPL?view=financial-screen"]')).toBeTruthy()
+    await act(async()=>panel.querySelector('button').click())
+    expect(control).toHaveBeenCalledWith('enable-notifications',{runId:run.runId,confirmed:true})
+    expect(panel.querySelector('button').textContent).toBe('Disable investment notifications')
+    expect(screen).not.toHaveBeenCalled()
+  })
   it('consolidates bounded screening evidence into the briefing without portfolio requests and removes expired leaders', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))

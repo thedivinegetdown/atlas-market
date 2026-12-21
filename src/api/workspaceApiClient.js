@@ -312,6 +312,11 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       return request('long-term-discovery-jobs', { organizationId: 'org-atlas-local' }, 'Unable to load server discovery state')
     },
 
+    async getDiscoveryChangeNotifications() {
+      const response = await request('in-app-notifications', { organizationId: 'org-atlas-local', limit: 100, discoveryChanges: 'true' }, 'Unable to load investment research notifications')
+      return (response.notifications ?? []).filter(item => item.researchChange)
+    },
+
     controlDurableDiscovery(operation, parameters = {}) {
       return request('long-term-discovery-jobs', {}, 'Unable to update server discovery', { method: 'POST',
         body: { organizationId: 'org-atlas-local', operation, ...parameters } })

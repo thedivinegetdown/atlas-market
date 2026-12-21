@@ -8,6 +8,8 @@ import { DISCOVERY_CYCLE_TARGETS } from '../lib/discovery/researchUniverse.js'
 import { broadMarketSnapshotAt } from '../lib/research/broadMarketUniverse.js'
 import { summarizeDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCycle.js'
 import { createLongTermMonitoringProviderBudget, recordLongTermSecCooldown } from '../lib/research/longTermMonitoringProviderBudget.js'
+import { createInAppNotificationRepository } from '../lib/system/inAppNotificationService.js'
+import { createInvestmentThesisRepository } from '../lib/research/investmentThesisRepository.js'
 
 const url = process.env.ATLAS_RECURRING_DISCOVERY_TEST_DATABASE_URL
 const scope = { organizationId: 'recurring-fixture-a', userId: 'netlify-identity:recurring-fixture-a', teamWorkspaceId: null }
@@ -34,6 +36,20 @@ function pageFor(batch) {
     providerBudget: { maxSecRequests: batch.maxSecRequests, quoteRequests: 0 } }
 }
 
+function appleFinancialCandidate(newer = false) {
+  const cik = '0000320193'
+  const period = (year, values) => ({ start: `${year-1}-10-01`, end: `${year}-09-30`, filed: `${year}-11-01`, form: '10-K',
+    accessionNumber: `0000320193-${String(year).slice(2)}-000001`, sourceUrl: `https://www.sec.gov/Archives/edgar/data/320193/0000320193${String(year).slice(2)}000001/aapl.htm`,
+    facts: Object.fromEntries(Object.entries(values).map(([key,value]) => [key,{ value, unit:key==='weightedAverageDilutedShares'?'shares':'USD', taxonomy:'us-gaap',concept:key }])) })
+  const prior = period(2025,{ revenue:100, operatingIncome:25, netIncome:20, freeCashFlow:20, weightedAverageDilutedShares:10 })
+  const latest = newer ? period(2026,{ revenue:120, operatingIncome:15, netIncome:20, freeCashFlow:10, weightedAverageDilutedShares:11 }) : prior
+  const expiry = new Date(Date.now()+4*3600000).toISOString()
+  return { symbol:'AAPL', issuer:'Apple Inc. (fixture)', cik, stage:'RESEARCH_QUALIFIED', freshness:'FRESH', asOf:latest.end,
+    retrievedAt:new Date().toISOString(), expiresAt:expiry, evidenceReusableUntil:expiry, sourceUrl:latest.sourceUrl,
+    comparisonIndustry:'35', cashExpenditureBasis:'PPE_CASH_PURCHASES', valuationStatus:'UNAVAILABLE',
+    comparisonEvidence:{ cik, fiscalYears:newer?[latest,prior]:[prior], balance:{ debt:{ value:newer?30:20, unit:'USD',taxonomy:'us-gaap',concept:'debt',start:null,end:latest.end,sourceUrl:latest.sourceUrl,accessionNumber:latest.accessionNumber,filed:latest.filed } } } }
+}
+
 describe.runIf(Boolean(url))('recurring restricted access against isolated PostgreSQL', () => {
   let pool, runnerPool, admin, runner, jobs, env, expiry, jobId, runId, snapshot, syntheticTime
   const clock = () => new Date(syntheticTime).toISOString()
@@ -51,10 +67,13 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     runner = adapter(runnerPool)
     jobs = createDurableDiscoveryRepository({ database: admin })
     expect(await jobs.readyRecurring()).toBe(true)
+    expect(await jobs.readyNotifications()).toBe(true)
   }, 60_000)
   afterAll(async () => { await runnerPool?.end(); await pool?.end() })
   beforeEach(async () => {
     syntheticTime = Date.now()
+    await admin.query('DELETE FROM atlas_discovery_private.discovery_notification_baseline')
+    await admin.query("DELETE FROM atlas_in_app_notifications WHERE organization_id IN ($1,$2) AND id LIKE 'long-term-discovery-change-%'", [scope.organizationId,other.organizationId])
     await admin.query('DELETE FROM atlas_discovery_private.recurring_execution')
     await admin.query('DELETE FROM atlas_discovery_private.recurring_authorization')
     await admin.query('DELETE FROM atlas_investment_discovery_runs')
@@ -220,11 +239,127 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     expect((await admin.query('SELECT count(*)::int AS count,sum(runner_minutes)::int AS minutes,sum(claims)::int AS claims,sum(transfer_mb)::int AS transfer FROM atlas_discovery_private.recurring_execution')).rows[0]).toEqual({count:2,minutes:240,claims:220,transfer:700})
   }, 120_000)
 
+  it('silently establishes a baseline and atomically delivers scoped material changes after a complete scan', async () => {
+    const approval = { reference:'recurring-fixture', expiresAt:expiry }
+    const enable = (overrides={}) => jobs.controlNotifications({ scope, runId, approval, operation:'enable-notifications', ownerConfirmed:true,...overrides })
+    expect(await enable({scope:other})).toBeNull()
+    expect(await enable({ownerConfirmed:false})).toBeNull()
+    expect(await enable()).toEqual({enabled:true})
+    expect(await enable()).toEqual({enabled:true})
+    // Even renewal with the same reference requires a fresh explicit opt-in.
+    const extended=new Date(Date.parse(expiry)+3600000).toISOString()
+    await admin.query('UPDATE atlas_discovery_private.recurring_authorization SET expires_at=$1',[extended])
+    await admin.query('UPDATE atlas_investment_discovery_runs SET authorization_expires_at=$1 WHERE id=$2',[extended,jobId])
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:false})
+    expect(await enable()).toBeNull()
+    expect(await enable({approval:{...approval,expiresAt:extended}})).toEqual({enabled:true})
+    await admin.query('UPDATE atlas_discovery_private.recurring_authorization SET expires_at=$1',[expiry])
+    await admin.query('UPDATE atlas_investment_discovery_runs SET authorization_expires_at=$1 WHERE id=$2',[expiry,jobId])
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:false})
+    expect(await enable()).toEqual({enabled:true})
+    for (const sql of ['SELECT * FROM atlas_in_app_notifications','SELECT * FROM atlas_discovery_private.discovery_notification_baseline',"SELECT atlas_discovery_private.notification_changes('{}','{}',now(),now(),'0000320193')"]) {
+      await expect(runner.query(sql)).rejects.toMatchObject({code:'42501'})
+    }
+    const page = (batch,newer=false) => {
+      const result=pageFor(batch)
+      if (batch.targets[0].symbol==='AAPL') Object.assign(result.candidates[0],appleFinancialCandidate(newer))
+      return result
+    }
+    const requestPage=vi.fn(async batch=>page(batch))
+    expect(await run({requestPage})).toEqual({status:'COMPLETED'})
+    const notifications=createInAppNotificationRepository({database:admin})
+    const list = tenantContext=>notifications.list({tenantContext,discoveryChanges:true})
+    expect(await list(scope)).toEqual([])
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:true,lastDelivered:0})
+    await admin.query("UPDATE atlas_discovery_private.recurring_execution SET week_start=week_start-7,deadline=statement_timestamp()-interval '1 second'")
+    await admin.query("UPDATE atlas_investment_discovery_runs SET due_at=statement_timestamp()-interval '1 second' WHERE id=$1",[jobId])
+    await admin.query("UPDATE atlas_investment_discovery_provider_state SET expires_at=statement_timestamp()-interval '1 second' WHERE id LIKE 'discovery-page-v1:%:AAPL:%'")
+    syntheticTime=Date.now()
+    const requestNew=vi.fn(async batch=>page(batch,true))
+    expect(await run({requestPage:requestNew})).toEqual({status:'COMPLETED'})
+    expect(requestNew).toHaveBeenCalledTimes(1)
+    const received=await list(scope)
+    expect(received).toHaveLength(1)
+    expect(received[0].researchChange).toMatchObject({symbol:'AAPL',events: expect.arrayContaining([
+      expect.objectContaining({kind:'FINANCIAL_IMPROVEMENT',label:'Revenue'}), expect.objectContaining({kind:'FINANCIAL_DECLINE',label:'Operating income'}),
+      expect.objectContaining({kind:'FINANCIAL_DECLINE',label:'Free cash flow'}),expect.objectContaining({kind:'DILUTION'}),expect.objectContaining({kind:'DEBT_INCREASE'})
+    ])})
+    expect(await list(other)).toEqual([])
+    expect((await admin.query("SELECT payload FROM atlas_operator_actions WHERE id='recurring-financial-fixture'")).rows[0].payload).toEqual({private:true})
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:true,lastDelivered:1})
+    expect(await rpc('admit',admissionArgs())).toBeNull()
+    expect(await list(scope)).toHaveLength(1)
+    const saved=await jobs.get(scope)
+    expect(await jobs.controlNotifications({scope,runId:saved.runId,approval,operation:'disable-notifications',ownerConfirmed:true})).toEqual({enabled:false})
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:false})
+    expect(await list(scope)).toHaveLength(1)
+    await admin.query("UPDATE atlas_discovery_private.recurring_authorization SET withdrawn_at=statement_timestamp()")
+    expect(await enable({runId:saved.runId})).toBeNull()
+  },120_000)
+
+  it('rejects stale, conflicting or noncomparable evidence and leaves unchanged observations silent', async () => {
+    const prior=appleFinancialCandidate(), current=appleFinancialCandidate(true)
+    const changes = async (old, next) => (await admin.query('SELECT atlas_discovery_private.notification_changes($1::jsonb,$2::jsonb,statement_timestamp(),statement_timestamp(),$3) AS events',[old,next,prior.cik])).rows[0].events
+    expect(await changes(prior,prior)).toEqual([])
+    expect(await changes(prior,{...current,expiresAt:'2025-01-01'})).toEqual([])
+    expect(await changes(prior,{...current,cik:'0000000001'})).toEqual([])
+    expect(await changes(prior,{...current,comparisonIndustry:'60'})).toEqual([])
+    const contradicted=structuredClone(current)
+    contradicted.comparisonEvidence.fiscalYears[1].facts.revenue.value=95
+    expect((await changes(prior,contradicted)).some(event=>event.label==='Revenue')).toBe(false)
+    const missing={...prior,stage:'SCREENED',freshness:'UNKNOWN',sourceUrl:null}
+    expect(await changes(missing,current)).toEqual(expect.arrayContaining([expect.objectContaining({kind:'EVIDENCE_AVAILABLE'}),expect.objectContaining({kind:'RESEARCH_QUALIFIED'})]))
+    const valuation={...current,valuationStatus:'VALUATION_QUALIFIED',valuationSummary:{sourceUrl:current.sourceUrl,periodEnd:current.asOf,assumptionProfileVersion:'fixture',method:'fixture',range:{low:10,base:20,high:30,unit:'USD/share'}}}
+    expect(await changes(prior,valuation)).toEqual(expect.arrayContaining([expect.objectContaining({kind:'VALUATION_QUALIFIED'})]))
+    const earlierValuation={...prior,valuationStatus:'VALUATION_QUALIFIED',valuationSummary:{...valuation.valuationSummary,sourceUrl:prior.sourceUrl,periodEnd:prior.asOf,range:{low:5,base:10,high:15,unit:'USD/share'}}}
+    expect(await changes(earlierValuation,valuation)).toEqual(expect.arrayContaining([expect.objectContaining({kind:'VALUATION_CHANGED'})]))
+    expect(await changes(earlierValuation,current)).toEqual(expect.arrayContaining([expect.objectContaining({kind:'VALUATION_WITHHELD'})]))
+    const differentModel={...valuation,valuationSummary:{...valuation.valuationSummary,assumptionProfileVersion:'new-fixture'}}
+    expect((await changes(earlierValuation,differentModel)).some(event=>event.kind==='VALUATION_CHANGED')).toBe(false)
+    const incomplete=structuredClone(prior)
+    incomplete.stage='SCREENED'; incomplete.comparisonEvidence.fiscalYears[0].facts.freeCashFlow=null; incomplete.comparisonEvidence.balance.debt=null
+    expect(await changes(incomplete,{...current,stage:'SCREENED'})).toEqual(expect.arrayContaining([
+      expect.objectContaining({kind:'EVIDENCE_AVAILABLE',label:'Free cash flow'}),expect.objectContaining({kind:'EVIDENCE_AVAILABLE',label:'Reported debt'})]))
+    const revised=structuredClone(prior), amended=revised.comparisonEvidence.fiscalYears[0]
+    amended.filed='2026-01-01'; amended.form='10-K/A'; amended.accessionNumber='0000320193-26-000002'
+    amended.sourceUrl='https://www.sec.gov/Archives/edgar/data/320193/000032019326000002/aapl.htm'; revised.sourceUrl=amended.sourceUrl
+    amended.facts.revenue.value=70
+    expect(await changes(prior,revised)).toEqual([expect.objectContaining({kind:'FINANCIAL_REVISION',label:'Revenue'})])
+    const ratioPrior=structuredClone(prior), ratioNext=structuredClone(current)
+    const margin=(candidate,value)=>({value,unit:'percent',start:candidate.comparisonEvidence.fiscalYears[0].start,end:candidate.asOf,sourceUrl:candidate.sourceUrl})
+    ratioPrior.metrics={operatingMargin:margin(prior,25)}; ratioNext.metrics={operatingMargin:margin(current,12.5)}
+    ratioNext.comparisonEvidence.fiscalYears[1].ratios={operatingMargin:{value:25,unit:'percent'}}
+    expect(await changes(ratioPrior,ratioNext)).toEqual(expect.arrayContaining([expect.objectContaining({kind:'FINANCIAL_RATIO_CHANGE',label:'Operating margin'})]))
+    ratioNext.comparisonEvidence.fiscalYears[1].ratios.operatingMargin.value=20
+    expect((await changes(ratioPrior,ratioNext)).some(event=>event.kind==='FINANCIAL_RATIO_CHANGE')).toBe(false)
+  })
+
+  it('signals a potential scoped reviewed-thesis breach without approving an exit or accessing another tenant', async () => {
+    const repository=createInvestmentThesisRepository({database:admin})
+    const prior=appleFinancialCandidate(),current=appleFinancialCandidate(true)
+    for (const year of current.comparisonEvidence.fiscalYears) {
+      year.facts.operatingIncome.value=-10
+      year.facts.freeCashFlow.value=-15
+    }
+    const thesis={status:'DRAFT_EVIDENCE_ONLY',symbol:'AAPL',issuer:{cik:prior.cik},reviewFingerprint:'fixture',exitRule:{id:'two-year-operating-distress-v1'},
+      facts:[{key:'freeCashFlow',unit:'USD',value:100,evidence:{filed:'2024-11-01'}}]}
+    const saved=await repository.saveReviewedVersion({scope:{...scope,accountId:'fidelity-roth-ira',decisionDomain:'LONG_TERM_INVESTMENT'},thesis,reviewedByUserId:scope.userId,reviewedAt:'2024-12-01T00:00:00Z',reviewConfirmed:true})
+    expect(saved.ok).toBe(true)
+    const review=async tenant=>(await admin.query('SELECT atlas_discovery_private.notification_thesis_review($1::jsonb,$2::jsonb,$3,$4,statement_timestamp(),$5) AS events',[current,prior,tenant.organizationId,tenant.userId,prior.cik])).rows[0].events
+    expect(await review(scope)).toEqual([expect.objectContaining({kind:'THESIS_REVIEW_REQUIRED',why:expect.stringContaining('human review')})])
+    expect(await review(other)).toEqual([])
+    current.comparisonEvidence.fiscalYears[1].facts.freeCashFlow.value=1
+    expect(await review(scope)).toEqual([])
+    expect((await admin.query('SELECT payload FROM atlas_operator_actions WHERE id=$1',[saved.version.id])).rows[0].payload.thesis).toEqual(thesis)
+  })
+
   it('retains interrupted progress, denies overlapping runs and resumes only in a later admitted slot', async () => {
+    expect(await jobs.controlNotifications({scope,runId,approval:{reference:'recurring-fixture',expiresAt:expiry},operation:'enable-notifications',ownerConfirmed:true})).toEqual({enabled:true})
     const request = vi.fn(async batch => pageFor(batch))
     const first = await run({ requestPage: request, wait: async ms => { if (request.mock.calls.length) syntheticTime += 114 * 60_000; else await fastForward(ms) } })
     expect(first.status).toBe('PARTIAL')
     expect((await jobs.get(scope)).cycle.checked).toEqual(['AAPL'])
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:true,lastCompletedAt:null,lastDelivered:0})
     expect(await rpc('admit', admissionArgs())).toBeNull()
     await admin.query("UPDATE atlas_discovery_private.recurring_execution SET week_start=week_start-7,deadline=statement_timestamp()-interval '1 second'")
     await admin.query("UPDATE atlas_investment_discovery_runs SET due_at=statement_timestamp()-interval '1 second' WHERE id=$1", [jobId])
@@ -233,6 +368,7 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     expect(await run({ requestPage: request })).toEqual({ status: 'COMPLETED' })
     expect(request).toHaveBeenCalledTimes(110)
     expect((await jobs.get(scope)).cycle.checked).toHaveLength(110)
+    expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:true,lastDelivered:0,lastCompletedAt:expect.any(String)})
   }, 120_000)
 
   it('records rate-limit cooldown, stops after one page and does not issue an automatic retry', async () => {

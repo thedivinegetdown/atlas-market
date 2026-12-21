@@ -25,10 +25,20 @@ export function createLongTermDiscoveryJobsHandler({ env = process.env, clock = 
       const run = await jobs.get(scope)
       const runnerAuthorized = weeklyRecurring && Boolean(approval) && await jobs.weeklyAuthorization(scope, run?.runId, now)
       const nextExpected = runnerAuthorized && run?.schedule?.enabled && ['queued','running','completed'].includes(run.status) ? nextWeeklyDiscoveryTime(now) : null
+      const notificationMonitoringAvailable = weeklyRecurring && membership.role === 'owner' && Boolean(await jobs.readyNotifications?.())
       return { mode: 'DURABLE', enabled: Boolean(approval), schemaReady: true,
         maxSecRequests: DISCOVERY_CYCLE_SEC_BUDGET, authorizationExpiresAt: approval?.expiresAt ?? null, run,
         ...(weeklyRecurring ? { weeklyRecurring: true, runnerAuthorized, secBudgetAdjustmentAvailable: runnerAuthorized && membership.role === 'owner',
-          nextExpectedExecution: nextExpected && Date.parse(nextExpected) < Date.parse(approval.expiresAt) ? nextExpected : null } : {}) }
+          nextExpectedExecution: nextExpected && Date.parse(nextExpected) < Date.parse(approval.expiresAt) ? nextExpected : null,
+          notificationMonitoringAvailable, ...(notificationMonitoringAvailable ? { notificationMonitoring: await jobs.notificationStatus(scope) } : {}) } : {}) }
+    }
+    if (['enable-notifications','disable-notifications'].includes(body.operation) && body.confirmed === true && uuid(body.runId)
+      && Object.keys(body).every(key => ['organizationId','operation','runId','confirmed'].includes(key))) {
+      if (membership.role !== 'owner') return error(403, 'discovery_owner_required', 'Owner authority is required to control investment notifications')
+      if (!weeklyRecurring || !await jobs.readyNotifications?.() || (body.operation==='enable-notifications' && !approval)) return error(503, 'discovery_notifications_unavailable', 'Investment monitoring requires the qualified schema and active weekly approval')
+      const notificationMonitoring = await jobs.controlNotifications({ scope, runId: body.runId, approval, operation: body.operation, ownerConfirmed: true })
+      if (!notificationMonitoring) return error(409, 'discovery_notification_state_changed', 'Refresh discovery state and confirm active Owner authorization')
+      return { notificationMonitoring, run: await jobs.get(scope) }
     }
     if (body.operation === 'authorize-sec-budget' && Object.keys(body).every(key => ['organizationId', 'operation', 'runId', 'confirmed', 'maxSecRequests'].includes(key))
       && body.confirmed === true && uuid(body.runId) && body.maxSecRequests === DISCOVERY_CYCLE_SEC_BUDGET) {
