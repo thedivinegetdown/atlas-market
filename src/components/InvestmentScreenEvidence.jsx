@@ -1,3 +1,5 @@
+import { modeledMarginOfSafetyReference } from '../../lib/intelligence/longTermActionPolicyDefinition.js'
+
 const SCREEN_METRIC_LABELS = {
   operatingMargin: 'Operating margin', freeCashFlowMargin: 'Free cash flow margin',
   revenueGrowth: 'Revenue growth', debtToEquity: 'Debt to equity',
@@ -35,8 +37,46 @@ function DollarObservations({ observations, labels }) {
   </div>)}</dl>
 }
 
-export function InvestmentScreenEvidence({ candidate }) {
+const percent = value => Number.isFinite(value) ? screenNumber.format(value * 100) + '%' : 'Unavailable'
+const billions = value => Number.isFinite(value) ? usd.format(value / 1e9) + 'B' : 'Unavailable'
+const dollars = value => Number.isFinite(value) ? usd.format(value) : 'Unavailable'
+
+function CyclicalValuationDetails({ summary }) {
+  const model = summary.cyclicalModel
+  const reference = modeledMarginOfSafetyReference(summary.range)
+  return <details className="financial-screen-evidence"><summary>Valuation scenarios, assumptions and downside</summary>
+    <p>Five-year common-equity cash-flow estimates. Research only. Market attractiveness and purchase eligibility require separate qualifying evidence.</p>
+    {reference ? <p>Conditional {reference.marginPercent}% margin-of-safety reference {dollars(reference.value)} per share.</p> : null}
+    {Object.entries(model.scenarios).map(([name, scenario]) => <section key={name}>
+      <h4>{name[0].toUpperCase() + name.slice(1)} · {dollars(scenario.valuePerShare)} per share</h4>
+      <dl>
+        <div><dt>Annual revenue growth assumption</dt><dd>{percent(scenario.assumptions.explicitGrowthRate)}</dd></div>
+        <div><dt>Normalized operating cash margin</dt><dd>{percent(scenario.assumptions.operatingCashMargin)}</dd></div>
+        <div><dt>Capital expenditure / revenue</dt><dd>{percent(scenario.assumptions.capitalExpenditureMargin)}</dd></div>
+        <div><dt>Share compensation / revenue</dt><dd>{percent(scenario.assumptions.compensationMargin)}</dd></div>
+        <div><dt>Equity discount / terminal growth</dt><dd>{percent(scenario.assumptions.discountRate)} / {percent(scenario.assumptions.terminalGrowthRate)}</dd></div>
+        <div><dt>Terminal value contribution</dt><dd>{screenNumber.format(scenario.terminalContributionPercent)}%</dd></div>
+      </dl>
+    </section>)}
+    <p>Combined adverse assumptions: {dollars(model.stress.valuePerShare)} per share · revenue growth {percent(model.stress.assumptions.explicitGrowthRate)}, operating cash margin {percent(model.stress.assumptions.operatingCashMargin)}, reinvestment {percent(model.stress.assumptions.capitalExpenditureMargin)}, discount rate {percent(model.stress.assumptions.discountRate)}, terminal growth {percent(model.stress.assumptions.terminalGrowthRate)}.</p>
+    <dl>{model.sensitivity.map(factor => <div key={factor.key}><dt>{factor.label}</dt><dd>{factor.cells.map(cell => percent(cell.input) + ' → ' + dollars(cell.valuePerShare)).join(' · ')}</dd></div>)}</dl>
+    <h4>Filed cash-flow basis</h4>
+    {model.history.map(period => <section key={period.end}><h4>{period.end} · <SourceLink url={period.sourceUrl} /></h4><dl>
+      <div><dt>Revenue / net earnings</dt><dd>{billions(period.revenue)} / {billions(period.earnings)}</dd></div>
+      <div><dt>Reported / adjusted operating cash flow</dt><dd>{billions(period.reportedOperatingCashFlow)} / {billions(period.adjustedOperatingCashFlow)}</dd></div>
+      <div><dt>Cash capital expenditure / share compensation</dt><dd>{billions(period.capitalExpenditure)} / {billions(period.shareBasedCompensation)}</dd></div>
+    </dl><p>{period.cashAdjustment?.reason}</p></section>)}
+    <p>Trailing period {model.trailing.start} to {model.trailing.end}. Revenue {billions(model.trailing.revenue)}, adjusted operating cash flow {billions(model.trailing.adjustedOperatingCashFlow)}, cash expenditure {billions(model.trailing.capitalExpenditure)}.</p>
+    <dl><div><dt>Cash / borrowing / short-term investments</dt><dd>{billions(model.cash?.value)} / {billions(model.debt?.value)} / {billions(model.shortTermInvestments?.value)}</dd></div>
+      <div><dt>Modeled share count</dt><dd>{screenNumber.format(model.shareCount)}</dd></div></dl>
+    <ul>{model.findings.map(finding => <li key={finding.section}>{finding.summary} <SourceLink url={finding.sourceUrl} /></li>)}</ul>
+    <ul>{model.limitations.map(limitation => <li key={limitation}>{limitation}</li>)}</ul>
+  </details>
+}
+
+export function InvestmentScreenEvidence({ candidate, valuationCurrent = false }) {
   return <>
+    {valuationCurrent && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.cyclicalModel ? <CyclicalValuationDetails summary={candidate.valuationSummary} /> : null}
     {candidate.metrics ? <FinancialMetrics metrics={candidate.metrics} /> : null}
     {candidate.cashFlowEvidence ? <details className="financial-screen-evidence"><summary>Cash-flow evidence by reporting period</summary>
       {Object.entries(candidate.cashFlowEvidence).map(([period, observations]) => <section key={period}>

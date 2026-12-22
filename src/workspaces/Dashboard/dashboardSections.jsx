@@ -184,7 +184,7 @@ function InvestmentResearchScreen({ result }) {
       {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
       {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time> · {display(candidate.freshness)}.</p> : null}
       {!broad && candidate.expiresAt !== undefined ? <p>{Date.parse(candidate.expiresAt) > now ? <>Source evidence current through <time>{candidate.expiresAt}</time>.</> : 'Filed-period research remains visible. Current source evidence is unavailable or expired.'}</p> : null}
-      <InvestmentScreenEvidence candidate={candidate} />
+      <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current(candidate)} />
       {fund ? <p>{fund.index} · {fund.expensePercent}% expense ratio · {fund.disclosedWeightPercent}% weight in the disclosed holdings.</p> : null}
       {reasons.map((reason) => <p key={reason}>{reason}</p>)}
       <p>{route ? <>{inRouter ? <Link to={route}>Open {symbol} Research</Link> : <a href={route}>Open {symbol} Research</a>}{' · '}</> : null}<a href={sourceUrl}>Source evidence</a></p>

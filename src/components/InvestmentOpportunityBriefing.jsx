@@ -48,7 +48,7 @@ function ResearchOpportunity({ item, ResearchLink }) {
       <p>Initial financial criteria do not establish business quality, liquidity, fair value or investment eligibility. Review the full filing and thesis before deciding.</p>
       {filingRisks.map(risk => <blockquote key={risk.key}>{risk.excerpt} · <Source url={risk.sourceUrl}>Filing risk disclosure</Source></blockquote>)}
       {reasons?.length ? <ul>{[...new Set(reasons)].map(reason => <li key={reason}>{reason}</li>)}</ul> : null}
-      <InvestmentScreenEvidence candidate={candidate} />
+      <InvestmentScreenEvidence candidate={candidate} valuationCurrent={Boolean(valuation)} />
     </details>
     <p>Reported period {candidate.asOf ?? 'unavailable'} · {candidate.retrievedAt ? <>retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time> · </> : null}current through <time dateTime={candidate.expiresAt}>{candidate.expiresAt}</time> · <Source url={candidate.sourceUrl}>Source evidence</Source>.</p>
     <p><strong>Next research action</strong> · {fund ? 'Review fund costs, holdings and concentration.' : valuation ? 'Review scenario assumptions and obtain a qualifying price before assessing entry.' : 'Review financial gaps and applicable valuation methodology.'}

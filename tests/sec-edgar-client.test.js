@@ -105,6 +105,29 @@ describe('SEC EDGAR bounded acquisition', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
+  it('binds filing-agent accessions to the same issuer’s fresh SEC submissions tuple', async () => {
+    const identity = { ...APPLE_IDENTITY, exchange: 'Nasdaq' }
+    const filing = { accessionNumber: '0001628280-25-000123', form: '10-K', filed: '2024-11-01', reportDate: '2024-09-28', primaryDocument: 'aapl-20240928.htm' }
+    const submissions = appleSubmissionsFixture()
+    submissions.exchanges = ['Nasdaq']
+    const recent = submissions.filings.recent
+    const index = recent.form.indexOf('10-K')
+    recent.accessionNumber[index] = filing.accessionNumber
+    recent.primaryDocument[index] = filing.primaryDocument
+    const fetchImpl = vi.fn(async url => url.includes('/submissions/') ? jsonResponse(submissions) : url.includes('/api/xbrl/') ? jsonResponse(appleCompanyFactsFixture()) : { ok: true, status: 200, headers: { get: () => null }, text: async () => appleAnnualFilingHtmlFixture() })
+    let now = Date.parse('2025-05-10T12:00:00Z')
+    const client = createSecEdgarClient({ userAgent: USER_AGENT, fetchImpl, pacingMs: 0, now: () => now, cacheTtlMs: 1000 })
+    expect((await client.readFilingDocument(identity, filing)).code).toBe('sec_filing_identity_invalid')
+    await client.readIssuer(identity)
+    for (const candidate of [{ ...filing, primaryDocument: 'unverified.htm' }, { ...filing, reportDate: '2024-09-29' }, { ...filing, filed: '2024-11-02' }]) {
+      expect((await client.readFilingDocument(identity, candidate)).code).toBe('sec_filing_identity_invalid')
+    }
+    expect((await client.readFilingDocument({ ...identity, exchange: 'NYSE' }, filing)).code).toBe('sec_filing_identity_invalid')
+    expect(await client.readFilingDocument(identity, filing)).toMatchObject({ ok: true, sourceUrl: 'https://www.sec.gov/Archives/edgar/data/320193/000162828025000123/aapl-20240928.htm' })
+    now += 1001
+    expect((await client.readFilingDocument(identity, filing)).code).toBe('sec_filing_identity_invalid')
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
   it('accepts the verified Microsoft filing tuple while rejecting substitutions before transport', async () => {
     const identity = getSupportedFundamentalIdentity('MSFT')
     const filing = { accessionNumber: '0001193125-26-323660', form: '10-K', primaryDocument: 'msft-20260630.htm' }

@@ -27,11 +27,11 @@ function ScreeningResearchDetails({ symbol, result }) {
         {current && Number.isFinite(candidate.score) ? <p>{candidate.score}/4 initial financial criteria met in SEC industry group {candidate.comparisonIndustry}.</p> : null}
         <p>Cash expenditure basis: {candidate.cashExpenditureBasis === 'PRODUCTIVE_ASSET_CASH_PURCHASES' ? 'productive assets, including software and intangible assets' : 'property, plant and equipment'}.</p>
         {candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}
-        <InvestmentScreenEvidence candidate={candidate} />
+        <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current} />
         {candidate.reasons.map((reason) => <p key={reason}>{reason}</p>)}
         <a href={candidate.sourceUrl}>Open annual SEC filing</a>
       </> : <p role="status">Financial screening evidence is unavailable in this signed-in session. Screen the issuer from the Dashboard to view its financial research.</p>}
-      <p>Valuation and actionable recommendations require the existing qualified company decision workflow.</p>
+      <p>Research valuation scenarios are conditional estimates. Actionable recommendations require the existing qualified company decision workflow.</p>
     </WorkspacePanel>
     <ResearchObservationPanel key={symbol} symbol={symbol} />
   </WorkspacePage>

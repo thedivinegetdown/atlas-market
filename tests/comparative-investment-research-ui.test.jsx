@@ -1,3 +1,5 @@
+import cyclicalAcquisition from './fixtures/secCyclicalValuationFixture.json' with { type: 'json' }
+import { InvestmentScreenEvidence } from '../src/components/InvestmentScreenEvidence.jsx'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -71,6 +73,31 @@ describe('comparative research Owner presentation', () => {
     expect(panel.textContent).toContain('Price-relative conclusions withheld')
     expect(screenRequest).not.toHaveBeenCalled()
     expect(accounts).not.toHaveBeenCalled()
+  })
+
+  it('shows two genuine issuer scenario sets and withdraws expired conditional references', async () => {
+    const now = '2026-12-22T03:00:00.000Z'
+    const clock = () => now
+    const service = createFundamentalEvidenceService({ secClient: { readIssuer: async identity => cyclicalAcquisition[identity.tickers[0]] }, clock })
+    const screen = createBroadMarketScreen({ fundamentalService: service, clock })
+    const pages = await Promise.all(['AMAT','TXN'].map(symbol => screen(BROAD_MARKET_SYMBOLS.indexOf(symbol), 1)))
+    const results = { top100: { ...pages[0], candidates: pages.flatMap(page => page.candidates) } }
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(now))
+    const context = { readWatchlist: () => ({ quotes: [] }), readComparisonDisclosures: () => ({}) }
+    const quoteRequest = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch')
+    await render(<MarketSessionContext.Provider value={context}><InvestmentOpportunityBriefing results={results} ResearchLink={ResearchLink} /></MarketSessionContext.Provider>)
+    expect(container.textContent).toContain('2 valuation-qualified')
+    expect(container.textContent).toContain('Valuation scenarios, assumptions and downside')
+    expect(container.textContent).toContain('Terminal value contribution')
+    expect(container.textContent).toContain('Conditional 25%')
+    expect(container.textContent).toContain('Price-relative')
+    expect(container.querySelector('a[href="/research/AMAT?view=financial-screen"]')).toBeTruthy()
+    expect(quoteRequest).not.toHaveBeenCalled()
+    const candidate = pages[0].candidates[0]
+    await render(<InvestmentScreenEvidence candidate={candidate} valuationCurrent={false} />)
+    expect(container.textContent).not.toContain('Conditional 25%')
+    expect(container.textContent).not.toContain('Valuation scenarios, assumptions and downside')
   })
 
   it('keeps cached filing disclosures scoped to the signed-in identity', async () => {
