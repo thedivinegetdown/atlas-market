@@ -36,6 +36,24 @@ afterEach(() => {
 })
 
 describe('Owner Fundamental Evidence presentation', () => {
+  it('renders balanced model-selected evidence with source classifications and unresolved research', async () => {
+    const sourceUrl=filingEvidence().filing.sourceUrl
+    const source={id:'margin',label:'Annual operating margin',value:31.4,unit:'percent',periodEnd:'2024-09-28',sourceUrl,classification:'DETERMINISTIC_CALCULATION'}
+    const support={id:'growth',text:'Review reported positive operating profitability.',sources:[source]}
+    const risk={id:'risks',text:'Review disclosed competitive risks.',sources:[{...source,id:'risk',label:'Risk factors',value:undefined,classification:'ISSUER_REPORTED_DISCLOSURE'}]}
+    const request=vi.spyOn(workspaceApiClient,'analyzeInvestmentResearch').mockResolvedValue({symbol:'AAPL',status:'AVAILABLE',model:{name:'fixture-model'},highlights:[support],analysis:{support,counterargument:risk,review:null},evidenceQuality:{classifications:{DETERMINISTIC_CALCULATION:1,ISSUER_REPORTED_DISCLOSURE:1},missingCount:1},missing:['independent competitive durability']})
+    render(<SymbolResearchWorkspace symbol="AAPL" initialFundamentalEvidence={evidence()} initialFilingDocumentEvidence={filingEvidence()} autoLoad={false}/>)
+    const panel=container.querySelector('#business-quality-evidence')
+    const analyze=[...panel.querySelectorAll('button')].find(button=>button.textContent.includes('Review filing and financial evidence'))
+    await act(async()=>analyze.click())
+    expect(request).toHaveBeenCalledWith('AAPL')
+    expect(panel.textContent).toContain('Evidence supporting further research')
+    expect(panel.textContent).toContain('Counterargument and risks')
+    expect(panel.textContent).toContain('Financial calculation')
+    expect(panel.textContent).toContain('Issuer disclosure')
+    expect(panel.textContent).toContain('independent competitive durability')
+    expect(panel.querySelector(`a[href="${sourceUrl}"]`)).toBeTruthy()
+  })
   it('withdraws valuation-specific price conclusions in place when a listing-bound quote expires', () => {
     vi.useFakeTimers({toFake:['Date','setTimeout','clearTimeout']}); vi.setSystemTime(new Date(RETRIEVED_AT))
     const overview=researchOverview()

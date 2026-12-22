@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { researchSourceUrl } from '../../lib/discovery/investmentOpportunityBriefing.js'
 import { InvestmentScreenEvidence } from './InvestmentScreenEvidence.jsx'
+import { InvestmentResearchAdvisoryEvidence } from './InvestmentResearchAdvisoryEvidence.jsx'
 import { getFundamentalResearchIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { workspaceApiClient } from '../api/workspaceApiClient.js'
 import { modeledMarginOfSafetyReference } from '../../lib/intelligence/longTermActionPolicyDefinition.js'
@@ -124,8 +125,8 @@ function ComparativeResearchAdvisory({ symbols }) {
     <p>Requires approved model access and a fresh server filing review for both issuers. Model selection prioritizes cited research questions without changing the deterministic ranking.</p>
     <button type="button" disabled={state.loading} onClick={analyze}>{state.loading ? 'Reviewing…' : 'Review selected pair with AI'}</button>
     {state.error ? <p role="alert">{state.error}</p> : null}
-    {state.result ? <><p role="status">{state.result.status === 'AVAILABLE' ? 'Model-selected research questions' : `AI unavailable · ${state.result.reason ?? 'Evidence insufficient'}`}</p>
-      <ul>{state.result.highlights?.map(item => <li key={item.id}>{item.text} · {item.sources.map(source => <span key={source.id}><FilingLink sourceUrl={source.sourceUrl}>{source.label}</FilingLink>{' '}</span>)}</li>)}</ul>
+    {state.result?.status === 'AVAILABLE' ? <InvestmentResearchAdvisoryEvidence result={state.result}/> : state.result ? <>
+      <p role="status">AI unavailable · {state.result.reason ?? 'Evidence insufficient'}</p>
       {state.result.missing?.length ? <p>Missing evidence: {state.result.missing.join(', ')}</p> : null}</> : null}
   </details>
 }

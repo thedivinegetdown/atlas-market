@@ -1,4 +1,5 @@
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
+import { InvestmentResearchAdvisoryEvidence } from '../../components/InvestmentResearchAdvisoryEvidence.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
 import { toLongTermCompanyPriceEvidence } from '../../../lib/intelligence/longTermCompanyQuoteEvidence.js'
@@ -232,13 +233,8 @@ function InvestmentResearchAnalysis({ symbol }) {
   return <details><summary>AI research review</summary>
     <button type="button" disabled={analysis.loading} onClick={analyze}>{analysis.loading ? 'Reviewing evidence…' : 'Review filing and financial evidence'}</button>
     {analysis.error ? <p role="alert">{analysis.error}</p> : null}
-    {result?.status === 'AVAILABLE' ? <>
-      <p role="status">Research topics selected by {result.model.name}. Review the evidence before using it in a thesis.</p>
-      <ul>{result.highlights.map(({ id, text, sources }) => <li key={id}><p>{text}</p>
-        <ul>{sources.map(({ id: sourceId, label, periodEnd, sourceUrl }) => <li key={sourceId}><a href={sourceUrl}>{label} · {periodEnd}</a></li>)}</ul>
-      </li>)}</ul>
-    </> : result ? <p role="status">{INVESTMENT_ANALYSIS_MESSAGES[result.reason] ?? 'AI research is unavailable. Filing evidence remains available for manual review.'}</p> : null}
-    {result?.missing?.length ? <p>Missing evidence · {result.missing.join(', ')}</p> : null}
+    {result?.status === 'AVAILABLE' ? <InvestmentResearchAdvisoryEvidence result={result}/> : result ? <p role="status">{INVESTMENT_ANALYSIS_MESSAGES[result.reason] ?? 'AI research is unavailable. Filing evidence remains available for manual review.'}</p> : null}
+    {result?.status !== 'AVAILABLE' && result?.missing?.length ? <p>Missing evidence · {result.missing.join(', ')}</p> : null}
   </details>
 }
 
