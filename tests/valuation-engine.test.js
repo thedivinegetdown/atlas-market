@@ -48,12 +48,14 @@ describe('deterministic equity valuation', () => {
   })
 
   it('rejects unrealistic horizons, extreme growth, near-singular terminal values and contradictory filing citations', () => {
-    for(const mutate of [a=>{a.horizonYears=100},a=>{a.scenarios.base.explicitGrowthRate=10},a=>{a.scenarios.base.discountRate=.03001;a.scenarios.base.terminalGrowthRate=.03},a=>{a.scenarios.bear.earningsMultiple=99;a.scenarios.bear.freeCashFlowMultiple=99}]){
+    for(const mutate of [a=>{a.horizonYears=100},a=>{a.scenarios.base.explicitGrowthRate=10},a=>{a.scenarios.base.discountRate='0.09'},a=>{a.scenarios.base.discountRate=.03001;a.scenarios.base.terminalGrowthRate=.03},a=>{a.scenarios.bear.earningsMultiple=99;a.scenarios.bear.freeCashFlowMultiple=99}]){
       const assumptions=structuredClone(getValuationAssumptions('AAPL'));mutate(assumptions)
       expect(buildValuationAnalysis({packet:packet(),assumptions}).status).toBe('INSUFFICIENT_EVIDENCE')
     }
     const conflicting=structuredClone(packet());conflicting.metrics.dilutedEps.periods.annual.sourceUrl='https://www.sec.gov/Archives/edgar/data/320193/other.htm'
     expect(buildValuationAnalysis({packet:conflicting,assumptions:getValuationAssumptions('AAPL')}).status).toBe('INSUFFICIENT_EVIDENCE')
+    const cashConflict=structuredClone(packet());cashConflict.metrics.freeCashFlow.periods.annual.value+=1
+    expect(buildValuationAnalysis({packet:cashConflict,assumptions:getValuationAssumptions('AAPL')}).issues).toContain('valuation_fcf_inputs_inconsistent')
     const value=buildValuationAnalysis({packet:packet(),assumptions:getValuationAssumptions('AAPL')})
     const dcf=value.scenarios.base.methods.equityFreeCashFlowDcf
     expect(dcf.terminalContributionPercent).toBeCloseTo(dcf.presentValueTerminal/dcf.valuePerShare*100,4)

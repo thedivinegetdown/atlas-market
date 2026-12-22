@@ -1,4 +1,6 @@
-.symbol-research-panel { grid-column: 1 / -1; }
+.symbol-research-panel { grid-column: 1 / -1; min-width:0; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+.symbol-research-panel > *,.symbol-research-panel details { min-width:0; max-width:100%; }
+.symbol-research-panel button { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 .research-quote-header { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; }
 .research-quote-header > div { min-width:0; display:grid; gap:4px; }
 .research-quote-header > div:last-child { justify-items:end; text-align:right; }
