@@ -68,6 +68,12 @@ export function InvestmentOpportunityBriefing({ results, changes, discovery, rec
     </> : <p>{briefing.pending ? 'Waiting for newly retrieved evidence timestamps to align with the session clock.' : 'No current comparable research leaders. Run or continue the existing discovery below.'}</p>}
     {briefing.otherValuations.length ? <details><summary>Additional valuation-qualified research</summary><div className="investment-briefing-grid">{briefing.otherValuations.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div></details> : null}
     {briefing.unranked.length ? <details><summary>Other research-qualified securities</summary><div className="investment-briefing-grid">{briefing.unranked.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div></details> : null}
+    {briefing.previousResearch.length ? <details open={briefing.qualified===0}><summary>Previously qualified research ({briefing.previousResearchCount}) · current evidence expired</summary>
+      <p>Retained research from the last available screening remains useful between weekly discovery cycles. Current ranks, valuation classifications and purchase terms require renewed qualifying evidence. This list follows the recorded universe order.</p>
+      <ul>{briefing.previousResearch.map(candidate=><li key={candidate.symbol}><strong>{candidate.symbol} · {candidate.issuer}</strong> · reported period {candidate.asOf ?? 'unavailable'} · evidence dated {candidate.retrievedAt ?? candidate.asOf ?? 'unavailable'}.
+        {Number.isInteger(candidate.score)?` Previously met ${candidate.score}/4 financial criteria.`:''} <Source url={candidate.sourceUrl}>Original source</Source>{' · '}
+        {candidate.researchRoute?<ResearchLink to={candidate.researchRoute}>Review {candidate.symbol} Research</ResearchLink>:null}</li>)}</ul>
+    </details>:null}
     {briefing.gaps.length ? <details><summary>Evidence requiring attention ({briefing.needsEvidence})</summary><ul>{briefing.gaps.map(({ candidate, current, freshnessStatus }) => <li key={candidate.symbol}>
       <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment.' : 'Current evidence unavailable or expired.'} · <Source url={candidate.sourceUrl}>Source</Source>
     </li>)}</ul><p>See screening results for remaining gaps.</p></details> : null}

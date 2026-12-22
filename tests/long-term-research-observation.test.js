@@ -91,6 +91,9 @@ describe('research-only investment observation', () => {
     const later = await c.handler(request('GET', { recordId }))
     const rows = data(later).observations
     expect(summarizeResearchHorizons(original, rows)[0]).toMatchObject({ days: 7, elapsedDays: 8, asOf: LATER, totalReturnPercent: null })
+    expect(summarizeResearchHorizons(original,rows)[0]).toMatchObject({comparisonBasis:'PRICE_ONLY',comparisonOutcome:'ABOVE_BENCHMARK'})
+    const negative=structuredClone(rows[0]);negative.payload.observation.marks.target.value=90
+    expect(summarizeResearchHorizons(original,[negative])[0]).toMatchObject({comparisonBasis:'PRICE_ONLY',comparisonOutcome:'BELOW_BENCHMARK'})
     expect(summarizeResearchHorizons(original, rows)[1].targetReturnPercent).toBeNull()
     expect(summarizeLongTermForwardPrices(original, rows).sampledDrawdownPercent).toBeNull()
     expect(data(await c.handler(request('POST', { operation: 'observe', recordId, observationConfirmed: true }))).idempotent).toBe(true)
@@ -117,6 +120,7 @@ describe('research-only investment observation', () => {
     expect(summary.cashInclusive.benchmarkReturnPercent).toBeCloseTo(7)
     expect(summary.cashInclusive.relativeReturnPoints).toBeCloseTo(15)
     expect(summarizeResearchHorizons(original, [sample])[0].totalReturnPercent).toBeCloseTo(22)
+    expect(summarizeResearchHorizons(original,[sample])[0]).toMatchObject({comparisonBasis:'CASH_INCLUSIVE',comparisonOutcome:'ABOVE_BENCHMARK',benchmarkTotalReturnPercent:expect.closeTo(7,5),totalRelativePoints:expect.closeTo(15,5)})
     const tampered = structuredClone(sample)
     tampered.payload.observation.performance.target.evidence.events[0].availableAt = '2026-12-29T12:00:00Z'
     expect(summarizeLongTermForwardPrices(original, [tampered]).cashInclusive).toBeNull()

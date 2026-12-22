@@ -19,6 +19,19 @@ describe('deterministic long-term action policy', () => {
     expect(evaluateLongTermActionPolicy(input({ accountContext: { cashUsd: null, holdings: [] } }))).toMatchObject({ recommendation: 'WAIT', sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
   })
 
+  it('keeps synthetic weekly contributions separate from available capital and preserves the allocation ceiling', () => {
+    const before={cashUsd:200,totalContributionsUsd:200,holdings:[],fractionalPlanningSymbols:['AAPL']}
+    for (const contribution of [20,25,30]) {
+      // An increased historical contribution total cannot increase spendable cash.
+      const unconfirmed=evaluateLongTermActionPolicy(input({accountContext:{...before,cashUsd:0,totalContributionsUsd:200+contribution}}))
+      expect(unconfirmed).toMatchObject({recommendation:'WAIT',sizing:{proposedAmountUsd:null,proposedShareQuantity:null}})
+      const funded=evaluateLongTermActionPolicy(input({accountContext:{...before,cashUsd:200+contribution,totalContributionsUsd:200+contribution}}))
+      expect(funded.recommendation).toBe('BUY')
+      expect(funded.sizing.proposedAmountUsd).toBeLessThanOrEqual(50)
+      expect(funded.sizing.proposedAmountUsd/(200+contribution)).toBeLessThanOrEqual(.25)
+    }
+  })
+
   it('withholds ADD/BUY sizing for existing or otherwise unpriced holdings', () => {
     const existing = evaluateLongTermActionPolicy(input({ accountContext: { cashUsd: 200, holdings: [{ symbol: 'AAPL', quantity: 0.5 }] } }))
     expect(existing).toMatchObject({ recommendation: 'HOLD', sizing: { status: 'WITHHELD', proposedAmountUsd: null } })

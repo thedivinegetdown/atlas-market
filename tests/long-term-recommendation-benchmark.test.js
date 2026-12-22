@@ -30,6 +30,11 @@ describe('long-term forward price evidence', () => {
     expect(result.waitComparison.investmentMinusCashPoints).toBeCloseTo(-1)
     const duplicate = summarizeLongTermForwardPrices(review, [saved(30, 99, 209), saved(30, 111, 210)])
     expect(duplicate).toMatchObject({ status: 'INSUFFICIENT_OBSERVATIONS', excludedCount: 2, waitComparison: null })
+    const sameTarget=saved(30,110,210),differentBenchmarkTime=saved(30,110,210)
+    differentBenchmarkTime.payload.observation.marks.benchmark.asOf='2026-11-30T14:59:55Z'
+    const ambiguous=summarizeLongTermForwardPrices(review,[sameTarget,differentBenchmarkTime])
+    expect(ambiguous).toMatchObject({status:'SAMPLED',targetCount:1,comparisonCount:0,latest:{benchmarkReturnPercent:null,relativeReturnPoints:null}})
+    expect(ambiguous.latest.targetReturnPercent).toBeCloseTo(10)
     const buyReview = { ...review, payload: { ...review.payload, evidence: { ...evidence, decision: { recommendation: 'BUY' } } } }
     expect(summarizeLongTermForwardPrices(buyReview, [saved(30, 110, null)])).toMatchObject({ status: 'SAMPLED', waitComparison: null })
     const unrelated = summarizeLongTermForwardPrices(review, [saved(30, 110, null, 'other-id')])
@@ -126,6 +131,9 @@ describe('long-term forward price evidence', () => {
       effectiveAt: '2026-11-28T12:00:00Z', availableAt: '2026-11-27T18:00:00Z' }, split, distribution])
     expect(summarizeLongTermForwardPrices(review, [differentActions, saved(first, null, [])]).cashInclusive.sampledDrawdownPercent).toBeNull()
     expect(summarizeLongTermForwardPrices(review, [latestRow, saved(first, null, null)]).cashInclusive.sampledDrawdownPercent).toBeNull()
+    const earlyCash={...distribution,id:'earlier-cash',effectiveAt:'2026-11-28T12:00:00Z',availableAt:'2026-11-27T18:00:00Z'}
+    const revisedReference=saved(latest,null,[{...earlyCash,reference:'substituted action reference'},split,distribution])
+    expect(summarizeLongTermForwardPrices(review,[revisedReference,saved(first,null,[earlyCash])]).cashInclusive.sampledDrawdownPercent).toBeNull()
   })
 
   it('keeps missing original benchmark evidence explicit and rejects non-forward or substituted target quotes', () => {
@@ -142,6 +150,7 @@ describe('long-term forward price evidence', () => {
       targetMark, benchmarkMark, observedAt: now })).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE', reason: 'decision_time_quote_identity_required' })
     expect(buildLongTermForwardObservation({ evidence: { ...evidence, sources: { price: { ...initialPrice, source: 'unknown' } } },
       targetMark: { ...targetMark, source: 'unknown' }, benchmarkMark, observedAt: now })).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE' })
+    expect(buildLongTermForwardObservation({evidence:{...evidence,sources:{price:{...initialPrice,value:Number.MIN_VALUE}}},targetMark,benchmarkMark,observedAt:now})).toMatchObject({status:'INSUFFICIENT_EVIDENCE',reason:'invalid_forward_return'})
   })
 
   it('requires a source-observed NYSE Arca USD quote with fresh, aligned provenance', () => {
@@ -160,16 +169,17 @@ describe('long-term forward price evidence', () => {
       accountId: scope.accountId, decisionDomain: scope.decisionDomain, symbol: evidence.symbol } }
     const observation = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: now })
     const stored = { id: 'observation-1', payload: { observation } }
-    const query = vi.fn().mockResolvedValueOnce({ rows: [recommendationRecord] }).mockResolvedValueOnce({ rows: [stored] })
-      .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [stored] })
+    const query = vi.fn().mockResolvedValueOnce({ rows: [recommendationRecord] }).mockResolvedValueOnce({ rows: [recommendationRecord] }).mockResolvedValueOnce({ rows: [stored] })
+      .mockResolvedValueOnce({ rows: [recommendationRecord] }).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [stored] }).mockResolvedValueOnce({ rows: [] })
     const repository = createLongTermRecommendationRepository({ database: { connected: true, query } })
     expect(await repository.findReviewed({ recordId, symbol: 'AAPL', scope })).toEqual(recommendationRecord)
     expect(await repository.saveObservation({ recommendationRecord, observation, scope })).toMatchObject({ idempotent: false })
     expect(await repository.saveObservation({ recommendationRecord, observation, scope })).toMatchObject({ idempotent: true, record: stored })
     expect(query.mock.calls[0][1]).toEqual([recordId, 'org-a', 'team-a', 'owner-a', 'long-term-recommendation-record-v1', 'fidelity-roth-ira', 'LONG_TERM_INVESTMENT', 'AAPL'])
-    expect(query.mock.calls[1][0]).toContain('ON CONFLICT (id) DO NOTHING')
-    expect(query.mock.calls[1][1][0]).toBe(query.mock.calls[2][1][0])
-    expect(query.mock.calls[1][1][1]).toMatchObject({ kind: 'long-term-recommendation-observation-v1', recordId, observationDate: '2026-11-30' })
+    expect(query.mock.calls[2][0]).toContain('ON CONFLICT (id) DO NOTHING')
+    expect(query.mock.calls[2][1][0]).toBe(query.mock.calls[4][1][0])
+    expect(query.mock.calls[2][1][1]).toMatchObject({ kind: 'long-term-recommendation-observation-v1', recordId, observationDate: '2026-11-30' })
+    expect(await repository.saveObservation({recommendationRecord,observation,scope:{...scope,userId:'other-owner'}})).toBeNull()
     expect(query.mock.calls.map(([sql]) => sql).join('\n')).not.toMatch(/UPDATE atlas_operator_actions|DO UPDATE/i)
   })
 })

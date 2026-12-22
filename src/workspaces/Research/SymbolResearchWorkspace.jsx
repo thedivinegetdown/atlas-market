@@ -653,8 +653,9 @@ function ResearchObservationHistory({ record, observations }) {
     <h4>Observation horizons</h4>
     <p>First available qualifying mark at or after each horizon, from up to 370 latest saved observations. No interpolation or inferred historical prices.</p>
     <ul>{horizons.map(horizon => <li key={horizon.days}>{horizon.days} days · {horizon.asOf
-      ? <>Observed at {horizon.elapsedDays} days: price {percent(horizon.targetReturnPercent)} · VTI {percent(horizon.benchmarkReturnPercent)}
-        {horizon.totalReturnPercent == null ? ' · Total return unavailable' : ' · Cash-inclusive return ' + percent(horizon.totalReturnPercent)}</>
+      ? <>Observed at {horizon.elapsedDays} days: raw price move {percent(horizon.targetReturnPercent)} · VTI price move {percent(horizon.benchmarkReturnPercent)}
+        {horizon.totalReturnPercent == null ? ' · Cash-inclusive return unavailable' : ` · Cash-inclusive return ${percent(horizon.totalReturnPercent)} · VTI cash-inclusive ${percent(horizon.benchmarkTotalReturnPercent)}`}
+        {horizon.comparisonOutcome ? <strong> · {horizon.comparisonBasis==='CASH_INCLUSIVE'?'Cash-inclusive':'Price-only'} observation {horizon.comparisonOutcome==='ABOVE_BENCHMARK'?'above':horizon.comparisonOutcome==='BELOW_BENCHMARK'?'below':'matching'} VTI.</strong> : null}</>
       : 'Insufficient observations'}</li>)}</ul>
     <p>Observations are research samples. Investment effectiveness requires broader forward evidence.</p>
     <h4>Financial and thesis observations</h4>

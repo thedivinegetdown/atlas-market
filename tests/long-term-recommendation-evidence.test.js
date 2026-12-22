@@ -12,7 +12,7 @@ function composed(overrides = {}) {
   filingDocumentEvidence: { retrievedAt: '2026-11-29T19:01:00Z', filing: { accessionNumber: 'annual' }, documentSha256: 'document-hash', sourceUrl: 'https://www.sec.gov/filing' },
   thesisReview: { reviewFingerprint: 'thesis-review', reviewedAt: '2026-11-29T18:00:00Z' },
   intelligence: { symbol: 'AAPL', recommendation: 'BUY', recommendationEligibility: 'ELIGIBLE_FOR_HUMAN_REVIEW',
-    evidenceQuality: { completeness: '6/6', freshness: 'FRESH', consistency: 'CONSISTENT' }, price: { value: 140, source: 'provider', asOf: '2026-11-29T19:59:00Z', dataStatus: 'LIVE' },
+    evidenceQuality: { completeness: '6/6', freshness: 'FRESH', consistency: 'CONSISTENT' }, price: { value: 140, source: 'provider', asOf: '2026-11-29T19:59:00Z', expiresAt:'2026-11-29T20:00:30Z',dataStatus: 'LIVE' },
     valuation: { intrinsicValueRange: { low: 180, base: 200, high: 240 }, assumptionProfileVersion: 'aapl-v1', modelFact: false }, marginOfSafetyPercent: 30,
     actionPolicy: { version: 'policy-v1', fingerprint: 'policy-fingerprint' }, actionReasons: ['threshold met'], missingEvidence: [],
     sizing: { status: 'OWNER_REPORTED_CONTEXT', proposedAmountUsd: 50, proposedShareQuantity: 0.357143 }, nextAction: 'HUMAN_REVIEW_REQUIRED' }, ...overrides }
@@ -54,16 +54,17 @@ describe('long-term recommendation-time evidence', () => {
 
   it('requires Human Save Review and exact eligible evidence before append-only persistence', async () => {
     const evidence = buildLongTermRecommendationEvidence({ composed: composed(), accountRecord })
-    const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: 'record-v1', payload: { kind: 'long-term-recommendation-record-v1' } }] })
-    const repository = createLongTermRecommendationRepository({ database: { connected: true, query } })
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: 'record-v1', payload: { kind: 'long-term-recommendation-record-v1' }, persisted_at:'2026-11-29T20:00:11Z' }] })
+    const repository = createLongTermRecommendationRepository({ database: { connected: true, query,transaction:fn=>fn({query}) } })
     await expect(repository.saveReviewed({ evidence, scope, reviewedByUserId: 'owner-a', reviewedAt: '2026-11-29T20:02:00Z', reviewConfirmed: false,
       expectedReviewFingerprint: evidence.reviewFingerprint })).resolves.toEqual({ ok: false, code: 'human_save_review_required' })
     expect(query).not.toHaveBeenCalled()
-    const result = await repository.saveReviewed({ evidence, scope, reviewedByUserId: 'owner-a', reviewedAt: '2026-11-29T20:02:00Z', reviewConfirmed: true,
+    const result = await repository.saveReviewed({ evidence, scope, reviewedByUserId: 'owner-a', reviewedAt: '2026-11-29T20:00:10Z', reviewConfirmed: true,
       expectedReviewFingerprint: evidence.reviewFingerprint })
     expect(result).toMatchObject({ ok: true, idempotent: false })
     expect(query.mock.calls[0][0]).toContain('ON CONFLICT (id) DO NOTHING')
     expect(query.mock.calls[0][0]).not.toContain('DO UPDATE')
+    expect(query.mock.calls[0][0]).toContain('clock_timestamp() <= $7::timestamptz')
     expect(query.mock.calls[0][1][1]).toMatchObject({ symbol: 'AAPL', accountId: 'fidelity-roth-ira', decisionDomain: 'LONG_TERM_INVESTMENT' })
   })
 
