@@ -2,7 +2,7 @@ import { AppError, ERROR_CODES } from '../../lib/errors/appError.js'
 import { ATLAS_AI_CATEGORIES, ATLAS_AI_PROMPT_TEMPLATES, createAtlasAiRepository } from '../../lib/ai/atlasAiGateway.js'
 import { loadAtlasGrounding } from '../../lib/ai/atlasServerGrounding.js'
 import { runGroundedAdvisory } from '../../lib/ai/atlasGroundedAdvisory.js'
-import { buildInvestmentResearchAdvisory } from '../../lib/ai/investmentResearchAdvisory.js'
+import { buildInvestmentResearchAdvisory, validInvestmentResearchFocus } from '../../lib/ai/investmentResearchAdvisory.js'
 import { createInvestmentResearchRuntime, createInvestmentResearchUsageReservation } from '../../lib/ai/investmentResearchRuntime.js'
 import { readLocalInvestmentResearchPilot } from '../../lib/ai/localInvestmentResearchPilot.js'
 import { createOllamaInvestmentResearchProvider } from '../../lib/ai/ollamaInvestmentResearchProvider.js'
@@ -21,7 +21,7 @@ export function createAtlasAiChatHandler(options = {}) {
       const validSymbol = symbol => typeof symbol === 'string' && /^[A-Z]{1,5}$/.test(symbol)
       const validRequest = body.symbols == null ? validSymbol(body.symbol) : body.symbol == null && Array.isArray(body.symbols)
         && body.symbols.length === 2 && new Set(body.symbols).size === 2 && body.symbols.every(validSymbol)
-      if (Object.keys(body).some((key) => !['organizationId', 'requestCategory', 'symbol', 'symbols'].includes(key)) || Object.keys(query).length || !validRequest) {
+      if (Object.keys(body).some((key) => !['organizationId', 'requestCategory', 'symbol', 'symbols', 'focus'].includes(key)) || Object.keys(query).length || !validRequest || !validInvestmentResearchFocus(body.focus, Array.isArray(body.symbols))) {
         throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Investment research accepts one registered symbol or a pair', { statusCode: 400,
           publicMessage: 'investment research accepts one registered symbol or a pair' })
       }
@@ -31,7 +31,7 @@ export function createAtlasAiChatHandler(options = {}) {
         ...activation, provider: activation.provider ?? createOllamaInvestmentResearchProvider(activation.ollama ?? undefined),
         reserveUsage: activation.reserveUsage ?? createInvestmentResearchUsageReservation({ database: repository }),
       }) : null)
-      return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, symbols: body.symbols, tenantContext, fundamentalService,
+      return { investmentResearchAdvisory: await buildInvestmentResearchAdvisory({ symbol: body.symbol, symbols: body.symbols, focus: body.focus, tenantContext, fundamentalService,
         runtime: investmentResearchRuntime }) }
     }
     const accountId = requireAccountContext(body.accountId ?? query.accountId ?? options.accountId)

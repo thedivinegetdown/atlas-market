@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { ResearchSections } from './researchSections.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import SymbolResearchWorkspace, { ResearchObservationPanel } from './SymbolResearchWorkspace.jsx'
+import SymbolResearchWorkspace, { InvestmentResearchAnalysis, ResearchObservationPanel } from './SymbolResearchWorkspace.jsx'
 import { useMarketSession } from '../../state/marketSessionState.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { useInvestmentEvidenceClock, useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
 import { researchCandidateFreshness } from '../../../lib/discovery/investmentOpportunityBriefing.js'
 import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
+import { getInvestmentAdvisoryIdentity } from '../../../lib/research/broadMarketUniverse.js'
 import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
 
 function ScreeningResearchDetails({ symbol, result }) {
@@ -32,6 +33,7 @@ function ScreeningResearchDetails({ symbol, result }) {
         <a href={candidate.sourceUrl}>Open annual SEC filing</a>
       </> : <p role="status">Financial screening evidence is unavailable in this signed-in session. Screen the issuer from the Dashboard to view its financial research.</p>}
       <p>Research valuation scenarios are conditional estimates. Actionable recommendations require the existing qualified company decision workflow.</p>
+      {getInvestmentAdvisoryIdentity(symbol) ? <InvestmentResearchAnalysis key={symbol} symbol={symbol}/> : null}
     </WorkspacePanel>
     <ResearchObservationPanel key={symbol} symbol={symbol} />
   </WorkspacePage>

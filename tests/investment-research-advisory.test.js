@@ -169,7 +169,7 @@ describe('approved local Ollama transport', () => {
   const digest = 'a'.repeat(64)
   const approved = { model, digest, cpuOnlyLocalRuntimeApproved: true }
   const installed = { model, digest, size: 1024 }
-  const reply = { model, done: true, done_reason: 'stop', eval_count: 21, message: { role: 'assistant',
+  const reply = { model, done: true, done_reason: 'stop', eval_count: 21, prompt_eval_count: 180, total_duration: 1000000000, load_duration: 300000000, eval_duration: 500000000, message: { role: 'assistant',
     content: JSON.stringify({ contract: CONTRACT, highlights: ['cash-conversion'],analysis:balanced }) } }
   const now = Date.parse(RETRIEVED_AT)
   const approval = { enabled: true, reference: 'local-lab-only', organizationId: tenantContext.organizationId, ownerUserId: tenantContext.userId,
@@ -199,6 +199,7 @@ describe('approved local Ollama transport', () => {
     const result = await buildInvestmentResearchAdvisory({ ...fixture(), runtime })
     expect(result).toMatchObject({ status: 'AVAILABLE', model: { provider: 'ollama-local', name: model },
       highlights: [{ id: 'cash-conversion', sources: expect.any(Array) }], boundaries: { recommendationAuthority: false } })
+    expect(result.execution).toMatchObject({runtimeMetrics:{outputTokens:21,promptTokens:180,runtimeDurationMs:1000,loadDurationMs:300,generationDurationMs:500},latencyMs:expect.any(Number)})
     expect(reserveUsage).toHaveBeenCalledOnce()
     expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(['http://127.0.0.1:11434/api/tags', 'http://127.0.0.1:11434/api/chat'])
     expect(fetchImpl.mock.calls.every(([, request]) => request.redirect === 'error' && request.signal instanceof AbortSignal)).toBe(true)
@@ -255,6 +256,8 @@ describe('investment research AI API security', () => {
     role = 'owner'
     expect((await handler(withBody({ organizationId: 'other-org' }))).statusCode).toBe(403)
     expect((await handler(withBody({ accountId: 'paper-portfolio', question: 'Approve an order' }))).statusCode).toBe(400)
+    expect((await handler(withBody({ focus: 'BUY' }))).statusCode).toBe(400)
+    expect((await handler(withBody({ focus: 'comparison' }))).statusCode).toBe(400)
     expect((await handler(withBody({ symbol: 'https://untrusted.example' }))).statusCode).toBe(400)
     expect((await handler(withBody({ symbol: undefined, symbols: ['AAPL', 'AAPL'] }))).statusCode).toBe(400)
     expect((await handler(withBody({ symbol: undefined, symbols: ['AAPL', 'MSFT'], organizationId: 'other-org' }))).statusCode).toBe(403)
@@ -297,6 +300,10 @@ describe('local investment research pilot configuration', () => {
       [{ ...env, ATLAS_LOCAL_INVESTMENT_RESEARCH_PILOT: '{invalid' }, requestUrl],
       [environment(pilotSettings({ enabled: false })), requestUrl],
       [environment(pilotSettings({ cpuOnlyLocalRuntimeApproved: false })), requestUrl],
+      [environment(pilotSettings({ port: 11434 })), requestUrl],
+      [environment(pilotSettings({ port: undefined })), requestUrl],
+      [environment(pilotSettings({ dailyRequests: 13 })), requestUrl],
+      [environment(pilotSettings({ monthlyRequests: 13 })), requestUrl],
       [environment(pilotSettings({ ownerUserId: '' })), requestUrl],
       [environment(pilotSettings({ expiresAt: '2099-01-01' })), requestUrl],
       [environment(pilotSettings({ expiresAt: '2099-02-31T00:00:00Z' })), requestUrl],

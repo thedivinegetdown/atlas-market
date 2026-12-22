@@ -1,3 +1,15 @@
+export function InvestmentResearchFocus({ value, onChange, disabled, comparative = false }) {
+  return <label className="investment-research-focus">Research focus <select value={value} disabled={disabled} onChange={event=>onChange(event.target.value)}>
+    <option value="">General evidence review</option>
+    <option value="business_quality">Business quality and competitive position</option>
+    <option value="valuation">Explain and challenge valuation</option>
+    <option value="thesis">Balanced long-term thesis</option>
+    <option value="risks">Financial risks and counterarguments</option>
+    <option value="invalidation">Evidence that would change the thesis</option>
+    {comparative ? <option value="comparison">Compare investments</option> : null}
+  </select></label>
+}
+
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const labels = { FILED_FINANCIAL_FACT:'Filed fact', DETERMINISTIC_CALCULATION:'Financial calculation',
@@ -18,7 +30,9 @@ export function InvestmentResearchAdvisoryEvidence({ result }) {
   const selected = new Set(Object.values(analysis ?? {}).filter(Boolean).map(topic=>topic.id))
   const remaining = (result.highlights ?? []).filter(topic=>!selected.has(topic.id))
   return <div className="financial-screen-evidence">
-    <p role="status">{result.model?.name ?? 'Approved model'} selected research perspectives from validated evidence. Human review remains required.</p>
+    <p role="status">{result.model?.name ?? 'Approved model'} selected research perspectives from validated evidence. Atlas renders the cited facts and review explanations. Human review remains required.</p>
+    {result.execution?.runtimeMetrics ? <p>Model response latency {result.execution.latencyMs} ms · runtime-reported output {result.execution.runtimeMetrics.outputTokens} tokens.</p> : null}
+    {result.evidenceAsOf?.length ? <p>Financial evidence as evaluated {result.evidenceAsOf.map(item=>item.symbol + ' · ' + item.evaluatedAt).join(' | ')}.</p> : null}
     {analysis ? <>
       <h4>Evidence supporting further research</h4><ResearchTopic topic={analysis.support}/>
       <h4>Counterargument and risks</h4><ResearchTopic topic={analysis.counterargument}/>

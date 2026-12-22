@@ -1,5 +1,5 @@
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
-import { InvestmentResearchAdvisoryEvidence } from '../../components/InvestmentResearchAdvisoryEvidence.jsx'
+import { InvestmentResearchAdvisoryEvidence, InvestmentResearchFocus } from '../../components/InvestmentResearchAdvisoryEvidence.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLongTermQuoteDeadline } from '../../../lib/intelligence/longTermQuoteDeadline.js'
 import { toLongTermCompanyPriceEvidence } from '../../../lib/intelligence/longTermCompanyQuoteEvidence.js'
@@ -217,13 +217,14 @@ const INVESTMENT_ANALYSIS_MESSAGES = Object.freeze({
   USAGE_NOT_AUTHORIZED: 'AI research usage is currently unavailable.',
 })
 
-function InvestmentResearchAnalysis({ symbol }) {
+export function InvestmentResearchAnalysis({ symbol }) {
+  const [focus, setFocus] = useState('')
   const [analysis, setAnalysis] = useState({ loading: false, result: null, error: null })
   async function analyze() {
     if (analysis.loading) return
     setAnalysis({ loading: true, result: null, error: null })
     try {
-      const result = await workspaceApiClient.analyzeInvestmentResearch(symbol)
+      const result = await (focus ? workspaceApiClient.analyzeInvestmentResearch(symbol, focus) : workspaceApiClient.analyzeInvestmentResearch(symbol))
       setAnalysis({ loading: false, result: result?.symbol === symbol ? result : null, error: null })
     } catch {
       setAnalysis({ loading: false, result: null, error: 'Unable to load investment research analysis.' })
@@ -231,6 +232,7 @@ function InvestmentResearchAnalysis({ symbol }) {
   }
   const { result } = analysis
   return <details><summary>AI research review</summary>
+    <InvestmentResearchFocus value={focus} disabled={analysis.loading} onChange={value=>{setFocus(value);setAnalysis({loading:false,result:null,error:null})}}/>
     <button type="button" disabled={analysis.loading} onClick={analyze}>{analysis.loading ? 'Reviewing evidence…' : 'Review filing and financial evidence'}</button>
     {analysis.error ? <p role="alert">{analysis.error}</p> : null}
     {result?.status === 'AVAILABLE' ? <InvestmentResearchAdvisoryEvidence result={result}/> : result ? <p role="status">{INVESTMENT_ANALYSIS_MESSAGES[result.reason] ?? 'AI research is unavailable. Filing evidence remains available for manual review.'}</p> : null}
