@@ -274,6 +274,16 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     expect(await jobs.notificationStatus(scope)).toMatchObject({enabled:true,lastDelivered:0})
     const completed=await jobs.get(scope)
     expect(await enable({operation:'disable-notifications'})).toEqual({enabled:false})
+    // A PostgreSQL Date must retain the exact millisecond of the completed run.
+    const exactCompletedAt = completed.cycle.updatedAt + (completed.cycle.updatedAt % 1000 === 0 ? 1 : 0)
+    await admin.query(`UPDATE atlas_investment_discovery_runs SET updated_at=to_timestamp($2::double precision/1000),
+      payload=jsonb_set(payload,'{cycle,updatedAt}',to_jsonb($2::bigint)) WHERE id=$1`, [jobId,exactCompletedAt])
+    expect(await enable()).toEqual({enabled:true})
+    const boundary=(await admin.query(`SELECT baseline_at,(SELECT count(*)::int FROM jsonb_object_keys(baseline)) AS securities
+      FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1`,[jobId])).rows[0]
+    expect(boundary).toEqual({baseline_at:new Date(exactCompletedAt),securities:110})
+    expect(await list(scope)).toEqual([])
+    expect(await enable({operation:'disable-notifications'})).toEqual({enabled:false})
     // A later Owner pause/resume can advance the job timestamp while the
     // completed source evidence still belongs to the original comparison time.
     await admin.query("UPDATE atlas_investment_discovery_runs SET updated_at=statement_timestamp()+interval '1 day' WHERE id=$1",[jobId])
@@ -281,10 +291,10 @@ describe.runIf(Boolean(url))('recurring restricted access against isolated Postg
     await admin.query(DISCOVERY_NOTIFICATION_MIGRATION.statements.find(sql=>sql.startsWith('INSERT INTO atlas_discovery_private.discovery_notification_baseline')))
     const seeded=(await admin.query('SELECT baseline_at,enabled FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1',[jobId])).rows[0]
     expect(seeded.enabled).toBe(false)
-    expect(seeded.baseline_at.getTime()).toBe(completed.cycle.updatedAt)
+    expect(seeded.baseline_at.getTime()).toBe(exactCompletedAt)
     expect(await list(scope)).toEqual([])
     expect(await enable()).toEqual({enabled:true})
-    expect((await admin.query('SELECT baseline_at FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1',[jobId])).rows[0].baseline_at.getTime()).toBe(completed.cycle.updatedAt)
+    expect((await admin.query('SELECT baseline_at FROM atlas_discovery_private.discovery_notification_baseline WHERE job_id=$1',[jobId])).rows[0].baseline_at.getTime()).toBe(exactCompletedAt)
     await admin.query('UPDATE atlas_investment_discovery_runs SET updated_at=statement_timestamp() WHERE id=$1',[jobId])
     await admin.query("UPDATE atlas_discovery_private.recurring_execution SET week_start=week_start-7,deadline=statement_timestamp()-interval '1 second'")
     await admin.query("UPDATE atlas_investment_discovery_runs SET due_at=statement_timestamp()-interval '1 second' WHERE id=$1",[jobId])
