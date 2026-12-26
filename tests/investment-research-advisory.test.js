@@ -310,6 +310,16 @@ describe('local investment research pilot configuration', () => {
     ]) expect(readLocalInvestmentResearchPilot(configured, url)).toBeNull()
   })
 
+  it('retains the standard deadline and scopes an extended dossier deadline to the approved loopback pilot', () => {
+    const extended=environment(pilotSettings({ timeoutMs:10_000, dossierTimeoutMs:60_000 }))
+    expect(readLocalInvestmentResearchPilot(extended,requestUrl)).toMatchObject({ approval:{timeoutMs:10_000,dossierTimeoutMs:60_000},
+      ollama:{retainDedicatedModel:true} })
+    expect(readLocalInvestmentResearchPilot({...extended,NETLIFY:'true'},requestUrl)).toBeNull()
+    expect(readLocalInvestmentResearchPilot(environment(pilotSettings({dossierTimeoutMs:60_001})),requestUrl)).toBeNull()
+    expect(readLocalInvestmentResearchPilot(environment(pilotSettings({dossierTimeoutMs:60_000,port:11434})),requestUrl)).toBeNull()
+    expect(readLocalInvestmentResearchPilot(environment(),requestUrl).ollama.retainDedicatedModel).toBe(false)
+  })
+
   it('uses existing authentication, named Owner approval and atomic reservation before invoking the loopback adapter', async () => {
     const user = { id: tenantContext.userId, status: 'active', role: 'owner' }
     const session = { id: 'test-local-pilot-session', userId: user.id, status: 'active', tokenHash: 'fixture-hash', expiresAt: '2099-01-01T00:00:00Z' }

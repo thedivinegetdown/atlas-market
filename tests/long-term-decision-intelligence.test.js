@@ -26,6 +26,34 @@ function evidence() {
 }
 
 describe('long-term Decision Intelligence foundation', () => {
+  it.each([
+    ['BUY', 20, [], 'entry', 1, true],
+    ['ADD', 25, [{ symbol: 'AAPL', quantity: 0.02 }, { symbol: 'VTI', quantity: 0.25 }], 'entry', 1, true],
+    ['HOLD', 30, [{ symbol: 'AAPL', quantity: 0.02 }], 'above-entry', 1, true],
+    ['WAIT', 20, [], 'entry', 0, true],
+    ['WAIT', 20, [], 'entry', 1, false],
+    ['REDUCE', 30, [{ symbol: 'AAPL', quantity: 4 }], 'overpriced', 1, true],
+    ['INSUFFICIENT_EVIDENCE', 25, [], 'expired', 1, true],
+  ])('keeps %s deterministic for synthetic $200 Roth IRA with weekly $%s', (recommendation, weekly, holdings, pricing, cashMultiplier, fractional)=>{
+    const inputs=evidence()
+    const {base,high}=inputs.valuation.intrinsicValueRange
+    const accountContext=normalizeOwnerPortfolioInput({ decisionDomain:'LONG_TERM_INVESTMENT',asOfDate:RETRIEVED_AT.slice(0,10),
+      cashUsd:(200+weekly)*cashMultiplier,totalContributionsUsd:200+weekly,holdings,fractionalPlanningSymbols:fractional?['AAPL']:[] }, {now:RETRIEVED_AT}).data
+    const price=pricing==='overpriced'?high*1.4:base*(pricing==='above-entry'?0.95:0.7)
+    const priceEvidence={...inputs.priceEvidence,price,provenance:{...inputs.priceEvidence.provenance,
+      asOf:pricing==='expired'?new Date(Date.parse(RETRIEVED_AT)-91_000).toISOString():RETRIEVED_AT}}
+    const result=buildLongTermDecisionIntelligence({...inputs,accountContext,priceEvidence,generatedAt:RETRIEVED_AT,actionPolicy:LONG_TERM_ACTION_POLICY,
+      portfolioMark:{symbol:'VTI',mic:'ARCX',currency:'USD',source:'identified-test-provider',asOf:RETRIEVED_AT,value:250,dataStatus:'LIVE'},
+      aiAdvisory:{recommendation:'SELL',proposedAmountUsd:50000}})
+    expect(result).toMatchObject({recommendation,boundaries:{aiOverrideAllowed:false,liveBrokerExecution:'NEVER'}})
+    if (['BUY','ADD'].includes(recommendation)) {
+      expect(result.sizing.proposedAmountUsd).toBeGreaterThan(0)
+      expect(result.sizing.proposedAmountUsd).toBeLessThanOrEqual(accountContext.cashUsd)
+      expect(result.sizing.proposedShareQuantity).toBeLessThan(1)
+    } else if (recommendation==='REDUCE') expect(result.sizing.proposedShareQuantity).toBeGreaterThan(0)
+    else expect(result.sizing).toMatchObject({ proposedAmountUsd:null, proposedShareQuantity:null })
+  })
+
   it('blocks a screening-only packet even when the other reviewed investment inputs qualify', () => {
     const inputs = evidence()
     const approved = buildLongTermDecisionIntelligence({ ...inputs, actionPolicy: LONG_TERM_ACTION_POLICY, generatedAt: RETRIEVED_AT })

@@ -28,6 +28,56 @@ function fixtureRuntime(highlights) {
 }
 
 describe('reviewed broad-market investment advisory coverage',()=>{
+  it.each(['AMAT', 'TXN', 'GOOGL'])('validates composed, separately cited arguments for %s', async symbol=>{
+    const {service}=source(symbol)
+    const runtime=fixtureRuntime([])
+    runtime.provider.generateStructured.mockImplementation(async ({prompt})=>Object.fromEntries(Object.entries(prompt.outputSchema.properties).map(([role,rule])=>[role,rule.enum[0]])))
+    const result=await buildInvestmentResearchAdvisory({symbol, focus:'dossier', tenantContext:TENANT, fundamentalService:service, runtime})
+    expect(result).toMatchObject({status:'AVAILABLE',focus:'dossier',boundaries:{recommendationAuthority:false},dossier:{comparative:false}})
+    for (const argument of Object.values(result.dossier.arguments)) {
+      expect(argument.sources).toHaveLength(2)
+      expect(argument.monitor).toBeTruthy()
+      expect(argument.sources.every(fact=>fact.sourceUrl.startsWith('https://www.sec.gov/Archives/edgar/data/'))).toBe(true)
+    }
+    const valuation=result.dossier.sections.find(section=>section.title.includes('Valuation'))
+    if (symbol==='GOOGL') {
+      expect(valuation.sources.every(fact=>!fact.range)).toBe(true)
+      expect(valuation.sources.map(fact=>fact.id)).toEqual(expect.arrayContaining(['preferred-claim','outside-claim']))
+    } else {
+      expect(valuation.sources.map(fact=>fact.id)).toEqual(expect.arrayContaining(['valuation','modeled-revenue-growth','modeled-reinvestment','terminal-dependency','adverse-value']))
+    }
+  })
+
+  it.each(['duplicate', 'unrelated', 'wrong-role', 'invented-price'])('rejects %s dossier arguments', async attack=>{
+    const {service}=source('AMAT')
+    const runtime=fixtureRuntime([])
+    runtime.provider.generateStructured.mockImplementation(async ({prompt})=>{
+      const output=Object.fromEntries(Object.entries(prompt.outputSchema.properties).map(([role,rule])=>[role,rule.enum[0]]))
+      if (attack==='duplicate') output.risk=output.risk.replace(/(\/\d+)\/\d+$/, '$1$1')
+      if (attack==='unrelated') output.risk=output.risk.replace(/\d+$/, '9999')
+      if (attack==='wrong-role') output.risk=output.lead
+      if (attack==='invented-price') output.price=99
+      return output
+    })
+    const result=await buildInvestmentResearchAdvisory({symbol:'AMAT',focus:'dossier',tenantContext:TENANT,fundamentalService:service,runtime})
+    expect(result).toMatchObject({status:'DEGRADED',reason:'UNVALIDATED_MODEL_OUTPUT'})
+    expect(result.dossier).toBeUndefined()
+  })
+
+  it('requires both issuers in every comparative argument and withholds unsupported ETF comparison', async()=>{
+    const service=createFundamentalEvidenceService({secClient:{readIssuer:async issuer=>structuredClone(data[issuer.symbol])},clock:()=>NOW})
+    const runtime=fixtureRuntime([])
+    runtime.provider.generateStructured.mockImplementation(async ({prompt})=>Object.fromEntries(Object.entries(prompt.outputSchema.properties).map(([role,rule])=>[role,rule.enum[0]])))
+    const result=await buildInvestmentResearchAdvisory({symbols:['AMAT','TXN'],focus:'dossier',tenantContext:TENANT,fundamentalService:service,runtime})
+    expect(result).toMatchObject({status:'AVAILABLE',dossier:{comparative:true}})
+    for (const argument of Object.values(result.dossier.arguments)) {
+      expect(argument.sources.map(fact=>fact.id.split(':')[0])).toEqual(['AMAT','TXN'])
+    }
+    const etf=await buildInvestmentResearchAdvisory({symbols:['AMAT','VTI'],focus:'dossier',tenantContext:TENANT,fundamentalService:service,runtime})
+    expect(etf).toMatchObject({status:'UNAVAILABLE',reason:'UNSUPPORTED_ISSUER'})
+    expect(runtime.provider.generateStructured).toHaveBeenCalledOnce()
+  })
+
   it.each([
     ['AMAT', {low:46.720817,base:98.178128,high:173.150275},'000162828026078645'],
     ['TXN', {low:7.130706,base:55.265733,high:108.831516},'000009747626000059'],
