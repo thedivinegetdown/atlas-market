@@ -217,8 +217,8 @@ const INVESTMENT_ANALYSIS_MESSAGES = Object.freeze({
   USAGE_NOT_AUTHORIZED: 'AI research usage is currently unavailable.',
 })
 
-export function InvestmentResearchAnalysis({ symbol }) {
-  const [focus, setFocus] = useState('')
+export function InvestmentResearchAnalysis({ symbol, dossierOnly = false }) {
+  const [focus, setFocus] = useState(dossierOnly ? 'dossier' : '')
   const [analysis, setAnalysis] = useState({ loading: false, result: null, error: null })
   async function analyze() {
     if (analysis.loading) return
@@ -232,7 +232,7 @@ export function InvestmentResearchAnalysis({ symbol }) {
   }
   const { result } = analysis
   return <details><summary>AI research review</summary>
-    <InvestmentResearchFocus value={focus} disabled={analysis.loading} onChange={value=>{setFocus(value);setAnalysis({loading:false,result:null,error:null})}}/>
+    {dossierOnly ? null : <InvestmentResearchFocus value={focus} disabled={analysis.loading} onChange={value=>{setFocus(value);setAnalysis({loading:false,result:null,error:null})}}/>}
     <button type="button" disabled={analysis.loading} onClick={analyze}>{analysis.loading ? 'Reviewing evidence…' : 'Review filing and financial evidence'}</button>
     {analysis.error ? <p role="alert">{analysis.error}</p> : null}
     {result?.status === 'AVAILABLE' ? <InvestmentResearchAdvisoryEvidence result={result}/> : result ? <p role="status">{INVESTMENT_ANALYSIS_MESSAGES[result.reason] ?? 'AI research is unavailable. Filing evidence remains available for manual review.'}</p> : null}

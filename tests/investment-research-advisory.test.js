@@ -211,6 +211,17 @@ describe('approved local Ollama transport', () => {
     expect(JSON.stringify(input)).not.toMatch(/test-owner-a|test-org-a|accountId|holdings/)
   })
 
+  it('passes the explicit four-thread allowance only to the dedicated runtime', async () => {
+    const fetchImpl=vi.fn().mockImplementationOnce(async()=>Response.json({models:[installed]}))
+      .mockImplementationOnce(async()=>Response.json(reply))
+    expect(createOllamaInvestmentResearchProvider({...approved,port:11583,retainDedicatedModel:true,cpuThreads:9,fetchImpl})).toBeNull()
+    const provider=createOllamaInvestmentResearchProvider({...approved,port:11583,retainDedicatedModel:true,cpuThreads:4,fetchImpl})
+    const runtime=createInvestmentResearchRuntime({approval,provider,reserveUsage:async()=>({reserved:true}),clock:()=>now})
+    expect(await buildInvestmentResearchAdvisory({...fixture(),runtime})).toMatchObject({status:'AVAILABLE'})
+    expect(fetchImpl.mock.calls[1][0]).toBe('http://127.0.0.1:11583/api/chat')
+    expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).toMatchObject({keep_alive:'120s',options:{num_gpu:0,num_thread:4}})
+  })
+
   it.each([{ digest: 'c'.repeat(64) }, { remote_host: 'https://unapproved.example' }])(
     'rejects a mismatched or externally hosted model before sending evidence', async (override) => {
       const fetchImpl = vi.fn(async () => Response.json({ models: [{ ...installed, ...override }] }))
@@ -318,6 +329,9 @@ describe('local investment research pilot configuration', () => {
     expect(readLocalInvestmentResearchPilot(environment(pilotSettings({dossierTimeoutMs:60_001})),requestUrl)).toBeNull()
     expect(readLocalInvestmentResearchPilot(environment(pilotSettings({dossierTimeoutMs:60_000,port:11434})),requestUrl)).toBeNull()
     expect(readLocalInvestmentResearchPilot(environment(),requestUrl).ollama.retainDedicatedModel).toBe(false)
+    expect(readLocalInvestmentResearchPilot(environment(pilotSettings({dossierTimeoutMs:60_000,cpuThreads:4})),requestUrl).ollama.cpuThreads).toBe(4)
+    expect(readLocalInvestmentResearchPilot(environment(pilotSettings({dossierTimeoutMs:60_000,cpuThreads:9})),requestUrl)).toBeNull()
+    expect(readLocalInvestmentResearchPilot(environment(pilotSettings({cpuThreads:4})),requestUrl)).toBeNull()
   })
 
   it('uses existing authentication, named Owner approval and atomic reservation before invoking the loopback adapter', async () => {

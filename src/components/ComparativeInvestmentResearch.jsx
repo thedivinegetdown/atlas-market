@@ -114,8 +114,8 @@ function ComparisonCard({ item, rank, ResearchLink }) {
   </article>
 }
 
-function ComparativeResearchAdvisory({ symbols }) {
-  const [focus,setFocus] = useState('')
+export function ComparativeResearchAdvisory({ symbols, dossierOnly = false }) {
+  const [focus,setFocus] = useState(dossierOnly ? 'dossier' : '')
   const [state, setState] = useState({ loading: false, result: null, error: null })
   async function analyze() {
     setState({ loading: true, result: null, error: null })
@@ -123,7 +123,7 @@ function ComparativeResearchAdvisory({ symbols }) {
     catch { setState({ loading: false, result: null, error: 'Comparative AI research unavailable.' }) }
   }
   return <details><summary>AI-assisted comparative research</summary>
-    <InvestmentResearchFocus value={focus} comparative disabled={state.loading} onChange={value=>{setFocus(value);setState({loading:false,result:null,error:null})}}/>
+    {dossierOnly ? null : <InvestmentResearchFocus value={focus} comparative disabled={state.loading} onChange={value=>{setFocus(value);setState({loading:false,result:null,error:null})}}/>}
     <p>Requires approved model access and a fresh server filing review for both issuers. Model selection prioritizes cited research questions without changing the deterministic ranking.</p>
     <button type="button" disabled={state.loading} onClick={analyze}>{state.loading ? 'Reviewing…' : 'Review selected pair with AI'}</button>
     {state.error ? <p role="alert">{state.error}</p> : null}
@@ -133,7 +133,7 @@ function ComparativeResearchAdvisory({ symbols }) {
   </details>
 }
 
-export function ComparativeInvestmentResearch({ comparison, ResearchLink, initialSymbol }) {
+export function ComparativeInvestmentResearch({ comparison, ResearchLink, initialSymbol, dossierOnly = false }) {
   const [left, setLeft] = useState(initialSymbol ?? '')
   const [right, setRight] = useState('')
   const items = comparison?.candidates ?? []
@@ -159,7 +159,7 @@ export function ComparativeInvestmentResearch({ comparison, ResearchLink, initia
       : <p>Relative financial priority withheld. Two issuers need complete current comparable measures, matching precise SEC industry and cash-expenditure definition, and annual and balance periods within 120 days.</p>}
     <div className="investment-briefing-grid">{selected.map(item => <ComparisonCard key={item.candidate.symbol} item={item} rank={groups.flatMap(group => group.peers).find(peer => peer.symbol === item.candidate.symbol)} ResearchLink={ResearchLink} />)}</div>
     {selected.length === 2 && selected.every(item => item.current && item.candidate.stage === 'RESEARCH_QUALIFIED' && getInvestmentAdvisoryIdentity(item.candidate.symbol))
-      ? <ComparativeResearchAdvisory key={selected.map(item => item.candidate.symbol).join(':')} symbols={selected.map(item => item.candidate.symbol)} /> : null}
+      ? <ComparativeResearchAdvisory key={selected.map(item => item.candidate.symbol).join(':')} symbols={selected.map(item => item.candidate.symbol)} dossierOnly={dossierOnly} /> : null}
     {groups.length ? <details><summary>Ranked research priorities ({groups.length} comparable peer groups)</summary>{groups.map(group => <section key={group.key}><h5>{group.key.replace(':', ' · ').replaceAll('_', ' ')}</h5>
       <ol>{group.peers.map(peer => <li key={peer.symbol}>{peer.symbol} · priority {peer.priority} · {peer.score}/4 criteria</li>)}</ol></section>)}</details> : null}
     <p>Research classifications carry no recommendation or execution authority. AI-assisted review requires an approved runtime and remains separate from deterministic comparisons.</p>
