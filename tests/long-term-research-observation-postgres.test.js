@@ -18,7 +18,8 @@ import { getFundamentalResearchIdentity } from '../lib/research/fundamentalIssue
 import { buildLongTermDecisionIntelligence } from '../lib/intelligence/longTermDecisionIntelligence.js'
 import { LONG_TERM_ACTION_POLICY } from '../lib/intelligence/longTermActionPolicy.js'
 import { buildLongTermRecommendationEvidence } from '../lib/intelligence/longTermRecommendationEvidence.js'
-import { buildLongTermForwardObservation, summarizeLongTermForwardPrices } from '../lib/intelligence/longTermRecommendationBenchmark.js'
+import { applyComparableForwardPerformance, buildLongTermForwardObservation, summarizeLongTermForwardPrices } from '../lib/intelligence/longTermRecommendationBenchmark.js'
+import { evaluateLongTermTotalReturn } from '../lib/intelligence/longTermTotalReturn.js'
 import { acquisitionFixture, COMPARISON_FIXTURE_NOW } from './fixtures/comparativeResearchFixtures.js'
 import { appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 import { RESEARCH_OBSERVATION_ACCOUNT, RESEARCH_OBSERVATION_DOMAIN, RESEARCH_OBSERVATION_VERSION,
@@ -189,8 +190,19 @@ describe.skipIf(!databaseUrl)('research observations on the existing PostgreSQL 
     expect(await reopened.listHistory({scope:lockScope,symbol:'AAPL'})).toEqual([])
     // Hypothetical elapsed observations in isolated persistence only.
     const later=new Date(Date.parse(at)+8*86400000).toISOString()
-    const observation=buildLongTermForwardObservation({evidence:original,targetMark:{symbol:'AAPL',value:price*1.1,asOf:later,source:'fixture-provider',mic:'XNAS',currency:'USD',dataStatus:'LIVE'},benchmarkMark:{...benchmarkAt(later),value:210},observedAt:later})
-    expect(observation.status).toBe('COMPARISON_AVAILABLE')
+    const marks = buildLongTermForwardObservation({ evidence: original,
+      targetMark: { symbol: 'AAPL', value: price * 1.1, asOf: later, source: 'fixture-provider', mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' },
+      benchmarkMark: { ...benchmarkAt(later), value: 210 }, observedAt: later })
+    expect(marks).toMatchObject({ status: 'COMPARISON_AVAILABLE', targetReturnPercent: null, relativeReturnPoints: null })
+    const ledger = (initial, terminal) => ({
+      symbol: terminal.symbol, mic: terminal.mic, currency: terminal.currency, quoteSource: terminal.source,
+      coveredFrom: initial.asOf, coveredThrough: terminal.asOf, retrievedAt: later,
+      source: 'synthetic fixture', reference: 'verified no events in fixture interval',
+      complete: true, quoteBasis: 'UNADJUSTED_PRICE', events: [],
+    })
+    const performance = evaluateLongTermTotalReturn({ evidence: original, observation: marks,
+      targetLedger: ledger(original.sources.price, marks.marks.target), benchmarkLedger: ledger(original.benchmark.mark, marks.marks.benchmark) })
+    const observation = applyComparableForwardPerformance(original, marks, performance)
     expect(await reopened.saveObservation({scope:{...tenant,userId:'other-owner'},recommendationRecord:first.record,observation})).toBeNull()
     const saved=await reopened.saveObservation({scope:tenant,recommendationRecord:first.record,observation})
     expect(saved.idempotent).toBe(false)
