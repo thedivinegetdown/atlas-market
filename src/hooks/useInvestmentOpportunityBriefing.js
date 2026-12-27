@@ -25,9 +25,10 @@ export function useInvestmentEvidenceClock({ results, discovery, quotes, receive
   return now
 }
 
-export function useInvestmentOpportunityBriefing({ results, changes, discovery, receivedAt = 0 }) {
+export function useInvestmentOpportunityBriefing({ results, changes, discovery, evaluatedQuotes, receivedAt = 0 }) {
   const marketSession = useMarketSession()
-  const quotes = marketSession?.readWatchlist?.()?.quotes
+  const quotes = [...(marketSession?.readWatchlist?.()?.quotes ?? []).filter(quote => !evaluatedQuotes?.some(item => item.symbol === quote.symbol)),
+    ...evaluatedQuotes ?? []]
   const disclosures = marketSession?.readComparisonDisclosures?.()
   const now = useInvestmentEvidenceClock({ results, discovery, quotes, receivedAt })
   return buildInvestmentOpportunityBriefing({ results, changes, discovery, quotes, disclosures, now })

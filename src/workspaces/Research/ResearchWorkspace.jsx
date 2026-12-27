@@ -1,5 +1,5 @@
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { ResearchSections } from './researchSections.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -7,16 +7,26 @@ import SymbolResearchWorkspace, { InvestmentResearchAnalysis, ResearchObservatio
 import { useMarketSession } from '../../state/marketSessionState.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { useInvestmentEvidenceClock, useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
-import { researchCandidateFreshness } from '../../../lib/discovery/investmentOpportunityBriefing.js'
+import { selectScreenedResearch } from '../../../lib/discovery/investmentOpportunityBriefing.js'
+import { useDurableDiscovery } from '../../hooks/useDurableDiscovery.js'
 import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
 import { getInvestmentAdvisoryIdentity } from '../../../lib/research/broadMarketUniverse.js'
 import { getInvestmentResearchSuitability } from '../../../lib/research/investmentResearchSuitability.js'
 
-function ScreeningResearchDetails({ symbol, result }) {
-  const candidate = result?.candidates.find((item) => item.symbol === symbol && item.researchRoute === `/research/${symbol}?view=financial-screen`)
-  const results = useMemo(() => ({ top100: result }), [result])
-  const now = useInvestmentEvidenceClock({ results })
-  const freshnessStatus = candidate ? researchCandidateFreshness(candidate, result, now) : 'UNAVAILABLE'
+function useRetainedScreening() {
+  const marketSession = useMarketSession()
+  const durable = useDurableDiscovery(marketSession?.identityKey)
+  const progress = marketSession?.readResearchScreenProgress?.()
+  const cycle = durable.server?.run?.cycle
+  return durable.server?.mode === 'DURABLE' ? cycle : progress
+}
+
+function ScreeningResearchDetails({ symbol }) {
+  const progress = useRetainedScreening()
+  const now = useInvestmentEvidenceClock({ results: progress?.results, receivedAt: progress?.updatedAt })
+  const item = selectScreenedResearch(progress?.results, now).find(({ candidate }) => candidate.symbol === symbol)
+  const candidate = item?.candidate
+  const freshnessStatus = item?.freshnessStatus ?? 'UNAVAILABLE'
   const current = freshnessStatus === 'CURRENT'
   return <WorkspacePage title={candidate ? `${symbol} · ${candidate.issuer}` : symbol} description="Financial screening research · read-only">
     <Link to="/dashboard">Return to opportunity discovery</Link>
@@ -31,7 +41,7 @@ function ScreeningResearchDetails({ symbol, result }) {
         <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current} />
         {candidate.reasons.map((reason) => <p key={reason}>{reason}</p>)}
         <a href={candidate.sourceUrl}>Open annual SEC filing</a>
-      </> : <p role="status">Financial screening evidence is unavailable in this signed-in session. Screen the issuer from the Dashboard to view its financial research.</p>}
+      </> : <p role="status">No retained financial screening evidence is available for this issuer.</p>}
       <p>Research valuation scenarios are conditional estimates. Actionable recommendations require the existing qualified company decision workflow.</p>
       {getInvestmentAdvisoryIdentity(symbol) ? <InvestmentResearchAnalysis key={symbol} symbol={symbol}/> : null}
     </WorkspacePanel>
@@ -63,9 +73,8 @@ function ResearchObservationIndex() {
 }
 
 function ComparativeResearchPanel({ initialSymbol }) {
-  const marketSession = useMarketSession()
-  const progress = marketSession?.readResearchScreenProgress?.()
-  const briefing = useInvestmentOpportunityBriefing({ results: progress?.results, changes: progress?.changes })
+  const progress = useRetainedScreening()
+  const briefing = useInvestmentOpportunityBriefing({ results: progress?.results, changes: progress?.changes, receivedAt: progress?.updatedAt })
   return <WorkspacePanel title="Comparative investment research" subtitle="Research evidence · no account inputs">
     <ComparativeInvestmentResearch key={initialSymbol} comparison={briefing.comparison} ResearchLink={Link} initialSymbol={initialSymbol} />
   </WorkspacePanel>
@@ -76,7 +85,7 @@ export default function ResearchWorkspace() {
   const [query] = useSearchParams()
   const marketSession = useMarketSession()
   const symbol = String(routeSymbol ?? '').trim().toUpperCase()
-  if (symbol && query.get('view') === 'financial-screen') return <ScreeningResearchDetails key={symbol} symbol={symbol} result={marketSession?.readResearchScreenProgress?.()?.results.top100} />
+  if (symbol && query.get('view') === 'financial-screen') return <ScreeningResearchDetails key={symbol} symbol={symbol} />
   if (symbol) {
     const technical = query.get('view') === 'technical' || !getInvestmentResearchSuitability(symbol).financialResearch
     return <SymbolResearchWorkspace key={`${symbol}:${technical}`} symbol={symbol} includeMarketResearch={technical}

@@ -30,7 +30,7 @@ describe('long-term opportunity shortlist', () => {
       item('G', null, [], { valuation: null }), item('P', 100, [], { current: false, margin: null, valuation: null }), fund])
     const summary = Object.fromEntries(result.groups.map(group => [group.key, { count: group.count, visible: group.items.map(i => i.candidate.symbol) }]))
     expect(summary).toEqual({
-      DETERIORATING: { count: 1, visible: ['D'] }, ATTRACTIVE: { count: 3, visible: ['A', 'B'] },
+      DETERIORATING: { count: 1, visible: ['D'] }, ATTRACTIVE: { count: 3, visible: ['A', 'B', 'Z'] },
       APPROACHING: { count: 1, visible: ['Q'] }, QUALITY_WAIT: { count: 1, visible: ['C'] }, EMERGING: { count: 1, visible: ['S'] },
       FUND: { count: 1, visible: ['VTI'] }, INCOMPLETE: { count: 2, visible: ['G', 'P'] },
     })

@@ -392,6 +392,8 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const [screenUniverse, setScreenUniverse] = useState(restored.universe)
   const [symbols, setSymbols] = useState(DEFAULT_LONG_TERM_RESEARCH_SYMBOLS)
   const researchInFlight = useRef(false)
+  const [quoteReview, setQuoteReview] = useState(null)
+  const activeQuoteReview = quoteReview?.identityKey === marketSession?.identityKey ? quoteReview : null
   const resolved = state ?? liveState
   const { retryAt } = screen
   useEffect(() => {
@@ -429,6 +431,21 @@ export function LongTermOpportunityPanel({ state } = {}) {
   function changeSymbol(symbol, selected) {
     setSymbols((current) => selected ? [...current, symbol] : current.filter((entry) => entry !== symbol))
     setLiveState({ isLoading: false, discovery: null, error: null })
+  }
+  async function evaluatePrices() {
+    if (researchInFlight.current || !durableRun?.cycle?.results) return
+    researchInFlight.current = true
+    const identityKey = marketSession?.identityKey
+    setQuoteReview(previous => ({ ...(previous?.identityKey === identityKey ? previous : null), identityKey, loading: true, error: null }))
+    try {
+      const evaluation = await workspaceApiClient.evaluateOpportunityQuotes()
+      setQuoteReview(previous => ({ ...evaluation, identityKey, receivedAt: Date.now(), quotes: Array.from(new Map([
+        ...(previous?.identityKey === identityKey ? previous.quotes ?? [] : []).map(quote => [quote.symbol, quote]),
+        ...evaluation.quotes.map(quote => [quote.symbol, quote]),
+      ]).values()) }))
+    } catch (error) {
+      setQuoteReview(previous => ({ ...previous, identityKey, loading: false, error: error.message }))
+    } finally { researchInFlight.current = false }
   }
   async function discover() {
     if (cycleActive || researchInFlight.current || resolved.isLoading || screen.loading || retryAt != null || !symbols.length || symbols.length > MAX_LONG_TERM_RESEARCH_SYMBOLS) return
@@ -480,8 +497,20 @@ export function LongTermOpportunityPanel({ state } = {}) {
   const discovery = resolved.discovery
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
+    {!state && durableMode ? <>
+      <button type="button" onClick={evaluatePrices} disabled={!durableRun?.cycle?.results || activeQuoteReview?.loading || resolved.isLoading || screen.loading}>
+        {activeQuoteReview?.loading ? 'Evaluating current prices…' : 'Evaluate long-term opportunities'}
+      </button>
+      <p>Compares up to five qualified valuations using retained financial evidence. Uses up to five quote credits.</p>
+      {activeQuoteReview?.error ? <p role="alert">{activeQuoteReview.error}</p> : null}
+      {activeQuoteReview?.evaluated ? <p role="status">{activeQuoteReview.evaluated.length === 0 ? 'No current qualified valuation evidence is available.'
+        : `${activeQuoteReview.evaluated.join(', ')} evaluated · ${activeQuoteReview.requestedCredits} quote credits requested.`}
+        {activeQuoteReview.issue === 'PROVIDER_PAUSED' ? ' The quote provider is rate-limiting requests.' : null}
+        {activeQuoteReview.issue === 'SHARED_BUDGET_UNAVAILABLE' ? ' Shared quote capacity is unavailable or an evaluation is already in progress.' : null}
+        {activeQuoteReview.issue === 'QUOTES_UNAVAILABLE' ? ' The quote provider could not supply current prices.' : null}</p> : null}
+    </> : null}
     <InvestmentOpportunityBriefing results={durableMode ? durableRun?.cycle?.results ?? {} : briefingResults} changes={durableMode ? durableRun?.cycle?.changes ?? [] : [...screen.changes, ...cycle.changes]} discovery={discovery}
-      receivedAt={Math.max(screen.receivedAt, durableRun?.cycle?.updatedAt ?? cycle.updatedAt ?? 0, resolved.receivedAt ?? 0)} ResearchLink={LinkOrAnchor} />
+      evaluatedQuotes={activeQuoteReview?.quotes} receivedAt={Math.max(screen.receivedAt, durableRun?.cycle?.updatedAt ?? cycle.updatedAt ?? 0, resolved.receivedAt ?? 0, activeQuoteReview?.receivedAt ?? 0)} ResearchLink={LinkOrAnchor} />
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>
       <label>Research universe <select value={screenUniverse} disabled={screen.loading || resolved.isLoading || retryAt != null} onChange={(event) => {
@@ -514,7 +543,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
         </label></li>)}
       </ul></fieldset>
     </details> : null}
-    <button type="button" onClick={state ? state.discover : discover} disabled={cycleActive || resolved.isLoading || screen.loading || retryAt != null || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : 'Evaluate long-term opportunities'}</button>
+    <button type="button" onClick={state ? state.discover : discover} disabled={cycleActive || resolved.isLoading || activeQuoteReview?.loading || screen.loading || retryAt != null || !symbols.length}>{resolved.isLoading ? 'Evaluating long-term evidence…' : durableMode ? 'Evaluate portfolio and contribution proposals' : 'Evaluate long-term opportunities'}</button>
     {resolved.error ? <p role="alert">UNAVAILABLE — {resolved.error}</p> : null}
     {discovery ? <>
       {!discovery.capitalAlternatives && discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
@@ -543,7 +572,10 @@ export function DailyBriefingPanel({ state } = {}) {
   const briefing = resolved.briefing
   if (resolved.isLoading && !briefing) return <WorkspacePanel id="daily-briefing" title="Atlas Daily Briefing" subtitle="Command Center intelligence"><p role="status">Loading daily briefing…</p></WorkspacePanel>
   if (resolved.error && !briefing) return <WorkspacePanel id="daily-briefing" title="Atlas Daily Briefing" subtitle="Command Center intelligence"><p role="alert">Daily briefing is unavailable.</p></WorkspacePanel>
-  if (!briefing) return <WorkspacePanel id="daily-briefing" title="Atlas Daily Briefing" subtitle="Command Center intelligence"><p role="status">Briefing evidence is insufficient.</p></WorkspacePanel>
+  if (!briefing) return <WorkspacePanel id="daily-briefing" title="Atlas Daily Briefing" subtitle="Command Center intelligence">
+    <button type="button" onClick={resolved.refresh}>Load SPY Daily Briefing</button>
+    <p>Loads a market quote and daily history on request.</p>
+  </WorkspacePanel>
   return <WorkspacePanel id="daily-briefing" title="Atlas Daily Briefing" subtitle={`${display(briefing.status)} · ${briefing.asOf ? new Date(briefing.asOf).toLocaleString() : 'As-of time unavailable'}`}>
     <MarketDataStatus provenance={briefing.market?.marketData} />
     <div className="metric-grid">
@@ -619,7 +651,7 @@ export function GovernedDiscoveryPanel({ state } = {}) {
 }
 
 export function DashboardSections({ summary }) {
-  const dailyBriefingState = useDailyBriefing()
+  const dailyBriefingState = useDailyBriefing({ autoLoad: false })
   const marketOverview = dailyBriefingState.marketOverview
   return (
     <>

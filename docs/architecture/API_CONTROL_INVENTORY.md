@@ -10,19 +10,19 @@ This inventory reports source-level controls. It does not prove production ident
 
 | Classification | Count |
 | --- | ---: |
-| Total functions | 290 |
+| Total functions | 291 |
 | Wrapper: team-authenticated | 8 |
-| Wrapper: organization-authenticated | 259 |
+| Wrapper: organization-authenticated | 260 |
 | Wrapper: authenticated | 21 |
 | Wrapper: plain-api | 2 |
 | Wrapper: unknown | 0 |
 | Access: read | 84 |
-| Access: mutation | 60 |
+| Access: mutation | 61 |
 | Access: read-and-mutation | 146 |
 | Priority: P0 | 0 |
 | Priority: P1 | 0 |
 | Priority: P2 | 0 |
-| Priority: P3 | 290 |
+| Priority: P3 | 291 |
 
 ## Control semantics
 
@@ -182,6 +182,7 @@ This inventory reports source-level controls. It does not prove production ident
 | `long-term-discovery-jobs` | `netlify/functions/long-term-discovery-jobs.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `long-term-fundamental-monitor` | `netlify/functions/long-term-fundamental-monitor.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `long-term-opportunity-discovery` | `netlify/functions/long-term-opportunity-discovery.js` | AUTHENTICATED_READ | Protected by the existing authenticated control and authorization boundary. | GET | read | organization-authenticated | organization | no | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
+| `long-term-opportunity-quotes` | `netlify/functions/long-term-opportunity-quotes.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | POST | mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `long-term-recommendation-records` | `netlify/functions/long-term-recommendation-records.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `market-data-cache` | `netlify/functions/market-data-cache.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `market-data-contracts` | `netlify/functions/market-data-contracts.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |

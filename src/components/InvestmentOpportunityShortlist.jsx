@@ -52,7 +52,7 @@ function EntryEvidence({ entry, valuation, dated }) {
 function ShortlistItem({ item, group, ResearchLink, dated = false }) {
   const { candidate, classifications, criteria, score, valuation, entry, deterioration, disclosures } = item
   const { symbol, issuer } = candidate
-  const route = '/research/' + symbol + (candidate.suitability?.financialResearch ? '' : '?view=financial-screen')
+  const route = '/research/' + symbol + (candidate.fund ? '' : '?view=financial-screen')
   const metrics = criteria && score != null ? Object.keys(criteria).filter(key => criteria[key]).map(key => CRITERIA[key]) : []
   const risk = disclosures.find(section => section.key === 'riskFactors')
   const stress = valuation?.cyclicalModel?.stress?.valuePerShare ?? valuation?.normalizedEarningsModel?.stress?.valuePerShare
@@ -87,13 +87,13 @@ export function InvestmentOpportunityShortlist({ shortlist, hasContributionRevie
     {groups.map(group => <details key={group.key} open={['ATTRACTIVE', 'APPROACHING', 'DETERIORATING'].includes(group.key)}>
       <summary>{group.title} ({group.count})</summary>
       <ul>{group.items.map(item => <ShortlistItem key={item.candidate.symbol} item={item} group={group.key} ResearchLink={ResearchLink} />)}</ul>
-      {group.count > group.items.length ? <p>Showing the first {group.items.length} alphabetically. See comparison and screening for the rest.</p> : null}
+      {group.count > group.items.length ? <p>Showing qualified valuations and a sample of other candidates. See comparison and screening for the rest.</p> : null}
     </details>)}
     {dated.length ? <details><summary>Dated price comparisons</summary>
       <ul>{dated.map(item => <ShortlistItem key={item.candidate.symbol} item={item} dated ResearchLink={ResearchLink} />)}</ul>
     </details> : null}
     <p><ResearchLink to="/portfolio#contribution-planner">Compare hypothetical contribution allocations</ResearchLink> ·{' '}
-      {hasContributionReview ? <a href="#weekly-contribution-review">Review eligible uses of reported cash below</a> : 'Evaluate long-term opportunities below when you have qualifying account and market evidence.'}
+      {hasContributionReview ? <a href="#weekly-contribution-review">Review eligible uses of reported cash below</a> : 'Portfolio and contribution proposals require qualifying account and market evidence.'}
       {' '}Retaining cash remains an option.</p>
   </section>
 }

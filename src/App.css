@@ -2225,7 +2225,9 @@ tr:last-child td {
   display: block;
 }
 
-.contribution-planner { grid-column: 1 / -1; }
+.contribution-planner { grid-column: 1 / -1; min-inline-size: 0; overflow-wrap: anywhere; }
+.contribution-planner > * { min-inline-size: 0; max-inline-size: 100%; }
+.contribution-planner button { max-inline-size: 100%; white-space: normal; }
 .contribution-planner section,
 .contribution-planner details { min-width: 0; }
 .contribution-planner > * + * { margin-top: 0.85rem; }

@@ -4,6 +4,7 @@ import { requireSymbol } from '../../lib/workspace/validators.js'
 import { requireAccountContext } from '../../lib/security/securityPolicyEngine.js'
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 import { durableWorkspaceRepository, loadDurablePaperProjection } from './_shared/durablePaperWorkspace.js'
+import { reserveDashboardCredits } from '../../lib/market/dashboardCreditReservation.js'
 
 const ALLOWED_FIELDS = new Set(['symbol', 'timeframe', 'organizationId', 'workspaceId', 'accountId'])
 const ALLOWED_TIMEFRAMES = new Set(['1D', 'D', 'DAY', 'DAILY', '1DAY'])
@@ -28,6 +29,8 @@ export function createDailyBriefingHandler({ serviceFactory = createWorkspaceDat
     ])
     const byCandidate = new Map(evaluations.map((item) => [item.candidateId, item]))
     for (const opportunity of reviewedOpportunities) opportunity.paperEvaluation = byCandidate.get(opportunity.opportunityId) ?? null
+    if (env.TWELVEDATA_API_KEY && !await reserveDashboardCredits(persistenceRepository, 2)) return { ok: false, statusCode: 429,
+      error: { code: 'dashboard_market_budget_unavailable', message: 'Shared Dashboard market-data capacity is unavailable.' } }
     return serviceFactory().getDailyBriefing(symbol.symbol, {
       timeframe,
       reviewedOpportunities,

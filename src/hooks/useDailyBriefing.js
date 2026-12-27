@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { workspaceApiClient } from '../api/workspaceApiClient.js'
 
-export function useDailyBriefing({ symbol = 'SPY', timeframe = '1D', enabled = true } = {}) {
+export function useDailyBriefing({ symbol = 'SPY', timeframe = '1D', enabled = true, autoLoad = true } = {}) {
   const [briefing, setBriefing] = useState(null)
   const [marketOverview, setMarketOverview] = useState(null)
-  const [isLoading, setIsLoading] = useState(enabled)
+  const [isLoading, setIsLoading] = useState(enabled && autoLoad)
   const [error, setError] = useState(null)
   const refresh = useCallback(async () => {
     if (!enabled) return null
@@ -23,9 +23,9 @@ export function useDailyBriefing({ symbol = 'SPY', timeframe = '1D', enabled = t
     }
   }, [enabled, symbol, timeframe])
   useEffect(() => {
-    if (!enabled) return undefined
+    if (!enabled || !autoLoad) return undefined
     const timeoutId = globalThis.setTimeout(() => { void refresh() }, 0)
     return () => globalThis.clearTimeout(timeoutId)
-  }, [enabled, refresh])
+  }, [enabled, autoLoad, refresh])
   return { briefing, marketOverview, isLoading, error, refresh }
 }

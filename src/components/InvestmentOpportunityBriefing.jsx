@@ -57,8 +57,8 @@ function ResearchOpportunity({ item, ResearchLink }) {
   </article>
 }
 
-export function InvestmentOpportunityBriefing({ results, changes, discovery, receivedAt = 0, ResearchLink }) {
-  const briefing = useInvestmentOpportunityBriefing({ results, changes, discovery, receivedAt })
+export function InvestmentOpportunityBriefing({ results, changes, discovery, evaluatedQuotes, receivedAt = 0, ResearchLink }) {
+  const briefing = useInvestmentOpportunityBriefing({ results, changes, discovery, evaluatedQuotes, receivedAt })
   return <section className="investment-briefing" aria-label="Investment opportunity briefing">
     <h3>Investment opportunity briefing</h3>
     <p>Two-minute research review · deterministic financial evidence · no portfolio information or additional acquisition required.</p>

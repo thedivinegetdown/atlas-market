@@ -196,6 +196,6 @@ export function ContributionPlanningPanel({ now }) {
     <p><strong>Hypothetical only.</strong> Inputs are temporary and separate from your Fidelity Roth IRA snapshot. Share estimates use illustrative prices and do not change recommendation eligibility.</p>
     <AllocationPanel initial={initial} setInitial={setInitial} now={openedAt} />
     <ProjectionPanel />
-    <p>To review actual reported cash, use <a href="/dashboard#long-term-opportunity-research">Evaluate long-term opportunities on Dashboard</a>.</p>
+    <p>To review actual reported cash, use the <a href="/dashboard#long-term-opportunity-research">portfolio evaluation on Dashboard</a>.</p>
   </WorkspacePanel>
 }
