@@ -565,12 +565,40 @@ function SavedRecommendationEvidence({ evidence }) {
   </details>
 }
 
-function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
+const ACTION_COVERAGE_REASONS = {
+  INVALID_OR_CONFLICTING_CORPORATE_ACTION_EVIDENCE: 'The available corporate-action evidence is invalid, contradictory, or unresolved.',
+  COMPLETE_SHARE_BASIS_COVERAGE_REQUIRED: 'The source does not establish a comparable share basis across this interval.',
+  COMPLETE_DISTRIBUTION_COVERAGE_REQUIRED: 'The source does not establish complete distribution coverage across this interval.',
+  QUOTE_BASIS_INCOMPATIBLE: 'The two prices and the corporate-action ledger use incompatible adjustment bases.',
+  FRACTIONAL_ENTITLEMENT_UNRESOLVED: 'Fractional-share entitlement is unresolved.',
+}
+
+function CorporateActionCoverage({ label, review }) {
+  if (!review) return null
+  const evidence = review.evidence ?? review
+  return <div>
+    {evidence.coverage ? <p>{label} coverage · Share basis {evidence.coverage.shareBasis.toLowerCase()} · Cash distributions {evidence.coverage.cashDistributions.toLowerCase()}.
+      {evidence.coveredFrom && evidence.coveredThrough ? ` Verified interval ${timestamp(evidence.coveredFrom)} through ${timestamp(evidence.coveredThrough)}.` : ' Complete interval coverage has not been established.'}</p> : null}
+    {review.reason && ACTION_COVERAGE_REASONS[review.reason] ? <p>{ACTION_COVERAGE_REASONS[review.reason]}</p> : null}
+    {evidence.events?.length ? <ul aria-label={`${label} corporate actions`}>{evidence.events.map(event => <li key={event.id}>
+      {event.kind === 'SPLIT' ? `${event.numerator && event.denominator ? `${event.numerator}-for-${event.denominator}` : `${event.value}×`} split`
+        : `${event.distributionType === 'SPECIAL' ? 'Special cash distribution' : 'Cash distribution'} · ${currency(event.value)} per share`}
+      {' · '}{event.tradingDate ?? event.exDate ?? timestamp(event.effectiveAt)}
+      {event.paymentDate ? ` · Paid or payable ${event.paymentDate}` : ''}
+      {event.revision?.status === 'CORRECTED' ? ' · Corrected disclosure' : ''}
+      {event.sourceUrl ? <> · <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.source}</a></> : null}
+      {event.dateSourceUrl ? <> · <a href={event.dateSourceUrl} target="_blank" rel="noreferrer">Ex-date confirmation</a></> : null}
+    </li>)}</ul> : null}
+  </div>
+}
+
+export function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
   const [observations, setObservations] = useState(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState(null)
   const inFlight = useRef(false)
   const benchmark = record.payload?.evidence?.benchmark
+  const reference = record.payload?.evidence?.sources?.price
   const summary = useMemo(() => summarizeLongTermForwardPrices(record, observations), [record, observations])
   const { cashInclusive } = summary
 
@@ -600,6 +628,7 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
     <p>{benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? 'This review tracks absolute VTI price movement.'
       : benchmark?.mark ? `VTI baseline: ${currency(benchmark.mark.value)} at ${timestamp(benchmark.mark.asOf)}.` : 'VTI baseline unavailable for this review.'}
       {' '}Price comparisons require a verified common share basis. Cash distributions and execution costs are shown separately when supported.</p>
+    {reference ? <p>Original {symbol} reference {currency(reference.value)} at {timestamp(reference.asOf)} · {reference.source}.</p> : null}
     <button type="button" disabled={pending} onClick={() => requestObservation(false)}>Load observations</button>{' '}
     <button type="button" disabled={pending} onClick={() => requestObservation(true)}>{researchOnly ? 'Confirm & capture research observation' : 'Capture price observation'}</button>
     {notice ? <p role="status">{notice}</p> : null}
@@ -620,8 +649,9 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
             ? 'Assumptions recorded at Save Review.' : 'Historical scenario recorded at forward observation.'}</p> : null}
         <p>{cashInclusive.sampledDrawdownPercent == null ? 'Cash-inclusive drawdown requires at least two observations with consistent split and distribution evidence.'
           : `Sampled cash-inclusive drawdown ${percent(cashInclusive.sampledDrawdownPercent)} across the saved observations.`}</p></>
-        : <p>{summary.sampledDrawdownPercent == null ? 'Sampled drawdown requires at least two forward marks with comparable price bases.'
-          : `Sampled drawdown from split-comparable prices ${percent(summary.sampledDrawdownPercent)}.`}</p>}
+        : null}
+      <p>{summary.sampledDrawdownPercent == null ? 'Sampled drawdown requires at least two forward marks with comparable price bases.'
+        : `Sampled drawdown from split-comparable prices ${percent(summary.sampledDrawdownPercent)}.`}</p>
     </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
     {researchOnly && observations ? <ResearchObservationHistory record={record} observations={observations} /> : null}
     {summary.waitComparison ? <section aria-label="WAIT comparison with cash">
@@ -635,16 +665,25 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
     </section> : null}
     {summary.samples.length ? <ul>{[...summary.samples].reverse().map((observation) => {
       const asOf = observation.marks.target.asOf
-      return <li key={asOf}>{timestamp(asOf)} · {symbol} {percent(observation.targetReturnPercent)}
+      const target = observation.performance?.target
+      const benchmarkResult = observation.performance?.benchmark
+      return <li key={asOf}>{timestamp(asOf)} · {symbol} observed {currency(observation.marks.target.value)} · Price return {percent(observation.targetReturnPercent)}
         {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : observation.benchmarkReturnPercent == null ? ' · VTI comparison unavailable'
           : ` · VTI ${percent(observation.benchmarkReturnPercent)} · difference ${observation.relativeReturnPoints.toFixed(2)} percentage points`}
         {observation.performance?.target ? <div>
-          <p>Split-adjusted price return {percent(observation.performance.target.priceReturnPercent)} · Cash-inclusive return {percent(observation.performance.target.totalReturnPercent)} before costs.</p>
-          {observation.performance.benchmark ? <p>VTI cash-inclusive return {percent(observation.performance.benchmark.totalReturnPercent)} before costs.</p> : null}
+          <p>Split-adjusted price return {percent(target.priceReturnPercent)} · Cash-inclusive return {percent(target.totalReturnPercent)} before costs.</p>
+          {Number.isFinite(target.distributionsPerInitialShare) ? <p>Qualified distributions {currency(target.distributionsPerInitialShare)} per original share.
+            {target.unpaidDistributionsPerInitialShare > 0 ? ` Includes ${currency(target.unpaidDistributionsPerInitialShare)} per original share earned but not confirmed paid at the observation.` : ''}</p> : null}
+          {Number.isFinite(target.reinvestedReturnPercent) ? <p>Hypothetical dividend-reinvested return {percent(target.reinvestedReturnPercent)}. Uses documented payment-date trade prices and fractional shares before costs.</p>
+            : target.reinvestmentReason === 'DOCUMENTED_REINVESTMENT_REQUIRED' ? <p>Dividend-reinvested return requires documented payment-date prices and fractional-share treatment.</p> : null}
+          {Number.isFinite(benchmarkResult?.totalReturnPercent) ? <p>VTI cash-inclusive return {percent(benchmarkResult.totalReturnPercent)} before costs.</p> : null}
+          {Number.isFinite(observation.performance.reinvestedRelativePoints) ? <p>Hypothetical dividend-reinvested difference from VTI {observation.performance.reinvestedRelativePoints.toFixed(2)} percentage points.</p> : null}
           {observation.performance.target.netScenarioPercent != null ? <p>Hypothetical return after proportional execution costs {percent(observation.performance.target.netScenarioPercent)}.
             {' '}Assumed costs {observation.performance.costs.entryBasisPoints} basis points on entry and {observation.performance.costs.exitBasisPoints} on exit.</p> : null}
-          <p>Cash distributions are held in cash. Corporate-action evidence {observation.performance.target.evidence.source} · {observation.performance.target.evidence.reference}.</p>
+          <p>Corporate-action evidence {target.evidence.source} · {target.evidence.reference}.</p>
         </div> : <p>Cash-inclusive return unavailable. Complete corporate-action evidence is required.</p>}
+        <CorporateActionCoverage label={symbol} review={observation.corporateActionEvidence?.target} />
+        <CorporateActionCoverage label="VTI" review={observation.corporateActionEvidence?.benchmark} />
       </li>
     })}</ul> : null}
   </details>

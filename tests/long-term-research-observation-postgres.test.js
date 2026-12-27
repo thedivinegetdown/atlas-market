@@ -20,6 +20,7 @@ import { LONG_TERM_ACTION_POLICY } from '../lib/intelligence/longTermActionPolic
 import { buildLongTermRecommendationEvidence } from '../lib/intelligence/longTermRecommendationEvidence.js'
 import { applyComparableForwardPerformance, buildLongTermForwardObservation, summarizeLongTermForwardPrices } from '../lib/intelligence/longTermRecommendationBenchmark.js'
 import { evaluateLongTermTotalReturn } from '../lib/intelligence/longTermTotalReturn.js'
+import { AS_TRADED, CORPORATE_ACTION_EVIDENCE_VERSION } from '../lib/intelligence/corporateActionEvidence.js'
 import { acquisitionFixture, COMPARISON_FIXTURE_NOW } from './fixtures/comparativeResearchFixtures.js'
 import { appleAnnualFilingHtmlFixture } from './fixtures/secAppleFundamentalFixtures.js'
 import { RESEARCH_OBSERVATION_ACCOUNT, RESEARCH_OBSERVATION_DOMAIN, RESEARCH_OBSERVATION_VERSION,
@@ -135,13 +136,13 @@ describe.skipIf(!databaseUrl)('research observations on the existing PostgreSQL 
     const account=await createInvestmentAccountContextRepository({database}).saveSnapshot({scope:tenant,snapshot:accountContext,reviewedByUserId:tenant.userId,reviewedAt:at,reviewConfirmed:true})
     expect(account.ok).toBe(true)
     const price=intrinsic.intrinsicValueRange.base*.7
-    const priceAt=timestamp=>({symbol:'AAPL',price,instrumentIdentity:{mic:'XNAS',currency:'USD'},provenance:{dataStatus:'LIVE',provider:'fixture-provider',asOf:timestamp,fallbackUsed:false}})
+    const priceAt=timestamp=>({symbol:'AAPL',price,priceBasis:AS_TRADED,instrumentIdentity:{mic:'XNAS',currency:'USD'},provenance:{dataStatus:'LIVE',provider:'fixture-provider',asOf:timestamp,fallbackUsed:false}})
     const valuation=buildValuationAnalysis({packet:fundamentalEvidence,assumptions,priceEvidence:priceAt(at),now:at})
     const thesis=buildStructuredInvestmentThesis({packet:fundamentalEvidence,valuation,filingEvidence:filingDocumentEvidence})
     const reviewed=await createInvestmentThesisRepository({database}).saveReviewedVersion({scope:tenant,thesis,reviewedByUserId:tenant.userId,reviewedAt:at,reviewConfirmed:true})
     expect(reviewed.ok).toBe(true)
     const thesisReview={reviewFingerprint:reviewed.version.payload.thesis.reviewFingerprint,reviewedAt:at}
-    const benchmarkAt=timestamp=>({symbol:'VTI',value:200,asOf:timestamp,source:'fixture-provider',mic:'ARCX',currency:'USD',dataStatus:'LIVE'})
+    const benchmarkAt=timestamp=>({symbol:'VTI',value:200,asOf:timestamp,priceBasis:AS_TRADED,source:'fixture-provider',mic:'ARCX',currency:'USD',dataStatus:'LIVE'})
     function prepared(timestamp,markAt=timestamp) {
       const priceEvidence=priceAt(markAt)
       const intelligence=buildLongTermDecisionIntelligence({fundamentalEvidence,filingDocumentEvidence,valuation,thesis,thesisReview,priceEvidence,accountContext,actionPolicy:LONG_TERM_ACTION_POLICY,generatedAt:timestamp})
@@ -191,14 +192,15 @@ describe.skipIf(!databaseUrl)('research observations on the existing PostgreSQL 
     // Hypothetical elapsed observations in isolated persistence only.
     const later=new Date(Date.parse(at)+8*86400000).toISOString()
     const marks = buildLongTermForwardObservation({ evidence: original,
-      targetMark: { symbol: 'AAPL', value: price * 1.1, asOf: later, source: 'fixture-provider', mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' },
+      targetMark: { symbol: 'AAPL', value: price * 1.1, asOf: later, priceBasis: AS_TRADED, source: 'fixture-provider', mic: 'XNAS', currency: 'USD', dataStatus: 'LIVE' },
       benchmarkMark: { ...benchmarkAt(later), value: 210 }, observedAt: later })
     expect(marks).toMatchObject({ status: 'COMPARISON_AVAILABLE', targetReturnPercent: null, relativeReturnPoints: null })
     const ledger = (initial, terminal) => ({
       symbol: terminal.symbol, mic: terminal.mic, currency: terminal.currency, quoteSource: terminal.source,
       coveredFrom: initial.asOf, coveredThrough: terminal.asOf, retrievedAt: later,
-      source: 'synthetic fixture', reference: 'verified no events in fixture interval',
-      complete: true, quoteBasis: 'UNADJUSTED_PRICE', events: [],
+      version: CORPORATE_ACTION_EVIDENCE_VERSION, source: 'synthetic fixture', sourceUrl: 'https://issuer.test/actions',
+      reference: 'verified no events in fixture interval', quoteBasis: 'UNADJUSTED_PRICE',
+      coverage: { shareBasis: 'COMPLETE', cashDistributions: 'COMPLETE' }, events: [],
     })
     const performance = evaluateLongTermTotalReturn({ evidence: original, observation: marks,
       targetLedger: ledger(original.sources.price, marks.marks.target), benchmarkLedger: ledger(original.benchmark.mark, marks.marks.benchmark) })
@@ -212,6 +214,9 @@ describe.skipIf(!databaseUrl)('research observations on the existing PostgreSQL 
     expect(summary.latest.targetReturnPercent).toBeCloseTo(10)
     expect(summary.latest.benchmarkReturnPercent).toBeCloseTo(5)
     expect(summary.latest.relativeReturnPoints).toBeCloseTo(5)
+    expect(summary.samples[0].performance.target.evidence).toMatchObject({ version: CORPORATE_ACTION_EVIDENCE_VERSION,
+      coverage: { shareBasis: 'COMPLETE', cashDistributions: 'COMPLETE' } })
+    expect(summary.cashInclusive.relativeReturnPoints).toBeCloseTo(5)
     expect((await reopened.findReviewed({scope:tenant,recordId:first.record.id,symbol:'AAPL'})).payload.evidence).toEqual(first.record.payload.evidence)
   })
 })
