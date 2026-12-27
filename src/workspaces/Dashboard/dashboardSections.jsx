@@ -17,6 +17,8 @@ import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { InvestmentOpportunityBriefingView } from '../../components/InvestmentOpportunityBriefing.jsx'
 import { researchCandidateFreshness } from '../../../lib/discovery/investmentOpportunityBriefing.js'
+import { FinancialEvidenceRefresh } from '../../components/FinancialEvidenceRefresh.jsx'
+import { withFinancialRevalidation } from '../../../lib/discovery/financialRevalidationContract.js'
 import { useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
 import { broadScreenPageSize, nextBroadScreenOffset, useMarketSession } from '../../state/marketSessionState.js'
 
@@ -501,8 +503,9 @@ export function LongTermOpportunityPanel({ state } = {}) {
   }
   const discovery = resolved.discovery
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
+  const currentResults = durableMode ? withFinancialRevalidation(durableRun?.cycle?.results, durable.server.financialRevalidation) : briefingResults
   const briefing = useInvestmentOpportunityBriefing({
-    results: durableMode ? durableRun?.cycle?.results ?? {} : briefingResults,
+    results: currentResults,
     changes: durableMode ? durableRun?.cycle?.changes ?? [] : [...screen.changes, ...cycle.changes],
     discovery, evaluatedQuotes: activeQuoteReview?.quotes,
     receivedAt: Math.max(screen.receivedAt, durableRun?.cycle?.updatedAt ?? cycle.updatedAt ?? 0, resolved.receivedAt ?? 0, activeQuoteReview?.receivedAt ?? 0),
@@ -522,6 +525,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
         {activeQuoteReview.issue === 'SHARED_BUDGET_UNAVAILABLE' ? ' Shared quote capacity is unavailable or an evaluation is already in progress.' : null}
         {activeQuoteReview.issue === 'QUOTES_UNAVAILABLE' ? ' The quote provider could not supply current prices.' : null}</p> : null}
     </> : null}
+    {!state && durableMode && durable.server.weeklyRecurring ? <FinancialEvidenceRefresh durable={durable} results={currentResults} /> : null}
     <InvestmentOpportunityBriefingView briefing={briefing} discovery={discovery} ResearchLink={LinkOrAnchor} />
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>

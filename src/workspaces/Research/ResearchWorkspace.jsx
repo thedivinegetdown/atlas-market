@@ -5,9 +5,12 @@ import { ResearchSections } from './researchSections.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import SymbolResearchWorkspace, { InvestmentResearchAnalysis, ResearchObservationPanel } from './SymbolResearchWorkspace.jsx'
 import { useMarketSession } from '../../state/marketSessionState.js'
+import { FinancialEvidenceRefresh } from '../../components/FinancialEvidenceRefresh.jsx'
+import { withFinancialRevalidation } from '../../../lib/discovery/financialRevalidationContract.js'
+import { modeledMarginOfSafetyReference } from '../../../lib/intelligence/longTermActionPolicyDefinition.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { useInvestmentEvidenceClock, useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
-import { retainedValuationEvidence, selectScreenedResearch } from '../../../lib/discovery/investmentOpportunityBriefing.js'
+import { retainedValuationEvidence, selectPriceableResearch, selectScreenedResearch } from '../../../lib/discovery/investmentOpportunityBriefing.js'
 import { useDurableDiscovery } from '../../hooks/useDurableDiscovery.js'
 import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
 import { getInvestmentAdvisoryIdentity } from '../../../lib/research/broadMarketUniverse.js'
@@ -18,21 +21,26 @@ function useRetainedScreening() {
   const durable = useDurableDiscovery(marketSession?.identityKey)
   const progress = marketSession?.readResearchScreenProgress?.()
   const cycle = durable.server?.run?.cycle
-  return durable.server?.mode === 'DURABLE' ? cycle : progress
+  return { durable, progress: durable.server?.mode === 'DURABLE'
+    ? { ...cycle, results: withFinancialRevalidation(cycle?.results, durable.server.financialRevalidation) } : progress }
 }
 
 function ScreeningResearchDetails({ symbol }) {
-  const progress = useRetainedScreening()
+  const { progress, durable } = useRetainedScreening()
   const now = useInvestmentEvidenceClock({ results: progress?.results, receivedAt: progress?.updatedAt })
   const item = selectScreenedResearch(progress?.results, now).find(({ candidate }) => candidate.symbol === symbol)
   const candidate = item?.candidate
   const freshnessStatus = item?.freshnessStatus ?? 'UNAVAILABLE'
   const current = freshnessStatus === 'CURRENT'
-  const historicalValuation = item?.previouslyQualified ? retainedValuationEvidence(candidate, now) : null
+  const historicalValuation = item?.previouslyQualified ? retainedValuationEvidence(item.historicalCandidate ?? candidate, now) : null
+  const model = current ? selectPriceableResearch(progress?.results, now).find(entry => entry.candidate.symbol === symbol)?.valuation : null
+  const entry = modeledMarginOfSafetyReference(model?.range)
+  const currency = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
   return <WorkspacePage title={candidate ? `${symbol} · ${candidate.issuer}` : symbol} description="Financial screening research · read-only">
     <Link to="/dashboard">Return to opportunity discovery</Link>
     {' · '}<Link to={`/research?compare=${symbol}`}>Compare research candidates</Link>
     <WorkspacePanel title="Screening evidence" subtitle="SEC EDGAR · research only">
+      {durable.server?.weeklyRecurring ? <FinancialEvidenceRefresh durable={durable} results={progress?.results} symbol={symbol} /> : null}
       {candidate ? <>
         <p>{current ? candidate.stage.replaceAll('_', ' ') : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment'
           : freshnessStatus === 'EXPIRED' ? 'Evidence expired' : 'Evidence unavailable'} · {candidate.suitability.label}</p>
@@ -41,6 +49,14 @@ function ScreeningResearchDetails({ symbol }) {
         {candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}
         {candidate.filingVerification ? <p>Filing {candidate.filingVerification.form} · filed {candidate.filingVerification.filed} · last verified in SEC submissions <time>{candidate.filingVerification.verifiedAt}</time>.</p>
           : !candidate.fund ? <p>Separate filing recency check time was not recorded for this result.</p> : null}
+        {candidate.revalidation ? <p>Verified <time>{candidate.revalidation.verifiedAt}</time> · expires <time>{candidate.revalidation.expiresAt}</time>.
+          {candidate.revalidation.quarterly ? <> Latest quarterly filing <a href={candidate.revalidation.quarterly.sourceUrl}>
+            {candidate.revalidation.quarterly.form} · {candidate.revalidation.quarterly.reportDate}</a>.</> : ' No qualifying quarterly filing recorded.'}
+          {candidate.revalidation.modelCurrent ? null : ' The valuation methodology changed and requires another verification.'}</p> : null}
+        {model ? <div aria-label="Current financial valuation">
+          <p>Bear {currency(model.range.low)} · Base {currency(model.range.base)} · Bull {currency(model.range.high)} per share.</p>
+          {entry ? <p>Conditional {entry.marginPercent}% entry reference {currency(entry.value)}. A qualifying market quote is required for a price comparison.</p> : null}
+        </div> : null}
         <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current} historicalValuation={historicalValuation} />
         {freshnessStatus === 'EXPIRED' ? <p>Current verification expired <time>{candidate.expiresAt}</time>. A new SEC verification is required to establish current filing recency, including any newer or amended filing.</p> : null}
         {candidate.reasons.map((reason) => <p key={reason}>{reason}</p>)}
@@ -77,7 +93,7 @@ function ResearchObservationIndex() {
 }
 
 function ComparativeResearchPanel({ initialSymbol }) {
-  const progress = useRetainedScreening()
+  const { progress } = useRetainedScreening()
   const briefing = useInvestmentOpportunityBriefing({ results: progress?.results, changes: progress?.changes, receivedAt: progress?.updatedAt })
   return <WorkspacePanel title="Comparative investment research" subtitle="Research evidence · no account inputs">
     <ComparativeInvestmentResearch key={initialSymbol} comparison={briefing.comparison} ResearchLink={Link} initialSymbol={initialSymbol} />

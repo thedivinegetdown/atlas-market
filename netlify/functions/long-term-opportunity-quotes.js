@@ -1,13 +1,16 @@
 import { createOrganizationAuthenticatedApiHandler } from './_shared/authApi.js'
 import { createDurableDiscoveryRepository } from '../../lib/discovery/durableDiscoveryRepository.js'
 import { createOpportunityQuoteEvaluation } from '../../lib/discovery/opportunityQuoteEvaluation.js'
+import { createFinancialRevalidationRepository } from '../../lib/discovery/financialRevalidationRepository.js'
+import { readFinancialRevalidation } from '../../lib/discovery/financialRevalidationService.js'
+import { withFinancialRevalidation } from '../../lib/discovery/financialRevalidationContract.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
 import { reserveDashboardCredits } from '../../lib/market/dashboardCreditReservation.js'
 import { creditBudget } from '../../lib/market/creditBudget.js'
 
 const error = (statusCode, code, message) => ({ ok: false, statusCode, error: { code, message } })
 
-export function createLongTermOpportunityQuotesHandler({ marketDataService, discoveryRepository, reserveCredits = reserveDashboardCredits,
+export function createLongTermOpportunityQuotesHandler({ marketDataService, discoveryRepository, revalidationRepository, reserveCredits = reserveDashboardCredits,
   clock = () => new Date().toISOString(), env = process.env, ...options } = {}) {
   const evaluate = createOpportunityQuoteEvaluation({ clock, marketDataService: marketDataService ?? createMarketDataService({
     twelveDataApiKey: env.TWELVEDATA_API_KEY ?? '', budget: creditBudget,
@@ -25,7 +28,8 @@ export function createLongTermOpportunityQuotesHandler({ marketDataService, disc
     try {
       const jobs = discoveryRepository ?? createDurableDiscoveryRepository({ database: repository })
       const run = await jobs.ready() ? await jobs.get(scope) : null
-      return { opportunityQuoteEvaluation: await evaluate({ results: run?.cycle?.results,
+      const verified = run ? await readFinancialRevalidation(revalidationRepository ?? createFinancialRevalidationRepository(repository), scope) : null
+      return { opportunityQuoteEvaluation: await evaluate({ results: withFinancialRevalidation(run?.cycle?.results, verified),
         reserve: () => reserveCredits(repository, 0, true) }) }
     } finally { active.delete(key) }
   }, { allowedMethods: ['POST'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-opportunity-quotes', env, ...options })

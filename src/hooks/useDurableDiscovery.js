@@ -37,10 +37,13 @@ export function useDurableDiscovery(identityKey) {
     setError(null)
     try {
       const result = await workspaceApiClient.controlDurableDiscovery(operation, parameters)
-      if (generation.current === request) setServer(previous => ({ ...previous, run: result.run,
+      if (generation.current === request) setServer(previous => ({ ...previous,
+        ...(Object.hasOwn(result, 'run') ? { run: result.run } : {}),
+        ...(result.financialRevalidation ? { financialRevalidation: result.financialRevalidation } : {}),
         ...(operation === 'authorize-sec-budget' ? { secBudgetAdjustment: result.secBudgetAdjustment } : {}),
         ...(result.notificationMonitoring ? { notificationMonitoring: result.notificationMonitoring } : {}),
         ...(previous?.weeklyRecurring && ['start', 'cancel', 'disable'].includes(operation) ? { runnerAuthorized: false, secBudgetAdjustmentAvailable: false, secBudgetAdjustment: null, nextExpectedExecution: null, notificationMonitoring: { ...previous.notificationMonitoring, enabled: false } } : {}) }))
+      return result
     } catch (failure) {
       if (generation.current === request) setError({ identityKey, message: failure instanceof Error ? failure.message : 'Server discovery is unavailable.' })
     } finally {

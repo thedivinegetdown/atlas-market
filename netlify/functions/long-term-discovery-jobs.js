@@ -3,12 +3,15 @@ import { createDurableDiscoveryRepository } from '../../lib/discovery/durableDis
 import { discoveryConfigured, readDiscoveryApproval } from '../../lib/discovery/discoveryActivation.js'
 import { DISCOVERY_CYCLE_SEC_BUDGET } from '../../lib/discovery/researchUniverse.js'
 import { nextWeeklyDiscoveryTime, WEEKLY_DISCOVERY_FREQUENCY_HOURS } from '../../lib/discovery/recurringDiscoveryPolicy.js'
+import { createFinancialRevalidationRepository } from '../../lib/discovery/financialRevalidationRepository.js'
+import { createFinancialRevalidationService, readFinancialRevalidation } from '../../lib/discovery/financialRevalidationService.js'
+import { FINANCIAL_REVALIDATION_SYMBOLS } from '../../lib/discovery/financialRevalidationContract.js'
 import { isWeeklyDiscoveryConfigured, readWeeklyDiscoveryApproval } from '../../lib/discovery/recurringDiscoveryActivation.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 const error = (statusCode, code, message) => ({ ok: false, statusCode, error: { code, message } })
 
-export function createLongTermDiscoveryJobsHandler({ env = process.env, clock = () => new Date().toISOString(), discoveryRepository, ...options } = {}) {
+export function createLongTermDiscoveryJobsHandler({ env = process.env, clock = () => new Date().toISOString(), discoveryRepository, revalidationRepository, revalidationFundamentalService, ...options } = {}) {
   return createOrganizationAuthenticatedApiHandler(async ({ event, query, body, tenantContext, membership, user, repository }) => {
     if (!['owner', 'admin'].includes(membership.role) || tenantContext.teamWorkspaceId != null) return error(403, 'discovery_owner_required', 'Owner organization authority is required')
     if (Object.keys(query).some(key => key !== 'organizationId')) return error(400, 'discovery_invalid_parameters', 'custom discovery scope is not accepted')
@@ -21,6 +24,7 @@ export function createLongTermDiscoveryJobsHandler({ env = process.env, clock = 
     if (!configured && event.httpMethod === 'GET') return { mode: 'BROWSER', enabled: false, run: null }
     if (!await (weeklyRecurring ? jobs.readyRecurring() : jobs.ready())) return event.httpMethod === 'GET' ? { mode: 'DURABLE', enabled: false, schemaReady: false, run: null }
       : error(503, 'discovery_schema_unavailable', 'durable discovery schema is unavailable')
+    const receipts = revalidationRepository ?? createFinancialRevalidationRepository(repository)
     if (event.httpMethod === 'GET') {
       const run = await jobs.get(scope)
       const runnerAuthorized = weeklyRecurring && Boolean(approval) && await jobs.weeklyAuthorization(scope, run?.runId, now)
@@ -28,9 +32,21 @@ export function createLongTermDiscoveryJobsHandler({ env = process.env, clock = 
       const notificationMonitoringAvailable = weeklyRecurring && membership.role === 'owner' && Boolean(await jobs.readyNotifications?.())
       return { mode: 'DURABLE', enabled: Boolean(approval), schemaReady: true,
         maxSecRequests: DISCOVERY_CYCLE_SEC_BUDGET, authorizationExpiresAt: approval?.expiresAt ?? null, run,
+        ...(weeklyRecurring && membership.role === 'owner' ? { financialRevalidation: await readFinancialRevalidation(receipts, scope) } : {}),
         ...(weeklyRecurring ? { weeklyRecurring: true, runnerAuthorized, secBudgetAdjustmentAvailable: runnerAuthorized && membership.role === 'owner',
           nextExpectedExecution: nextExpected && Date.parse(nextExpected) < Date.parse(approval.expiresAt) ? nextExpected : null,
           notificationMonitoringAvailable, ...(notificationMonitoringAvailable ? { notificationMonitoring: await jobs.notificationStatus(scope) } : {}) } : {}) }
+    }
+    if (body.operation === 'revalidate-financial-evidence') {
+      if (membership.role !== 'owner') return error(403, 'discovery_owner_required', 'Owner authority is required to revalidate financial evidence')
+      if (!FINANCIAL_REVALIDATION_SYMBOLS.includes(body.symbol) || !Object.keys(body).every(key =>
+        ['organizationId', 'operation', 'symbol'].includes(key))) return error(400, 'invalid_financial_revalidation', 'Choose a supported issuer')
+      if (!weeklyRecurring) return error(503, 'discovery_approval_required', 'Shared SEC research authorization is unavailable')
+      const run = await jobs.get(scope)
+      const revalidate = createFinancialRevalidationService({ jobs, store: receipts, database: repository, approval, clock,
+        userAgent: env.SEC_USER_AGENT, fundamentalService: revalidationFundamentalService })
+      return { revalidation: await revalidate({ scope, run, symbol: body.symbol }),
+        financialRevalidation: await readFinancialRevalidation(receipts, scope) }
     }
     if (['enable-notifications','disable-notifications'].includes(body.operation) && body.confirmed === true && uuid(body.runId)
       && Object.keys(body).every(key => ['organizationId','operation','runId','confirmed'].includes(key))) {
