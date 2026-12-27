@@ -3,7 +3,7 @@ import { discoveryConfigured } from '../../lib/discovery/discoveryActivation.js'
 import { RESEARCH_SCREEN_SYMBOLS, screenInvestmentResearch, createBroadMarketScreen } from '../../lib/discovery/investmentResearchScreen.js'
 import { BROAD_MARKET_SYMBOLS } from '../../lib/research/broadMarketUniverse.js'
 import { buildLongTermPortfolioOverview } from '../../lib/discovery/longTermPortfolioOverview.js'
-import { buildLongTermCapitalAlternatives } from '../../lib/discovery/longTermCapitalAlternatives.js'
+import { buildLongTermCapitalAlternatives, buildWeeklyContributionReview } from '../../lib/discovery/longTermCapitalAlternatives.js'
 import { createInvestmentAccountContextRepository } from '../../lib/investment/investmentAccountContextRepository.js'
 import { createLongTermDecisionComposer, createLongTermQuoteReader } from '../../lib/intelligence/longTermDecisionComposer.js'
 import { buildLongTermFundDecision, validateAccountContext } from '../../lib/intelligence/longTermDecisionIntelligence.js'
@@ -108,9 +108,11 @@ export function createLongTermOpportunityDiscoveryHandler({ fundamentalService: 
         && Number.isFinite(holding.quantity) && holding.quantity > 0),
     })) })
     const portfolioOverview = buildLongTermPortfolioOverview({ snapshot, candidates, fundDecision, generatedAt })
-    const capitalAlternatives = buildLongTermCapitalAlternatives({ overview: portfolioOverview, qualified: discovery.qualified,
-      fundDecision: fundAllocationOpportunity, generatedAt })
-    return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity, portfolioOverview, capitalAlternatives }, requestedSymbols: symbols,
+    const cashPlans = buildLongTermCapitalAlternatives({ overview: portfolioOverview, qualified: discovery.qualified,
+      fundDecision: fundAllocationOpportunity, generatedAt }, { includeSingle: true })
+    const capitalAlternatives = cashPlans?.alternatives.length > 1 ? cashPlans : null
+    const weeklyContribution = buildWeeklyContributionReview({ overview: portfolioOverview, plans: cashPlans, discovery, fundDecision: fundAllocationOpportunity })
+    return { longTermOpportunityDiscovery: { ...discovery, fundAllocationOpportunity, portfolioOverview, capitalAlternatives, weeklyContribution }, requestedSymbols: symbols,
       readOnly: true, serverOwnedEvidence: true, sequentialComposition: true, candidateLimit: MAX_LONG_TERM_RESEARCH_SYMBOLS,
       recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
   }, { allowedMethods: ['GET'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-opportunity-discovery', env, ...options })

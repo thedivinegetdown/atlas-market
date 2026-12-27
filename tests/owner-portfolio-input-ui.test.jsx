@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LongTermHoldingChecks, OwnerPortfolioInputPanel } from '../src/workspaces/Portfolio/PortfolioWorkspace.jsx'
 import { workspaceApiClient } from '../src/api/workspaceApiClient.js'
+import { ContributionPlanningPanel } from '../src/workspaces/Portfolio/ContributionPlanningPanel.jsx'
 
 let root
 let container
@@ -26,6 +27,27 @@ afterEach(() => {
 })
 
 describe('Owner portfolio input presentation', () => {
+  it('models explicit example targets independently with no financial or market requests', () => {
+    const read = vi.spyOn(workspaceApiClient, 'getInvestmentAccountContext')
+    const save = vi.spyOn(workspaceApiClient, 'saveInvestmentAccountContext')
+    const evaluate = vi.spyOn(workspaceApiClient, 'getLongTermOpportunityDiscovery')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => root.render(<ContributionPlanningPanel now="2026-12-27T01:00:00.000Z" />))
+    expect(container.textContent).toContain('$200.00 cash remaining')
+    act(() => button('Broad market with growth tilt example').click())
+    expect(container.textContent).toContain('$0.00 cash remaining')
+    expect(container.textContent).toContain('$140.00 modeled · 0.56 shares')
+    expect(container.textContent).toContain('$40.00 modeled · 0.08 shares')
+    expect(container.textContent).toContain('through VTI and QQQ')
+    act(() => button('Broad market example').click())
+    expect(container.textContent).toContain('$200.00 modeled · 0.8 shares')
+    expect(read).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    expect(evaluate).not.toHaveBeenCalled()
+  })
+
   it('requires two-step Human Save Review and preserves unverified/manual boundaries', async () => {
     const save = vi.fn(async () => ({ savedRecord: { id: 'snapshot-v1' }, idempotent: false }))
     render({ loading: false, saving: false, error: null, saveResult: null, save,

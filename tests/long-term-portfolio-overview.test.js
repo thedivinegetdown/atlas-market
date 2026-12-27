@@ -26,6 +26,7 @@ describe('read-only long-term portfolio overview', () => {
       { holdingsDeclinePercent: 10, lossUsd: 30, accountDeclinePercent: 7.5, scenarioValueUsd: 370 },
       { holdingsDeclinePercent: 20, lossUsd: 60, accountDeclinePercent: 15, scenarioValueUsd: 340 },
       { holdingsDeclinePercent: 30, lossUsd: 90, accountDeclinePercent: 22.5, scenarioValueUsd: 310 },
+      { holdingsDeclinePercent: 40, lossUsd: 120, accountDeclinePercent: 30, scenarioValueUsd: 280 },
     ])
   })
 

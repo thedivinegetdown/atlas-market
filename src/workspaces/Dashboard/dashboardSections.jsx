@@ -37,6 +37,8 @@ function useOpportunityClock(discovery) {
       Date.parse(discovery.portfolioOverview?.snapshotExpiresAt),
       Date.parse(discovery.portfolioOverview?.vtiLookThrough?.expiresAt),
       Date.parse(discovery.capitalAlternatives?.expiresAt),
+      Date.parse(discovery.weeklyContribution?.selection?.expiresAt),
+      ...(discovery.weeklyContribution?.alternatives ?? []).map(({ expiresAt }) => Date.parse(expiresAt)),
       ...(discovery.companyComparison?.companies ?? []).map(({ marginOfSafety }) => Date.parse(marginOfSafety?.expiresAt)),
       getLongTermQuoteDeadline(discovery.fundAllocationOpportunity),
     ])
@@ -126,6 +128,32 @@ function LongTermCapitalAlternatives({ comparison, now }) {
   </section>
 }
 
+function WeeklyContributionReview({ review, now }) {
+  if (!review) return null
+  const { selection, alternatives, exclusions, risks } = review
+  const current = selection && Date.parse(selection.expiresAt) >= now
+  const competing = alternatives.filter(({ expiresAt }) => Date.parse(expiresAt) >= now)
+  return <section aria-label="Weekly contribution review">
+    <h3>Weekly contribution review</h3>
+    <p>{current ? review.reason : selection ? 'Keep cash while the previous proposal is refreshed.' : review.reason}</p>
+    {current ? <>
+      <p><strong><a href={'/research/' + selection.symbol}>{selection.symbol} for human review</a></strong> · {usd.format(selection.proposedAmountUsd)} at the limit,{' '}
+        {selection.proposedShareQuantity} shares, {usd.format(selection.limitPriceUsd)} per share · {usd.format(selection.cashRemainingUsd)} remaining before costs.</p>
+      {Number.isFinite(selection.beforePercent) && Number.isFinite(selection.afterPercent) ? <p>Estimated direct allocation at the reference quote{' '}
+        {selection.beforePercent.toFixed(2)}% → {selection.afterPercent.toFixed(2)}%.</p> : null}
+      {risks.map(risk => <p key={risk}>{risk}</p>)}
+    </> : null}
+    {competing.length || exclusions.length ? <details><summary>Compare candidates and evidence gaps</summary><ul>
+      {competing.map(item => <li key={item.symbol}><a href={'/research/' + item.symbol}>{item.symbol}</a> meets the existing review criteria.
+        {' '}No reviewed company allocation target ranks it. Independent proposal {usd.format(item.proposedAmountUsd)} · {item.proposedShareQuantity} shares
+        {' '}at {usd.format(item.limitPriceUsd)} · {usd.format(item.cashRemainingUsd)} remaining before costs.
+        {Number.isFinite(item.beforePercent) && Number.isFinite(item.afterPercent) ? <> Direct allocation {item.beforePercent.toFixed(2)}% → {item.afterPercent.toFixed(2)}%.</> : null}
+        {item.reason ? <> {item.reason}</> : null}{item.risk ? <> Risk: {item.risk}</> : null}</li>)}
+      {exclusions.map(({ symbol, reason }) => <li key={symbol}><strong>{symbol}</strong> · {reason}</li>)}
+    </ul></details> : null}
+  </section>
+}
+
 function LongTermHoldingReviews({ reviews, now }) {
   if (!reviews?.length) return null
   return <section><h3>Review existing holdings</h3><ul>{reviews.map(({ symbol, recommendation, price, quoteExpiresAt, plannedSale, reasons, sizingLimitation }) => {
@@ -203,6 +231,7 @@ function LongTermPortfolioOverview({ portfolio, now }) {
   const exposureCurrent = exposure && (!exposure.expiresAt || Date.parse(exposure.expiresAt) >= now)
   return <section aria-label="Roth IRA portfolio overview"><h3>Roth IRA capital and holdings</h3>
     <p>Owner-reported cash {portfolio.cashUsd == null ? 'unavailable' : usd.format(portfolio.cashUsd)} · snapshot {portfolio.asOfDate}.</p>
+    {Number.isFinite(portfolio.totalContributionsUsd) ? <p>Owner-reported total contributions {usd.format(portfolio.totalContributionsUsd)}.</p> : null}
     {!snapshotCurrent ? <p>Update the Owner-reported snapshot to evaluate portfolio allocations.</p> : null}
     {snapshotCurrent && portfolio.cashTrancheCapUsd != null ? <p>Cash-based ceiling per proposal {usd.format(portfolio.cashTrancheCapUsd)} before allocation and entry limits.</p> : null}
     {portfolio.totalMarkedValueUsd != null && marksCurrent ? <p>Estimated marked value with cash {usd.format(portfolio.totalMarkedValueUsd)}.</p>
@@ -475,7 +504,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
     {!state && controller ? durableMode ? <DiscoveryCyclePanel durable={durable} identityKey={marketSession?.identityKey} cycle={durableRun ? { ...durableRun.cycle, status: durableRun.status.toUpperCase(), workerActive: false, inFlight: false } : EMPTY_CYCLE}
       controller={{ pause: () => durable.control('pause', { runId: durableRun.runId }), resume: () => durable.control('resume', { runId: durableRun.runId }), cancel: () => durable.control('cancel', { runId: durableRun.runId }) }} disabled={durable.busy} />
       : <DiscoveryCyclePanel controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
-    <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals.</p>
+    <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals. <a href="/portfolio#contribution-planner">Explore hypothetical contributions</a>.</p>
     {!state ? <details><summary>Choose research symbols ({symbols.length} of {MAX_LONG_TERM_RESEARCH_SYMBOLS})</summary>
       <fieldset disabled={resolved.isLoading}><legend>Choose up to {MAX_LONG_TERM_RESEARCH_SYMBOLS} verified symbols</legend><ul>
         {DISCOVERY_SYMBOLS.map(({ symbol, issuer }) => <li key={symbol}><label>
@@ -491,7 +520,8 @@ export function LongTermOpportunityPanel({ state } = {}) {
       {!discovery.capitalAlternatives && discovery.qualified.length + Number(discovery.fundAllocationOpportunity?.sizing?.status === 'OWNER_REPORTED_CONTEXT') > 1
         ? <p>Each proposal uses the same reported cash independently. Re-evaluate after any change to holdings or cash.</p> : null}
       <LongTermPortfolioOverview portfolio={discovery.portfolioOverview} now={now} />
-      <LongTermCapitalAlternatives comparison={discovery.capitalAlternatives} now={now} />
+      <WeeklyContributionReview review={discovery.weeklyContribution} now={now} />
+      {!discovery.weeklyContribution ? <LongTermCapitalAlternatives comparison={discovery.capitalAlternatives} now={now} /> : null}
       <FundAllocationOpportunity decision={discovery.fundAllocationOpportunity} now={now} cashUsd={discovery.portfolioOverview?.cashUsd} />
       <LongTermHoldingReviews reviews={discovery.holdingReviews} now={now} />
       <p role="status"><strong>{discovery.qualified.length} qualified · {discovery.watch.length} watch · {discovery.blocked.length} blocked

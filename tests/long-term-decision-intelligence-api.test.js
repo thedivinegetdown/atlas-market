@@ -340,6 +340,10 @@ describe('long-term Decision Intelligence API', () => {
     })) } })
     const handler = createLongTermOpportunityDiscoveryHandler(configured)
     const request = { ...event(), queryStringParameters: { organizationId: 'org-a', symbols: 'VTI,AAPL' } }
+    expect((await handler({ ...request, queryStringParameters: { ...request.queryStringParameters, organizationId: 'org-b' } })).statusCode).toBe(403)
+    expect((await handler({ ...request, queryStringParameters: { ...request.queryStringParameters, cashUsd: '200' } })).statusCode).toBe(400)
+    expect(configured.accountContextRepository.getLatest).not.toHaveBeenCalled()
+    expect(getQuote).not.toHaveBeenCalled()
     const response = await handler(request)
     expect(response.statusCode).toBe(200)
     const { longTermOpportunityDiscovery: discovery } = JSON.parse(response.body).data
@@ -375,11 +379,14 @@ describe('long-term Decision Intelligence API', () => {
       alternatives: [{ symbol: 'AAPL', recommendation: 'BUY', proposedAmountUsd: discovery.qualified[0].proposedPlan.proposedAmountUsd },
         { symbol: 'VTI', recommendation: 'ADD', proposedAmountUsd: 50, proposedShareQuantity: 0.25, limitPriceUsd: 200, cashRemainingUsd: 150 }] })
     expect(capitalAlternatives.alternatives[0].cashRemainingUsd).toBeCloseTo(200 - capitalAlternatives.alternatives[0].proposedAmountUsd)
+    expect(discovery.weeklyContribution).toMatchObject({ selection: { symbol: 'VTI', expiresAt: '2026-12-04T22:00:45.000Z',
+      proposedAmountUsd: 50, beforePercent: 33.33, afterPercent: 50 }, alternatives: [{ symbol: 'AAPL' }] })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['VTI', 'AAPL'])
     expect(configured.accountContextRepository.getLatest).toHaveBeenCalledOnce()
 
     now = '2026-12-04T22:00:45.001Z'
     const later = JSON.parse((await handler(request)).body).data.longTermOpportunityDiscovery
     expect(later.capitalAlternatives).toBeNull()
+    expect(later.weeklyContribution).toMatchObject({ selection: null, alternatives: [] })
   })
 })

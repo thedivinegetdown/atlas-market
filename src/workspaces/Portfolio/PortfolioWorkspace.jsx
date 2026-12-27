@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { EmptyWorkspaceState, MetricCard, WorkspacePage, WorkspacePanel } from '../../components/workspace/WorkspacePage.jsx'
 import { PortfolioSections } from './portfolioSections.jsx'
+import { ContributionPlanningPanel } from './ContributionPlanningPanel.jsx'
 import { selectPortfolioOverview } from './portfolioSelectors.js'
 import { INVESTMENT_DECISION_DOMAINS, getInvestmentWorkflow, listInvestmentWorkflows } from '../../../lib/investment/investmentWorkflow.js'
 import { normalizeOwnerPortfolioInput } from '../../../lib/investment/ownerPortfolioInput.js'
@@ -35,6 +36,7 @@ export function InvestmentWorkflowPanel({ activeDomain, onSelect }) {
       </div>
       <p><strong>Planning assumptions only.</strong> These figures are not verified Fidelity balances, contributions, holdings, or buying power.</p>
       <p>Priorities: {workflow.priorities.join(' · ')}.</p>
+      {workflow.decisionDomain === INVESTMENT_DECISION_DOMAINS.LONG_TERM ? <p><a href="#contribution-planner">Open the hypothetical contribution planner</a></p> : null}
       <p><strong>LIVE_BROKER_EXECUTION=NEVER.</strong> No Fidelity connection or credentials; Atlas researches and the Owner executes manually.</p>
     </section>
   </WorkspacePanel>
@@ -266,9 +268,12 @@ export default function PortfolioWorkspace() {
     <WorkspacePage title="Portfolio" description="Separated long-term investment planning and paper-only swing-trade evaluation.">
       <InvestmentWorkflowPanel activeDomain={activeDomain} onSelect={setActiveDomain} />
       <OwnerPortfolioInputPanel key={`${activeDomain}-${accountContext.context?.latest?.id ?? 'empty'}`} decisionDomain={activeDomain} state={accountContext} />
-      {activeDomain === INVESTMENT_DECISION_DOMAINS.LONG_TERM ? <WorkspacePanel id="long-term-portfolio-context" title="Long-term Portfolio" subtitle="Owner-managed Fidelity Roth IRA context">
-        <LongTermHoldingChecks key={accountContext.context?.latest?.id ?? 'no-long-term-snapshot'} holdings={holdings} />
-      </WorkspacePanel> : <>
+      {activeDomain === INVESTMENT_DECISION_DOMAINS.LONG_TERM ? <>
+        <WorkspacePanel id="long-term-portfolio-context" title="Long-term Portfolio" subtitle="Owner-managed Fidelity Roth IRA context">
+          <LongTermHoldingChecks key={accountContext.context?.latest?.id ?? 'no-long-term-snapshot'} holdings={holdings} />
+        </WorkspacePanel>
+        <ContributionPlanningPanel />
+      </> : <>
         <WorkspacePanel id="swing-paper-boundary" title="Swing Research & Paper Evaluation" subtitle="Fidelity Individual reference · Atlas paper simulator">
           <p><strong>PAPER ONLY.</strong> The records below belong to Atlas account `paper-portfolio`; they are not the Owner’s Fidelity Individual holdings or cash.</p>
           <p>Existing 1% per-trade risk, 6% portfolio heat, human review, candle-finality and strategy-authority restrictions remain unchanged.</p>

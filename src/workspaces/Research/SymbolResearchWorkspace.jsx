@@ -396,6 +396,7 @@ function FundEvidencePanel({ fund }) {
         <tr key={symbol}><th scope="row">{symbol}</th><td>{percent(weightPercent)}</td><td>{percent(otherWeightPercent)}</td></tr>)}</tbody>
     </table></div>
     <p><a href={fund.overlap.otherSourceUrl} target="_blank" rel="noreferrer">{fund.overlap.otherSymbol} disclosed holdings source</a></p>
+    <p><a href="/portfolio#contribution-planner">Compare hypothetical VTI, QQQ and direct stock exposure</a>.</p>
     <p className="research-boundary">Fund research evidence only. Portfolio exposure and expenses can change.</p>
   </WorkspacePanel>
 }

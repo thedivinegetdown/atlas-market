@@ -2224,3 +2224,50 @@ tr:last-child td {
 .comparative-research-controls select {
   display: block;
 }
+
+.contribution-planner { grid-column: 1 / -1; }
+.contribution-planner section,
+.contribution-planner details { min-width: 0; }
+.contribution-planner > * + * { margin-top: 0.85rem; }
+.contribution-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.contribution-planner .contribution-grid > * { min-width: 0; }
+.contribution-planner fieldset,
+.contribution-planner .contribution-grid > section {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.contribution-planner label { display: grid; gap: 0.25rem; margin-bottom: 0.4rem; }
+.contribution-planner label:has(input[type="checkbox"]) {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.contribution-planner input[type="number"],
+.contribution-planner select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #07101d;
+  color: var(--text-strong);
+}
+.contribution-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.7rem 0; }
+.contribution-planner summary { min-height: 36px; align-content: center; }
+.contribution-metrics { margin: 0.5rem 0; }
+.contribution-metrics div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.contribution-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 360px) {
+  html:has(.contribution-planner),
+  body:has(.contribution-planner),
+  #root:has(.contribution-planner) { min-width: 0; }
+}
