@@ -102,8 +102,11 @@ describe('stock split audit regressions', () => {
   const split = (value, day) => ({ id: 'split-' + day, kind: 'SPLIT', reference: 'issuer-fixture-' + day, value,
     effectiveAt: '2026-12-' + day + 'T14:30:00Z', availableAt: '2026-12-22T17:00:00Z' })
 
-  it.each([[1000, 100, [split(10, 24)]], [100, 1000, [split(0.1, 24)]], [1000, 200, [split(10, 24), split(0.5, 27)]]])
-  ('keeps economic value unchanged across forward, reverse and multiple splits', (opening, ending, events) => {
+  it.each([
+    [1000, 100, [split(10, 24)]],
+    [100, 1000, [split(0.1, 24)]],
+    [1000, 200, [split(10, 24), split(0.5, 27)]],
+  ])('keeps economic value unchanged across forward, reverse and multiple splits', (opening, ending, events) => {
     const evidence = input({ ...initial, value: opening })
     const targetMark = { ...terminal, value: ending }
     const observation = buildLongTermForwardObservation({ evidence, targetMark, observedAt })
