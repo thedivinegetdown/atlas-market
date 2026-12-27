@@ -112,6 +112,14 @@ describe('Costco lease-aware normalized common earnings', () => {
     expect(valuation.basis.debt.value).toBe(6.161e9)
     expect(valuation.basis.cash.value).toBe(packet.metrics.cashAndCashEquivalents.periods.instant.value)
     expect(valuation.basis.leaseCashBasis.trailing).toEqual({ principal: 98e6, additions: 106e6 })
+    expect(valuation.basis.distribution).toMatchObject({ payable: 13.314e9, paid: '2026-12-04', perShare: 30, nonrecurringTaxBenefit: 153e6 })
+    expect(valuation.basis.interimRefund).toEqual({ operatingBenefit: 289e6, cashReceipt: 305e6 })
+    // Trailing recurring pretax: (annual pretax – other) plus the latest
+    // less prior quarter, after removing the disclosed merchandise benefit.
+    const recurringPretax = (12251 - 711) + (3078 - 191 - 289) - (2583 - 155)
+    const gaapPretax = 12251 + 3078 - 2583
+    const netAfterRemovingSpecialTaxBenefit = 9226 + 2514 - 2001 - 153
+    expect(valuation.basis.trailingNormalizedEarnings / 1e6).toBeCloseTo(recurringPretax * netAfterRemovingSpecialTaxBenefit / gaapPretax, 7)
     expect(valuation.basis.cashProxy).toBe(cashCap * 1e6)
     expect(valuation.intrinsicValueRange.low).toBeCloseTo(anchor * 0.85 * 18, 5)
     expect(valuation.intrinsicValueRange.base).toBeCloseTo(anchor * 24, 5)
@@ -130,6 +138,15 @@ describe('Costco lease-aware normalized common earnings', () => {
     packet.metrics.newFinanceLeaseAssets.priorYearToDate.unit = 'shares'
     expect(evaluate(packet)).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE',
       eligibility: { classification: 'SPECIALIZED_METHODOLOGY_REQUIRED', issues: ['aligned_finance_lease_principal_and_additions_required'] } })
+  })
+
+  it('withholds the post-distribution basis when the current payable cannot be reconciled', () => {
+    const packet = structuredClone(build('COST'))
+    packet.metrics.dividendPayable.periods.instant.value += 250e6
+    expect(evaluate(packet)).toMatchObject({ status: 'INSUFFICIENT_EVIDENCE',
+      issues: ['declared_distribution_and_equity_value_reconciliation_required'] })
+    packet.metrics.dividendPayable.periods.instant = null
+    expect(evaluate(packet).issues).toContain('declared_distribution_and_equity_value_reconciliation_required')
   })
 })
 
