@@ -97,8 +97,8 @@ describe('long-term Watchlist V1', () => {
   it('binds documented Nasdaq segment identities and rejects contradictory quote metadata', async () => {
     const symbols = ['SOUN', 'RKLB']
     const fetchImpl = vi.fn(async () => response({
-      SOUN: { symbol: 'SOUN', exchange: 'NASDAQ', mic_code: 'XNMS', type: 'Common Stock', close: '6.25', timestamp: 1_793_044_800 },
-      RKLB: { symbol: 'RKLB', exchange: 'NASDAQ', mic_code: 'XNYS', type: 'Common Stock', close: '52.60', timestamp: 1_793_044_800 },
+      SOUN: { symbol: 'SOUN', exchange: 'NASDAQ', mic_code: 'XNMS', type: 'Common Stock', close: '6.25', last_quote_at: 1_793_044_800 },
+      RKLB: { symbol: 'RKLB', exchange: 'NASDAQ', mic_code: 'XNYS', type: 'Common Stock', close: '52.60', last_quote_at: 1_793_044_800 },
     }))
     const result = await createTwelveDataClient({ apiKey: 'fixture-only', fetchImpl }).getQuotes(symbols, {
       quoteIdentities: Object.fromEntries(symbols.map((symbol) => [symbol, getProviderIdentity(symbol)])),

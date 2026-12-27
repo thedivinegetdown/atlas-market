@@ -83,7 +83,7 @@ describe('financial evidence freshness clock', () => {
     await act(async () => button('Screen research candidates').click())
     expect(status()).toContain('0 research-qualified')
     expect(status()).toContain('2 awaiting timestamp alignment')
-    expect(status()).toContain('0 expired or unavailable')
+    expect(status()).toContain('0 expired · 0 unavailable')
     expect(briefing().textContent).toContain('Evidence will be checked automatically')
     expect(container.textContent).toContain('2 research-qualified at screening')
     await act(async () => vi.advanceTimersByTime(199))
@@ -97,7 +97,7 @@ describe('financial evidence freshness clock', () => {
     expect(briefing().querySelector('[aria-label="Comparative investment research"]').textContent).toContain('Modeled bear/base/bull USD/share')
     expect(briefing().querySelector(`time[datetime="${page.candidates[0].retrievedAt}"]`)).not.toBeNull()
     await act(async () => vi.advanceTimersByTime(5_000 - 201))
-    expect(status()).toContain('2 expired or unavailable')
+    expect(status()).toContain('2 expired · 0 unavailable')
     expect(status()).toContain('0 research-qualified')
     expect(briefing().textContent).not.toContain('Modeled bear/base/bull USD/share')
     expect(acquisition).toHaveBeenCalledTimes(1)
@@ -121,7 +121,7 @@ describe('financial evidence freshness clock', () => {
     await act(async () => vi.advanceTimersByTime(300))
     const expected = buildInvestmentOpportunityBriefing({ results: { top100: { ...second, candidates: [...first.candidates, ...second.candidates] } }, now: START + 400 })
     expect(status()).toContain(`${expected.qualified} research-qualified`)
-    expect(status()).toContain('0 expired or unavailable')
+    expect(status()).toContain('0 expired · 0 unavailable')
     expect(status()).not.toContain('awaiting timestamp alignment')
     expect(briefing().textContent).toContain(first.candidates[0].retrievedAt)
     expect(acquisition).toHaveBeenCalledTimes(2)
@@ -181,7 +181,7 @@ describe('financial evidence freshness clock', () => {
     ]) {
       const result = buildInvestmentOpportunityBriefing({ results: { top100: invalid }, now: START })
       expect(result).toMatchObject({ qualified: 0, valuationQualified: 0, pending: 0, leaders: [], recommendations: [] })
-      expect(result.expired).toBe(result.screened)
+      expect(result.unavailable).toBe(result.screened)
     }
     const futureSource = { ...page, candidates: [{ ...candidate, retrievedAt: iso(START + 100) }] }
     expect(buildInvestmentOpportunityBriefing({ results: { top100: futureSource }, now: START })).toMatchObject({ qualified: 0, pending: 1, expired: 0 })

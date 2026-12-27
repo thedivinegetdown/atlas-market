@@ -6,6 +6,7 @@ import { evaluateLongTermActionPolicy } from '../lib/intelligence/longTermAction
 import { buildCombinedIssuerExposure } from '../lib/intelligence/longTermPortfolioPricing.js'
 import { createTwelveDataClient } from '../lib/market/twelveDataClient.js'
 import { normalizeOwnerPortfolioInput } from '../lib/investment/ownerPortfolioInput.js'
+import { createWatchlistRefreshHandler } from '../netlify/functions/watchlist-refresh.js'
 import { retainedScreenFixture, QUOTE_TIME } from './fixtures/opportunityQuoteFixtures.js'
 
 describe('market data audit regressions', () => {
@@ -15,12 +16,35 @@ describe('market data audit regressions', () => {
       is_market_open: true, timestamp: 1798470300 }
     const fetchImpl = vi.fn().mockResolvedValueOnce(Response.json(quote))
       .mockResolvedValueOnce(Response.json({ ...quote, last_quote_at: quote.timestamp + 10 }))
+      .mockResolvedValueOnce(Response.json(quote))
     const client = createTwelveDataClient({ apiKey: 'fixture', fetchImpl })
     const options = { providerIdentity, strictResearchQuote: true }
     expect((await client.getQuote('AAPL', options)).data).toMatchObject({ sourceTimestampStatus: 'MISSING', sourceObservedAt: null })
     expect((await client.getQuote('AAPL', options)).data).toMatchObject({ sourceTimestampStatus: 'VALID',
       sourceObservedAt: new Date((quote.timestamp + 10) * 1000).toISOString(), priceBasis: 'AS_TRADED_AT_OBSERVATION' })
     expect(new URL(fetchImpl.mock.calls[0][0]).searchParams.get('interval')).toBe('1min')
+    expect((await client.getQuote('AAPL')).data).toMatchObject({ sourceTimestampStatus: 'MISSING', sourceObservedAt: null })
+  })
+
+  it('rejects anonymous and cross-organization Watchlist refreshes before provider work', async () => {
+    const getWatchlist = vi.fn(async group => ({ group, quotes: [] }))
+    const handler = createWatchlistRefreshHandler({ serviceFactory: () => ({ getWatchlist }),
+      authProvider: { authenticate: async ({ token }) => token === 'fixture'
+        ? { ok: true, user: { id: 'audit-user', status: 'active' },
+          session: { id: 'audit-session', userId: 'audit-user', status: 'active', expiresAt: '2099-01-01T00:00:00Z', metadata: { localDevelopmentOnly: true } } }
+        : { ok: false } },
+      authorizationService: { assert: () => ({ allowed: true }) }, repositoryFactory: () => ({ end() {} }),
+      organizationMembershipRepository: { getMembership: async (organizationId) => organizationId === 'org-a'
+        ? { organizationId, userId: 'audit-user', role: 'owner', status: 'active' } : null } })
+    const request = { httpMethod: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ organizationId: 'org-a', group: 'core' }) }
+    expect((await handler(request)).statusCode).toBe(401)
+    const active = { ...request, headers: { ...request.headers, authorization: 'Bearer fixture', 'x-csrf-token': 'fixture' } }
+    const crossTenant = { ...active, body: JSON.stringify({ organizationId: 'org-b', group: 'core' }) }
+    expect((await handler(crossTenant)).statusCode).toBe(403)
+    expect(getWatchlist).not.toHaveBeenCalled()
+    expect((await handler(active)).statusCode).toBe(200)
+    expect(getWatchlist).toHaveBeenCalledExactlyOnceWith('core')
   })
 
   it('reserves the same eight credits before concurrent opportunity, Watchlist, SPY, Research and decision dispatches', async () => {

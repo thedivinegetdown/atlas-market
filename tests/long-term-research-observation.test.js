@@ -85,15 +85,14 @@ describe('research-only investment observation', () => {
     expect(next.statusCode).toBe(200)
     const sample = data(next).observation
     expect(sample).toMatchObject({ status: 'COMPARISON_AVAILABLE', researchOnly: true, decisionAction: null })
-    expect(sample.targetReturnPercent).toBeCloseTo(20)
-    expect(sample.benchmarkReturnPercent).toBeCloseTo(5)
-    expect(sample.relativeReturnPoints).toBeNull()
+    expect(sample).toMatchObject({ targetReturnPercent: null, benchmarkReturnPercent: null, relativeReturnPoints: null,
+      priceComparability: 'TARGET_BASIS_UNVERIFIED' })
     const later = await c.handler(request('GET', { recordId }))
     const rows = data(later).observations
     expect(summarizeResearchHorizons(original, rows)[0]).toMatchObject({ days: 7, elapsedDays: 8, asOf: LATER, totalReturnPercent: null })
     expect(summarizeResearchHorizons(original,rows)[0]).toMatchObject({comparisonBasis:null,comparisonOutcome:null})
     const negative=structuredClone(rows[0]);negative.payload.observation.marks.target.value=90
-    expect(summarizeResearchHorizons(original,[negative])[0]).toMatchObject({comparisonBasis:'PRICE_ONLY',comparisonOutcome:'BELOW_BENCHMARK'})
+    expect(summarizeResearchHorizons(original,[negative])[0]).toMatchObject({comparisonBasis:null,comparisonOutcome:null})
     expect(summarizeResearchHorizons(original, rows)[1].targetReturnPercent).toBeNull()
     expect(summarizeLongTermForwardPrices(original, rows).sampledDrawdownPercent).toBeNull()
     expect(data(await c.handler(request('POST', { operation: 'observe', recordId, observationConfirmed: true }))).idempotent).toBe(true)

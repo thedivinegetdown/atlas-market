@@ -67,9 +67,9 @@ describe('long-term VTI allocation over the existing recommendation boundary', (
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(NOW))
     const quotes = {
-      VTI: { exchange: 'NYSE ARCA', mic_code: 'ARCX', currency: 'USD', close: '320', last_quote_at: '2026-11-29T18:59:57Z' },
-      AAPL: { exchange: 'NASDAQ', mic_code: 'XNGS', currency: 'USD', close: '200', last_quote_at: '2026-11-29T18:59:15Z' },
-      MSFT: { exchange: 'NASDAQ', mic_code: 'XNGS', currency: scenario === 'foreign currency' ? 'CAD' : 'USD', close: '400', last_quote_at: '2026-11-29T18:59:50Z' },
+      VTI: { exchange: 'NYSE ARCA', mic_code: 'ARCX', currency: 'USD', close: '320', is_market_open: true, last_quote_at: '2026-11-29T18:59:57Z' },
+      AAPL: { exchange: 'NASDAQ', mic_code: 'XNGS', currency: 'USD', close: '200', is_market_open: true, last_quote_at: '2026-11-29T18:59:15Z' },
+      MSFT: { exchange: 'NASDAQ', mic_code: 'XNGS', currency: scenario === 'foreign currency' ? 'CAD' : 'USD', close: '400', is_market_open: true, last_quote_at: '2026-11-29T18:59:50Z' },
     }
     const requested = []
     vi.stubGlobal('fetch', vi.fn(async (url) => {

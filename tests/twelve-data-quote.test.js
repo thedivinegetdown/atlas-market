@@ -11,7 +11,7 @@ describe('Twelve Data production quote compatibility', () => {
 
   it('normalizes the documented root-level quote response and provider timestamp', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(response({
-      symbol: 'SPY', timestamp: 1_786_379_400, open: '630.10', high: '634.50', low: '629.90',
+      symbol: 'SPY', last_quote_at: 1_786_379_400, open: '630.10', high: '634.50', low: '629.90',
       close: '633.25', volume: '48200123', previous_close: '631.00', change: '2.25', percent_change: '0.35658',
     }))
     const result = await createTwelveDataClient({ apiKey: 'private-test-key', fetchImpl }).getQuote('SPY')
@@ -34,7 +34,7 @@ describe('Twelve Data production quote compatibility', () => {
   })
 
   it('preserves real Twelve Data provenance without relabeling the evidence as mock', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(response({ symbol: 'SPY', timestamp: 1_786_379_400, close: '633.25' }))
+    const fetchImpl = vi.fn().mockResolvedValue(response({ symbol: 'SPY', last_quote_at: 1_786_379_400, close: '633.25' }))
     const result = await createDefaultMarketDataProvider({
       finnhubApiKey: '', twelveDataApiKey: 'key', fetchImpl, logger: { info: vi.fn(), warn: vi.fn() },
     }).getQuote('SPY')

@@ -120,8 +120,11 @@ describe('Part 11B workspace API client integration', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('defers automatic Watchlist loading without changing manual refresh behavior', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
+  it('defers automatic Watchlist loading and protects an explicit refresh', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      async json() { return { ok: true, data: { token: 'watchlist-csrf', expiresAt: new Date(Date.now() + 60_000).toISOString() } } },
+    }).mockResolvedValueOnce({
       ok: true,
       async json() {
         return { ok: true, data: { paperTrading: true, quotes: [{ symbol: 'SPY', price: 100 }] } }
@@ -140,7 +143,10 @@ describe('Part 11B workspace API client integration', () => {
     })
     await flushApi()
 
-    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[0][0]).toContain('/csrf-token')
+    expect(fetchMock.mock.calls[1][0]).toContain('/watchlist-refresh')
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { 'x-csrf-token': 'watchlist-csrf' } })
     expect(container.textContent).toContain('SPY')
   })
 

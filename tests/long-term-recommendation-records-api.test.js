@@ -207,8 +207,8 @@ describe('long-term recommendation records API', () => {
     expect(response.statusCode).toBe(200)
     const { observation } = JSON.parse(response.body).data
     expect(observation.status).toBe('TARGET_ONLY')
-    expect(observation.targetReturnPercent).toBeCloseTo(5)
-    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: [mic] } })
+    expect(observation).toMatchObject({ targetReturnPercent: null, priceComparability: 'TARGET_BASIS_UNVERIFIED', marks: { target: { value: laterQuote.price } } })
+    expect(configured.marketDataService.getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: [mic] }, strictResearchQuote: true })
     expect(configured.recommendationRepository.findReviewed).toHaveBeenLastCalledWith({ recordId: RECORD_ID, symbol: 'AAPL',
       scope: expect.objectContaining({ organizationId: 'org-a', userId: 'local-development:local-operator', accountId: 'fidelity-roth-ira' }) })
     expect(configured.recommendationRepository.saveObservation).toHaveBeenCalledOnce()
