@@ -88,8 +88,9 @@ describe('long-term Watchlist V1', () => {
     const body = JSON.parse(result.body)
     expect(result.statusCode).toBe(200)
     expect(body.data.group).toBe(WATCHLIST_GROUPS.LONG_TERM)
-    expect(body.data.quotes.map((item) => item.symbol)).toEqual(['SOUN', 'RKLB', 'BBAI', 'JOBY', 'ACHR', 'MSTR'])
-    expect(body.data.acquisition).toMatchObject({ requestedCredits: 6, maximumCreditsPerRequest: 8, concurrentBatches: 1 })
+    expect(body.data.securities.map((item) => item.symbol)).toEqual(['SOUN', 'RKLB', 'BBAI', 'JOBY', 'ACHR', 'MSTR'])
+    expect(body.data.quotes).toEqual([])
+    expect(body.data.acquisition).toMatchObject({ mode: 'PASSIVE', plannedSymbols: [] })
     expect(body.data.researchOnly).toContainEqual(expect.objectContaining({ symbol: 'SPCX', marketDataEnabled: false }))
   })
 
@@ -195,7 +196,7 @@ describe('long-term Watchlist V1', () => {
     vi.spyOn(workspaceApiClient, 'getWatchlist').mockImplementation(async (group) => ({
       group,
       quotes: (group === WATCHLIST_GROUPS.CORE ? core : additions).map((item, index) => quote(item.symbol, index)),
-      acquisition: { requestedCredits: group === WATCHLIST_GROUPS.CORE ? 8 : 6 },
+      acquisition: { plannedSymbols: getWatchlistSecurities(group).map(item => item.symbol) },
     }))
     function Probe() {
       const state = useWatchlist({ autoLoad: false, providerMinuteMs: 100 })
@@ -207,12 +208,12 @@ describe('long-term Watchlist V1', () => {
     }
     render(<Probe />)
     await act(async () => { container.querySelectorAll('button')[0].click(); await Promise.resolve() })
-    expect(workspaceApiClient.getWatchlist).toHaveBeenCalledWith(WATCHLIST_GROUPS.CORE)
+    expect(workspaceApiClient.getWatchlist).toHaveBeenCalledWith(WATCHLIST_GROUPS.CORE, { refresh: true })
     await act(async () => { container.querySelectorAll('button')[1].click(); container.querySelectorAll('button')[0].click(); await Promise.resolve() })
     expect(workspaceApiClient.getWatchlist).toHaveBeenCalledTimes(1)
     await act(async () => { vi.advanceTimersByTime(100); await Promise.resolve() })
     await act(async () => { container.querySelectorAll('button')[0].click(); await Promise.resolve() })
-    expect(workspaceApiClient.getWatchlist).toHaveBeenLastCalledWith(WATCHLIST_GROUPS.LONG_TERM)
+    expect(workspaceApiClient.getWatchlist).toHaveBeenLastCalledWith(WATCHLIST_GROUPS.LONG_TERM, { refresh: true })
   })
 
   it('keeps the expanded controls contained on mobile', () => {

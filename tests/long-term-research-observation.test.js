@@ -87,11 +87,11 @@ describe('research-only investment observation', () => {
     expect(sample).toMatchObject({ status: 'COMPARISON_AVAILABLE', researchOnly: true, decisionAction: null })
     expect(sample.targetReturnPercent).toBeCloseTo(20)
     expect(sample.benchmarkReturnPercent).toBeCloseTo(5)
-    expect(sample.relativeReturnPoints).toBeCloseTo(15)
+    expect(sample.relativeReturnPoints).toBeNull()
     const later = await c.handler(request('GET', { recordId }))
     const rows = data(later).observations
     expect(summarizeResearchHorizons(original, rows)[0]).toMatchObject({ days: 7, elapsedDays: 8, asOf: LATER, totalReturnPercent: null })
-    expect(summarizeResearchHorizons(original,rows)[0]).toMatchObject({comparisonBasis:'PRICE_ONLY',comparisonOutcome:'ABOVE_BENCHMARK'})
+    expect(summarizeResearchHorizons(original,rows)[0]).toMatchObject({comparisonBasis:null,comparisonOutcome:null})
     const negative=structuredClone(rows[0]);negative.payload.observation.marks.target.value=90
     expect(summarizeResearchHorizons(original,[negative])[0]).toMatchObject({comparisonBasis:'PRICE_ONLY',comparisonOutcome:'BELOW_BENCHMARK'})
     expect(summarizeResearchHorizons(original, rows)[1].targetReturnPercent).toBeNull()

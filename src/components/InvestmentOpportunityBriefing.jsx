@@ -41,7 +41,7 @@ function ResearchOpportunity({ item, ResearchLink }) {
       <p>{display(valuation.method)} · <Source url={valuation.sourceUrl}>Financial inputs</Source>. Review model assumptions in Research.</p>
       {valuation.sources?.length > 1 ? <p>{valuation.sources.map((source, index) => <span key={source}><Source url={source}>Input filing {index + 1}</Source>{' '}</span>)}</p> : null}
       {margin ? <p>Base-model margin of safety {number.format(margin.value)}% · quote {money.format(margin.price.value)} from {margin.price.source} at <time>{margin.price.asOf}</time>; expires <time>{margin.expiresAt}</time>.</p> : <p>Price-relative margin of safety unavailable without matching current price evidence.</p>}</div>
-      : <p>{candidate.valuationStatus === 'VALUATION_QUALIFIED' ? 'Valuation-qualified; detailed scenarios require refreshed screening or Research.' : 'Valuation evidence unavailable or specialized methodology required.'}</p>}
+      : <p>{candidate.valuationStatus === 'VALUATION_QUALIFIED' ? 'Saved qualification cannot support a current valuation. Review the model and evidence in Research.' : 'Valuation evidence unavailable or specialized methodology required.'}</p>}
     {concerns.length ? <p><strong>Financial weaknesses</strong> · {concerns.join(', ')}.</p> : Number.isInteger(score) && score === 4 ? <p>All four initial financial criteria met.</p> : null}
     {negativeCashFlow.map(period => <p key={period}><strong>Counterargument</strong> · negative {period === 'yearToDate' ? 'year-to-date' : 'discrete-quarter'} free cash flow · <Source url={candidate.cashFlowEvidence[period].freeCashFlow.sourceUrl}>filing</Source>.</p>)}
     {changes.length ? <div><strong>Material changes</strong>{changes.map(change => <p key={change.metric}>{labels[change.metric]} {number.format(change.previous.value)} → {number.format(change.current.value)}{change.current.unit === 'ratio' ? '×' : '%'} · <Source url={change.previous.sourceUrl}>Earlier {change.previous.end}</Source> · <Source url={change.current.sourceUrl}>Current {change.current.end}</Source></p>)}</div> : <p>No material change confirmed from retained comparable reporting periods.</p>}
@@ -59,10 +59,14 @@ function ResearchOpportunity({ item, ResearchLink }) {
 
 export function InvestmentOpportunityBriefing({ results, changes, discovery, evaluatedQuotes, receivedAt = 0, ResearchLink }) {
   const briefing = useInvestmentOpportunityBriefing({ results, changes, discovery, evaluatedQuotes, receivedAt })
+  return <InvestmentOpportunityBriefingView briefing={briefing} discovery={discovery} ResearchLink={ResearchLink} />
+}
+
+export function InvestmentOpportunityBriefingView({ briefing, discovery, ResearchLink }) {
   return <section className="investment-briefing" aria-label="Investment opportunity briefing">
     <h3>Investment opportunity briefing</h3>
     <p>Two-minute research review · deterministic financial evidence · no portfolio information or additional acquisition required.</p>
-    <p role="status"><strong>{briefing.screened}/{briefing.total} securities screened</strong>{briefing.screened ? <> · {briefing.qualified} research-qualified · {briefing.valuationQualified} valuation-qualified · {briefing.needsEvidence} requiring current or additional evidence ({briefing.pending ? `${briefing.pending} awaiting timestamp alignment · ` : ''}{briefing.expired} expired or unavailable).</> : ' · no screening evidence available yet.'}</p>
+    <p role="status"><strong>{briefing.screened}/{briefing.total} securities screened</strong>{briefing.screened ? <> · {briefing.qualified} research-qualified · {briefing.valuationQualified} valuation-qualified · {briefing.needsEvidence} requiring current or additional evidence ({briefing.pending ? `${briefing.pending} awaiting timestamp alignment · ` : ''}{briefing.expired} expired · {briefing.unavailable} unavailable).</> : ' · no screening evidence available yet.'}</p>
     <InvestmentOpportunityShortlist shortlist={briefing.shortlist} hasContributionReview={Boolean(discovery?.weeklyContribution)} ResearchLink={ResearchLink} />
     {briefing.leaders.length ? <>
       <h4>Research leaders by comparable group</h4><p>Showing {briefing.leaders.length} of {briefing.peerGroupCount} industry and cash-expenditure group leaders, ordered by snapshot size rank.</p>
@@ -71,13 +75,14 @@ export function InvestmentOpportunityBriefing({ results, changes, discovery, eva
     {briefing.otherValuations.length ? <details><summary>Additional valuation-qualified research</summary><div className="investment-briefing-grid">{briefing.otherValuations.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div></details> : null}
     {briefing.unranked.length ? <details><summary>Other research-qualified securities</summary><div className="investment-briefing-grid">{briefing.unranked.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div></details> : null}
     {briefing.previousResearch.length ? <details open={briefing.qualified===0}><summary>Previously qualified research ({briefing.previousResearchCount}) · current evidence expired</summary>
-      <p>Retained research from the last available screening remains useful between weekly discovery cycles. Current ranks, valuation classifications and purchase terms require renewed qualifying evidence. This list follows the recorded universe order.</p>
-      <ul>{briefing.previousResearch.map(candidate=><li key={candidate.symbol}><strong>{candidate.symbol} · {candidate.issuer}</strong> · reported period {candidate.asOf ?? 'unavailable'} · evidence dated {candidate.retrievedAt ?? candidate.asOf ?? 'unavailable'}.
+      <p>Retained research from the last available screening remains useful between weekly discovery cycles. Current ranks, price-relative comparisons and purchase terms require renewed qualifying evidence. Saved valuation ranges are shown first when their original filing can be verified.</p>
+      <ul>{briefing.previousResearch.map(({ candidate, valuation }) => <li key={candidate.symbol}><strong>{candidate.symbol} · {candidate.issuer}</strong> · reported period {candidate.asOf ?? 'unavailable'} · evidence retrieved {candidate.retrievedAt ?? 'unavailable'}. Last recency check {candidate.filingVerification?.verifiedAt ?? 'unavailable'}.
+        {valuation ? <p>Historical model · bear {money.format(valuation.range.low)} · base {money.format(valuation.range.base)} · bull {money.format(valuation.range.high)} per share · {valuation.assumptionProfileVersion} · calculated {valuation.calculatedAt ?? 'date unavailable'}.</p> : null}
         {Number.isInteger(candidate.score)?` Previously met ${candidate.score}/4 financial criteria.`:''} <Source url={candidate.sourceUrl}>Original source</Source>{' · '}
-        {candidate.researchRoute?<ResearchLink to={candidate.researchRoute}>Review {candidate.symbol} Research</ResearchLink>:null}</li>)}</ul>
+        {candidate.researchRoute?<ResearchLink to={candidate.fund ? candidate.researchRoute : `/research/${candidate.symbol}?view=financial-screen`}>Review {candidate.symbol} Research</ResearchLink>:null}</li>)}</ul>
     </details>:null}
     {briefing.gaps.length ? <details><summary>Evidence requiring attention ({briefing.needsEvidence})</summary><ul>{briefing.gaps.map(({ candidate, current, freshnessStatus }) => <li key={candidate.symbol}>
-      <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment.' : 'Current evidence unavailable or expired.'} · <Source url={candidate.sourceUrl}>Source</Source>
+      <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment.' : freshnessStatus === 'EXPIRED' ? `Source verification expired ${candidate.expiresAt}. Retained filing research remains available.` : 'Current evidence could not be verified.'} · <Source url={candidate.sourceUrl}>Source</Source>
     </li>)}</ul><p>See screening results for remaining gaps.</p></details> : null}
     <details><summary>Compare long-term research candidates</summary><ComparativeInvestmentResearch comparison={briefing.comparison} ResearchLink={ResearchLink} /></details>
     <h4>Personalized proposals for human review</h4>

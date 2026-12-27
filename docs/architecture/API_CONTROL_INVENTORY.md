@@ -10,19 +10,19 @@ This inventory reports source-level controls. It does not prove production ident
 
 | Classification | Count |
 | --- | ---: |
-| Total functions | 291 |
+| Total functions | 292 |
 | Wrapper: team-authenticated | 8 |
-| Wrapper: organization-authenticated | 260 |
+| Wrapper: organization-authenticated | 261 |
 | Wrapper: authenticated | 21 |
 | Wrapper: plain-api | 2 |
 | Wrapper: unknown | 0 |
 | Access: read | 84 |
-| Access: mutation | 61 |
+| Access: mutation | 62 |
 | Access: read-and-mutation | 146 |
 | Priority: P0 | 0 |
 | Priority: P1 | 0 |
 | Priority: P2 | 0 |
-| Priority: P3 | 291 |
+| Priority: P3 | 292 |
 
 ## Control semantics
 
@@ -323,6 +323,7 @@ This inventory reports source-level controls. It does not prove production ident
 | `update-scanner` | `netlify/functions/update-scanner.js` | COMPATIBILITY_ONLY | Legacy memory scanner mutation remains owner/admin protected; PI.4 durable configuration is canonical. | POST | mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `user-activity-risk-review` | `netlify/functions/user-activity-risk-review.js` | AUTHENTICATED_READ | Protected by the existing authenticated control and authorization boundary. | GET | read | organization-authenticated | organization | no | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `watchlist` | `netlify/functions/watchlist.js` | PUBLIC_READ | Static supported-symbol universe contains no tenant data, mutation capability, or privileged operational detail. | GET | read | plain-api | none | no | controlled | P3 | Retain explicit public-read policy and regression coverage. |
+| `watchlist-refresh` | `netlify/functions/watchlist-refresh.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | POST | mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `workflow-sla-review` | `netlify/functions/workflow-sla-review.js` | AUTHENTICATED_READ | Protected by the existing authenticated control and authorization boundary. | GET | read | organization-authenticated | organization | no | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `workflow-status-update` | `netlify/functions/workflow-status-update.js` | AUTHENTICATED_MUTATION | Protected by the existing authenticated control and authorization boundary. | POST | mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |
 | `workspace-configurations` | `netlify/functions/workspace-configurations.js` | ORGANIZATION_MUTATION | Reads require membership; writes require owner/admin authority and account scope. | GET, POST | read-and-mutation | organization-authenticated | organization | required | controlled | P3 | Retain wrapper coverage and verify production identity/provider configuration. |

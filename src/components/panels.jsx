@@ -286,13 +286,13 @@ export function MarketOverviewPanel({
       <MarketDataStatus provenance={selectedQuote?.provenance} />
       <div className="metric-grid">
         <article><span>Active Symbol</span><strong>{selectedQuote?.symbol ?? symbol}</strong></article>
-        <article><span>Current Price</span><strong>{formatCurrency(selectedQuote?.price)}</strong></article>
-        <article><span>Bid</span><strong>{formatCurrency(selectedQuote?.bid ?? selectedQuote?.price)}</strong></article>
-        <article><span>Ask</span><strong>{formatCurrency(selectedQuote?.ask ?? selectedQuote?.price)}</strong></article>
-        <article><span>Open</span><strong>{formatCurrency(selectedQuote?.open)}</strong></article>
-        <article><span>High</span><strong>{formatCurrency(selectedQuote?.high)}</strong></article>
-        <article><span>Low</span><strong>{formatCurrency(selectedQuote?.low)}</strong></article>
-        <article><span>Previous Close</span><strong>{formatCurrency(selectedQuote?.previousClose)}</strong></article>
+        <article><span>Current Price</span><strong>{Number.isFinite(selectedQuote?.price) && selectedQuote.price > 0 ? formatCurrency(selectedQuote.price) : 'Unavailable'}</strong></article>
+        <article><span>Bid</span><strong>{Number.isFinite(selectedQuote?.bid) && selectedQuote.bid > 0 ? formatCurrency(selectedQuote.bid) : 'Unavailable'}</strong></article>
+        <article><span>Ask</span><strong>{Number.isFinite(selectedQuote?.ask) && selectedQuote.ask > 0 ? formatCurrency(selectedQuote.ask) : 'Unavailable'}</strong></article>
+        <article><span>Open</span><strong>{Number.isFinite(selectedQuote?.open) && selectedQuote.open > 0 ? formatCurrency(selectedQuote.open) : 'Unavailable'}</strong></article>
+        <article><span>High</span><strong>{Number.isFinite(selectedQuote?.high) && selectedQuote.high > 0 ? formatCurrency(selectedQuote.high) : 'Unavailable'}</strong></article>
+        <article><span>Low</span><strong>{Number.isFinite(selectedQuote?.low) && selectedQuote.low > 0 ? formatCurrency(selectedQuote.low) : 'Unavailable'}</strong></article>
+        <article><span>Previous Close</span><strong>{Number.isFinite(selectedQuote?.previousClose) && selectedQuote.previousClose > 0 ? formatCurrency(selectedQuote.previousClose) : 'Unavailable'}</strong></article>
         <article><span>Volume</span><strong>{formatNumber(selectedQuote?.volume)}</strong></article>
         <article><span>ATR</span><strong>{selectedQuote?.atr == null ? 'N/A' : formatNumber(selectedQuote.atr)}</strong></article>
         <article><span>Volatility</span><strong>{selectedQuote?.volatility == null ? 'N/A' : formatPercent(selectedQuote.volatility)}</strong></article>
@@ -578,7 +578,7 @@ export function PortfolioSummaryPanel({ summary, loading, error }) {
 
   return (
     <div className="panel-stack">
-      <h3>Portfolio Summary</h3>
+      <h3>Paper Portfolio Summary</h3>
       <MarketDataStatus provenance={resolvedSummary.marketData} />
       {resolvedLoading ? <StateMessage>Loading portfolio summary...</StateMessage> : null}
       {resolvedError ? <StateMessage type="error">{resolvedError}</StateMessage> : null}

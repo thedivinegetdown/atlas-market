@@ -26,7 +26,7 @@ export function createLongTermOpportunityQuotesHandler({ marketDataService, disc
       const jobs = discoveryRepository ?? createDurableDiscoveryRepository({ database: repository })
       const run = await jobs.ready() ? await jobs.get(scope) : null
       return { opportunityQuoteEvaluation: await evaluate({ results: run?.cycle?.results,
-        reserve: credits => reserveCredits(repository, credits, true) }) }
+        reserve: () => reserveCredits(repository, 0, true) }) }
     } finally { active.delete(key) }
   }, { allowedMethods: ['POST'], requiredPermission: 'dashboard.read', workspaceAction: 'read', routeId: 'long-term-opportunity-quotes', env, ...options })
 }

@@ -599,7 +599,7 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
   return <details><summary>{researchOnly ? 'Forward research observations' : 'Forward price observations'}</summary>
     <p>{benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? 'This review tracks absolute VTI price movement.'
       : benchmark?.mark ? `VTI baseline: ${currency(benchmark.mark.value)} at ${timestamp(benchmark.mark.asOf)}.` : 'VTI baseline unavailable for this review.'}
-      {' '}Price comparisons exclude distributions, corporate actions and execution costs.</p>
+      {' '}Price comparisons require a verified common share basis. Cash distributions and execution costs are shown separately when supported.</p>
     <button type="button" disabled={pending} onClick={() => requestObservation(false)}>Load observations</button>{' '}
     <button type="button" disabled={pending} onClick={() => requestObservation(true)}>{researchOnly ? 'Confirm & capture research observation' : 'Capture price observation'}</button>
     {notice ? <p role="status">{notice}</p> : null}
@@ -607,7 +607,7 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
     {summary.status === 'SAMPLED' ? <div aria-label="Sampled price performance">
       <p>Qualified price observations {summary.targetCount} · aligned VTI comparisons {summary.comparisonCount}.
         {summary.excludedCount ? ` Excluded ${summary.excludedCount} unverifiable or duplicate observations.` : ''}</p>
-      <p>Latest {symbol} unadjusted price move {percent(summary.latest.targetReturnPercent)} as of {timestamp(summary.latest.asOf)}.
+      <p>Latest {symbol} mark as of {timestamp(summary.latest.asOf)}. {summary.latest.targetReturnPercent == null ? 'Price return unavailable until the share basis can be verified.' : `Split-comparable price move ${percent(summary.latest.targetReturnPercent)}.`}
         {benchmark?.status === 'NOT_APPLICABLE_SELF_COMPARISON' ? '' : summary.latest.relativeReturnPoints == null ? ' VTI comparison unavailable for this observation.'
           : ` Difference from VTI ${summary.latest.relativeReturnPoints.toFixed(2)} percentage points.`}</p>
       {cashInclusive ? <><p>Latest {symbol} cash-inclusive return {percent(cashInclusive.targetReturnPercent)} before costs.
@@ -620,8 +620,8 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
             ? 'Assumptions recorded at Save Review.' : 'Historical scenario recorded at forward observation.'}</p> : null}
         <p>{cashInclusive.sampledDrawdownPercent == null ? 'Cash-inclusive drawdown requires at least two observations with consistent split and distribution evidence.'
           : `Sampled cash-inclusive drawdown ${percent(cashInclusive.sampledDrawdownPercent)} across the saved observations.`}</p></>
-        : <p>{summary.sampledDrawdownPercent == null ? 'At least two forward marks are required to estimate sampled drawdown.'
-          : `Sampled drawdown from unadjusted quotes ${percent(summary.sampledDrawdownPercent)}.`}</p>}
+        : <p>{summary.sampledDrawdownPercent == null ? 'Sampled drawdown requires at least two forward marks with comparable price bases.'
+          : `Sampled drawdown from split-comparable prices ${percent(summary.sampledDrawdownPercent)}.`}</p>}
     </div> : observations?.length ? <p>Available records are insufficient for a verified price summary.</p> : null}
     {researchOnly && observations ? <ResearchObservationHistory record={record} observations={observations} /> : null}
     {summary.waitComparison ? <section aria-label="WAIT comparison with cash">
@@ -631,7 +631,7 @@ function ForwardPriceObservations({ symbol, record, researchOnly = false }) {
       {summary.waitComparison.netInvestmentMinusCashPoints != null ? <p>After modeled execution costs, hypothetical purchase minus cash was{' '}
         <strong>{summary.waitComparison.netInvestmentMinusCashPoints.toFixed(2)} percentage points</strong>.</p> : null}
       <p>Assumes {summary.waitComparison.cashReturnPercent}% interest on cash. The before-cost comparison excludes taxes and execution costs. {summary.waitComparison.basis === 'CASH_INCLUSIVE'
-        ? 'Includes verified splits and distributions held in cash.' : 'Uses price movement only. Splits and distributions are excluded.'}</p>
+        ? 'Includes verified splits and distributions held in cash.' : 'Uses split-comparable price movement and excludes distributions.'}</p>
     </section> : null}
     {summary.samples.length ? <ul>{[...summary.samples].reverse().map((observation) => {
       const asOf = observation.marks.target.asOf
@@ -656,7 +656,7 @@ function ResearchObservationHistory({ record, observations }) {
     <h4>Observation horizons</h4>
     <p>First available qualifying mark at or after each horizon, from up to 370 latest saved observations. No interpolation or inferred historical prices.</p>
     <ul>{horizons.map(horizon => <li key={horizon.days}>{horizon.days} days · {horizon.asOf
-      ? <>Observed at {horizon.elapsedDays} days: raw price move {percent(horizon.targetReturnPercent)} · VTI price move {percent(horizon.benchmarkReturnPercent)}
+      ? <>Observed at {horizon.elapsedDays} days: comparable price move {percent(horizon.targetReturnPercent)} · VTI price move {percent(horizon.benchmarkReturnPercent)}
         {horizon.totalReturnPercent == null ? ' · Cash-inclusive return unavailable' : ` · Cash-inclusive return ${percent(horizon.totalReturnPercent)} · VTI cash-inclusive ${percent(horizon.benchmarkTotalReturnPercent)}`}
         {horizon.comparisonOutcome ? <strong> · {horizon.comparisonBasis==='CASH_INCLUSIVE'?'Cash-inclusive':'Price-only'} observation {horizon.comparisonOutcome==='ABOVE_BENCHMARK'?'above':horizon.comparisonOutcome==='BELOW_BENCHMARK'?'below':'matching'} VTI.</strong> : null}</>
       : 'Insufficient observations'}</li>)}</ul>
@@ -843,6 +843,13 @@ export function LongTermDecisionPanel({ symbol }) {
           {' · '}{timestamp(mark.asOf)}.</li>)}</ul>
         {exposureCurrent ? null : <p>Fund holdings and indirect issuer exposure are unavailable in this calculation.</p>}
       </div> : null}
+      {decision.issuerExposure && !quoteExpired ? <section aria-label="Combined issuer exposure">
+        {[['Before', decision.issuerExposure.before], ['Evaluated allocation', decision.issuerExposure.after]].map(([label, exposure]) => exposure ? <div key={label}>
+          <p>{label} · direct {percent(exposure.directPercent)} · known indirect {percent(exposure.knownIndirectPercent)} · combined disclosed {percent(exposure.combinedDisclosedPercent)} · unresolved {percent(exposure.unresolvedPercent)} of the portfolio.</p>
+          {exposure.disclosures.map(disclosure => <p key={disclosure.symbol}>{disclosure.symbol} holdings {disclosure.asOfDate ?? 'date unavailable'} · {disclosure.freshness.toLowerCase()} · {disclosure.sourceUrl ? <a href={disclosure.sourceUrl}>Fund disclosure</a> : 'source unavailable'}.</p>)}
+        </div> : null)}
+        {decision.issuerExposure.limitPercent != null ? <p>Owner limit {percent(decision.issuerExposure.limitPercent)} · {decision.issuerExposure.limitStatus.replaceAll('_', ' ').toLowerCase()}.</p> : null}
+      </section> : null}
       {decision.valuation ? <p>Modeled bear, base and bull values <strong>{currency(decision.valuation.intrinsicValueRange.low)} / {currency(decision.valuation.intrinsicValueRange.base)} / {currency(decision.valuation.intrinsicValueRange.high)}</strong> per share. Model estimate, not a market fact.</p> : null}
       {decision.valuationComparison && checkedAt <= comparisonDeadline ? <section aria-label="Portfolio-independent valuation comparison">
         <p><strong>{decision.valuationComparison.classification === 'ABOVE_ALL_MODELED_SCENARIOS' ? 'Current price exceeds all modeled valuation scenarios.'

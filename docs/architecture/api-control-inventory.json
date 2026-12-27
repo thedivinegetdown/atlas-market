@@ -2,24 +2,24 @@
   "schemaVersion": 2,
   "generatedFrom": "netlify/functions/*.js",
   "summary": {
-    "total": 291,
+    "total": 292,
     "byWrapper": {
       "team-authenticated": 8,
-      "organization-authenticated": 260,
+      "organization-authenticated": 261,
       "authenticated": 21,
       "plain-api": 2,
       "unknown": 0
     },
     "byAccess": {
       "read": 84,
-      "mutation": 61,
+      "mutation": 62,
       "read-and-mutation": 146
     },
     "byPriority": {
       "P0": 0,
       "P1": 0,
       "P2": 0,
-      "P3": 291
+      "P3": 292
     }
   },
   "functions": [
@@ -5351,6 +5351,24 @@
       "risk": "controlled",
       "priority": "P3",
       "remediation": "Retain explicit public-read policy and regression coverage."
+    },
+    {
+      "function": "watchlist-refresh",
+      "path": "netlify/functions/watchlist-refresh.js",
+      "wrapper": "organization-authenticated",
+      "methods": [
+        "POST"
+      ],
+      "access": "mutation",
+      "authenticated": true,
+      "boundary": "organization",
+      "permission": "dashboard.read",
+      "csrfRequired": true,
+      "endpointClassification": "AUTHENTICATED_MUTATION",
+      "classificationReason": "Protected by the existing authenticated control and authorization boundary.",
+      "risk": "controlled",
+      "priority": "P3",
+      "remediation": "Retain wrapper coverage and verify production identity/provider configuration."
     },
     {
       "function": "workflow-sla-review",

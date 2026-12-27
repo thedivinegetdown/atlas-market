@@ -101,10 +101,15 @@ function NormalizedEarningsDetails({ summary }) {
   </details>
 }
 
-export function InvestmentScreenEvidence({ candidate, valuationCurrent = false }) {
+export function InvestmentScreenEvidence({ candidate, valuationCurrent = false, historicalValuation = null }) {
   return <>
-    {valuationCurrent && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.cyclicalModel ? <CyclicalValuationDetails summary={candidate.valuationSummary} /> : null}
-    {valuationCurrent && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.normalizedEarningsModel ? <NormalizedEarningsDetails summary={candidate.valuationSummary} /> : null}
+    {historicalValuation ? <section aria-label="Historical valuation"><h4>Historical modeled valuation</h4>
+      <p>Bear {usd.format(historicalValuation.range.low)} · Base {usd.format(historicalValuation.range.base)} · Bull {usd.format(historicalValuation.range.high)} per share.</p>
+      <p>Fiscal period {historicalValuation.periodEnd} · accession {historicalValuation.filing.accession} · model {historicalValuation.assumptionProfileVersion} · calculated {historicalValuation.calculatedAt ?? 'date unavailable'}.</p>
+      <p>Current price comparison and personalized eligibility require fresh financial verification.</p>
+    </section> : null}
+    {(valuationCurrent || historicalValuation) && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.cyclicalModel ? <CyclicalValuationDetails summary={candidate.valuationSummary} /> : null}
+    {(valuationCurrent || historicalValuation) && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.normalizedEarningsModel ? <NormalizedEarningsDetails summary={candidate.valuationSummary} /> : null}
     {candidate.metrics ? <FinancialMetrics metrics={candidate.metrics} /> : null}
     {candidate.cashFlowEvidence ? <details className="financial-screen-evidence"><summary>Cash-flow evidence by reporting period</summary>
       {Object.entries(candidate.cashFlowEvidence).map(([period, observations]) => <section key={period}>

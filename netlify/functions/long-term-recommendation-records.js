@@ -11,7 +11,7 @@ import { getLongTermQuoteDeadline } from '../../lib/intelligence/longTermQuoteDe
 import { readPricedHolding } from '../../lib/intelligence/longTermPortfolioPricing.js'
 import { evaluateLongTermTotalReturn, normalizeLongTermExecutionCosts } from '../../lib/intelligence/longTermTotalReturn.js'
 import { createLongTermRecommendationRepository } from '../../lib/intelligence/longTermRecommendationRepository.js'
-import { acquireLongTermVtiMark, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
+import { acquireLongTermVtiMark, applyComparableForwardPerformance, buildLongTermForwardObservation, captureLongTermBenchmark, LONG_TERM_INVESTMENT_BENCHMARK } from '../../lib/intelligence/longTermRecommendationBenchmark.js'
 import { getSupportedFundamentalIdentity } from '../../lib/research/fundamentalIssuerRegistry.js'
 import { createFundamentalEvidenceService } from '../../lib/research/fundamentalEvidenceService.js'
 import { supportsLongTermFundAllocation } from '../../lib/research/fundEvidenceRegistry.js'
@@ -95,12 +95,12 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
       const providerIdentity = fundAllocation ? null : getLongTermCompanyProviderIdentity(validation.symbol)
       const quote = providerIdentity?.compatibleMics.includes(initial?.mic) && initial?.currency === 'USD'
         ? toLongTermCompanyPriceEvidence(await marketDataService.getQuote(validation.symbol, {
-          providerIdentity: { ...providerIdentity, compatibleMics: [initial.mic] },
+          providerIdentity: { ...providerIdentity, compatibleMics: [initial.mic] }, strictResearchQuote: true,
         })) : null
       const targetMark = fundAllocation ? await acquireLongTermVtiMark({ marketDataService, clock })
         : validatePrice(validation.symbol, quote, clock()) ? { symbol: quote.symbol, value: quote.price, source: quote.provenance.provider,
           dataStatus: quote.provenance.dataStatus, asOf: quote.provenance.asOf, mic: quote.instrumentIdentity.mic,
-          currency: quote.instrumentIdentity.currency } : null
+          currency: quote.instrumentIdentity.currency, ...(quote.priceBasis ? { priceBasis: quote.priceBasis } : {}) } : null
       const beforeBenchmark = buildLongTermForwardObservation({ evidence, targetMark, observedAt: clock() })
       if (beforeBenchmark.status === 'INSUFFICIENT_EVIDENCE') return { observation: beforeBenchmark, savedObservation: null }
       const benchmarkMark = evidence.benchmark?.status === 'CAPTURED_AT_SAVE_REVIEW'
@@ -114,7 +114,7 @@ export function createLongTermRecommendationRecordsHandler({ fundamentalService:
         const ledgers = await readCorporateActionEvidence(corporateActionEvidenceReader, periods, observation.observedAt)
         const performance = evaluateLongTermTotalReturn({ evidence, observation, targetLedger: ledgers?.[evidence.symbol],
           benchmarkLedger: ledgers?.[LONG_TERM_INVESTMENT_BENCHMARK.symbol], costAssumptions: evidence.executionCostAssumptions, evaluatedAt: clock() })
-        observation = Object.freeze({ ...observation, performance })
+        observation = applyComparableForwardPerformance(evidence, observation, performance)
       }
       const saved = await records.saveObservation({ recommendationRecord: record, observation, scope })
       if (!saved) return { ok: false, statusCode: 503,

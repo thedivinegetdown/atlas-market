@@ -37,7 +37,7 @@ describe('Owner opportunity quotes', () => {
     expect(briefing.comparison.candidates.filter(item => item.margin)).toHaveLength(5)
     expect(briefing.shortlist.groups.flatMap(group => group.items)).toHaveLength(5)
     expect(briefing.recommendations).toEqual([])
-    expect((await evaluate({ results, reserve })).requestedCredits).toBe(0)
+    expect((await evaluate({ results, reserve })).accounting).toMatchObject({ plannedSymbols: [], reservedCredits: 0, submittedRequests: 0, confirmedCredits: null })
     expect(fetchImpl).toHaveBeenCalledOnce()
     const expired = buildInvestmentOpportunityBriefing({ results, quotes: evaluated.quotes, now: now + 90_000 })
     expect(expired.comparison.candidates.every(item => item.margin === null)).toBe(true)
@@ -60,7 +60,7 @@ describe('Owner opportunity quotes', () => {
     const result = await evaluate(input)
     expect(result.issue).toBe('PROVIDER_PAUSED')
     expect(result.quotes.map(q => q.symbol)).toEqual(['COST'])
-    expect((await evaluate(input)).requestedCredits).toBe(0)
+    expect((await evaluate(input)).accounting).toMatchObject({ reservedCredits: 0, submittedRequests: 0, confirmedCredits: null })
     expect(fetchImpl).toHaveBeenCalledOnce()
   })
 

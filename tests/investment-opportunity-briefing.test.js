@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildInvestmentOpportunityBriefing } from '../lib/discovery/investmentOpportunityBriefing.js'
 import { compareFinancialChanges, compareQualificationChanges, mergeDiscoveryPage, emptyDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCycle.js'
+import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { broadMarketSnapshotAt, getBroadMarketIdentity } from '../lib/research/broadMarketUniverse.js'
 
 const NOW = Date.parse('2026-12-20T12:00:00Z')
 const source = 'https://www.sec.gov/Archives/edgar/data/320193/2026/annual.htm'
 const expiresAt = '2026-12-20T18:00:00Z'
 const boundaries = { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' }
-const valuation = { range: { low: 100, base: 200, high: 300, unit: 'USD/share' }, sourceUrl: source, periodEnd: '2026-09-30', assumptionProfileVersion: 'reviewed-model', method: 'EQUITY_FREE_CASH_FLOW_APPROXIMATION' }
+const valuation = { range: { low: 100, base: 200, high: 300, unit: 'USD/share' }, sourceUrl: source, periodEnd: '2026-09-30', assumptionProfileVersion: getValuationAssumptions('AAPL').version, method: 'EQUITY_FREE_CASH_FLOW_APPROXIMATION' }
 
 function company(symbol, score, overrides = {}) {
   const identity = getBroadMarketIdentity(symbol)

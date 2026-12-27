@@ -99,7 +99,7 @@ describe('long-term Decision Intelligence API', () => {
 
   it('accepts binding from the real quote adapter and rejects currency and listing mismatches', async () => {
     const quote = { symbol: 'AAPL', exchange: 'NASDAQ', mic_code: 'XNGS', currency: 'USD',
-      close: String(valuation.intrinsicValueRange.base * 0.7), timestamp: Date.parse(RETRIEVED_AT) / 1000 }
+      close: String(valuation.intrinsicValueRange.base * 0.7), is_market_open: true, last_quote_at: Date.parse(RETRIEVED_AT) / 1000 }
     const fetch = vi.fn()
       .mockImplementationOnce(async () => Response.json(quote))
       .mockImplementationOnce(async () => Response.json({ ...quote, currency: 'CAD' }))
@@ -112,9 +112,9 @@ describe('long-term Decision Intelligence API', () => {
       const handler = createLongTermDecisionIntelligenceHandler(options({ marketDataService }))
       const decision = async () => JSON.parse((await handler(event())).body).data.longTermDecisionIntelligence
       expect(await decision()).toMatchObject({ recommendation: 'BUY', price: { currency: 'USD', mic: 'XNGS', source: 'twelvedata' } })
-      for (const reason of ['The quote currency could not be verified as USD.', 'The provider quote could not be matched to the verified listing.']) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
         expect(await decision()).toMatchObject({ recommendation: 'INSUFFICIENT_EVIDENCE', price: null,
-          missingEvidence: [expect.objectContaining({ key: 'currentPrice', reason })],
+          missingEvidence: [expect.objectContaining({ key: 'currentPrice', reason: 'The provider quote could not be matched to the verified listing.' })],
           sizing: { proposedAmountUsd: null, proposedShareQuantity: null } })
       }
       expect(fetch).toHaveBeenCalledTimes(3)
@@ -130,13 +130,14 @@ describe('long-term Decision Intelligence API', () => {
     { case: 'rate-limited', httpStatus: 429, reason: 'The quote provider rate-limited the request.' },
     { case: 'access-denied', httpStatus: 403, reason: 'The quote provider denied access to this request.' },
     { case: 'access-denied in the response body', httpStatus: 200, providerCode: 403, reason: 'The quote provider denied access to this request.' },
-    { case: 'stale', quoteFields: { timestamp: Date.parse(RETRIEVED_AT) / 1000 - 180 }, reason: 'The quote is too old to support a recommendation.' },
-    { case: 'missing source time', quoteFields: { timestamp: undefined }, reason: 'The quote lacks a valid source observation timestamp.' },
-    { case: 'future source time', quoteFields: { timestamp: Date.parse(RETRIEVED_AT) / 1000 + 180 }, reason: 'The quote observation time could not be verified as current.' },
+    { case: 'stale', quoteFields: { last_quote_at: Date.parse(RETRIEVED_AT) / 1000 - 180 }, reason: 'The quote is too old to support a recommendation.' },
+    { case: 'missing source time', quoteFields: { last_quote_at: undefined }, reason: 'The quote lacks a valid source observation timestamp.' },
+    { case: 'future source time', quoteFields: { last_quote_at: Date.parse(RETRIEVED_AT) / 1000 + 180 }, reason: 'The quote observation time could not be verified as current.' },
   ])('shows a safe $case quote blocker in Research and discovery without account data', async ({ httpStatus, providerCode, quoteFields, reason }) => {
     const providerMessage = 'fixture-raw-provider-detail'
     const quote = { symbol: 'AAPL', exchange: 'NASDAQ', mic_code: 'XNAS', currency: 'USD',
-      close: '155', timestamp: Date.parse(RETRIEVED_AT) / 1000, ...quoteFields }
+      close: '155', is_market_open: true, timestamp: Date.parse(RETRIEVED_AT) / 1000,
+      last_quote_at: Date.parse(RETRIEVED_AT) / 1000, ...quoteFields }
     const fetch = vi.fn(async () => httpStatus
       ? Response.json({ status: 'error', code: providerCode ?? httpStatus, message: providerMessage }, { status: httpStatus })
       : Response.json(quote))
@@ -325,7 +326,7 @@ describe('long-term Decision Intelligence API', () => {
     expect((await compose(input)).intelligence).toMatchObject({
       recommendation: 'BUY', portfolioPricing: { marketValueUsd: 100, fundLookthroughIncluded: false },
     })
-    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNGS', 'XNAS'] } })
+    expect(getQuote).toHaveBeenCalledExactlyOnceWith('AAPL', { providerIdentity: { exchange: 'NASDAQ', compatibleMics: ['XNGS', 'XNAS'] }, strictResearchQuote: true })
     expect((await compose({ ...input, portfolioMark: { ...input.portfolioMark, mic: 'XNAS' } })).intelligence)
       .toMatchObject({ recommendation: 'WAIT', portfolioPricing: null, sizing: { status: 'WITHHELD' } })
     expect(getQuote.mock.calls.map(([symbol]) => symbol)).toEqual(['AAPL', 'AAPL'])

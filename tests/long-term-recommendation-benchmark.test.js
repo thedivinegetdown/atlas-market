@@ -22,19 +22,18 @@ describe('long-term forward price evidence', () => {
     }
     const result = summarizeLongTermForwardPrices(review, [saved(30, 99, null), saved(28, 110, 205), saved(29, 200, 220, 'other-id'),
       saved(27, 98, 203), null])
-    expect(result).toMatchObject({ status: 'SAMPLED', targetCount: 2, comparisonCount: 1, excludedCount: 3,
+    expect(result).toMatchObject({ status: 'SAMPLED', targetCount: 2, comparisonCount: 0, excludedCount: 3,
       latest: { asOf: '2026-11-30T15:00:00Z', relativeReturnPoints: null } })
-    expect(result.latest.targetReturnPercent).toBeCloseTo(-1)
-    expect(result.sampledDrawdownPercent).toBeCloseTo(-10)
-    expect(result.waitComparison).toMatchObject({ basis: 'PRICE_ONLY', asOf: '2026-11-30T15:00:00Z', cashReturnPercent: 0 })
-    expect(result.waitComparison.investmentMinusCashPoints).toBeCloseTo(-1)
+    expect(result.latest.targetReturnPercent).toBeNull()
+    expect(result.sampledDrawdownPercent).toBeNull()
+    expect(result.waitComparison).toBeNull()
     const duplicate = summarizeLongTermForwardPrices(review, [saved(30, 99, 209), saved(30, 111, 210)])
     expect(duplicate).toMatchObject({ status: 'INSUFFICIENT_OBSERVATIONS', excludedCount: 2, waitComparison: null })
     const sameTarget=saved(30,110,210),differentBenchmarkTime=saved(30,110,210)
     differentBenchmarkTime.payload.observation.marks.benchmark.asOf='2026-11-30T14:59:55Z'
     const ambiguous=summarizeLongTermForwardPrices(review,[sameTarget,differentBenchmarkTime])
     expect(ambiguous).toMatchObject({status:'SAMPLED',targetCount:1,comparisonCount:0,latest:{benchmarkReturnPercent:null,relativeReturnPoints:null}})
-    expect(ambiguous.latest.targetReturnPercent).toBeCloseTo(10)
+    expect(ambiguous.latest.targetReturnPercent).toBeNull()
     const buyReview = { ...review, payload: { ...review.payload, evidence: { ...evidence, decision: { recommendation: 'BUY' } } } }
     expect(summarizeLongTermForwardPrices(buyReview, [saved(30, 110, null)])).toMatchObject({ status: 'SAMPLED', waitComparison: null })
     const unrelated = summarizeLongTermForwardPrices(review, [saved(30, 110, null, 'other-id')])
@@ -46,9 +45,8 @@ describe('long-term forward price evidence', () => {
     const result = buildLongTermForwardObservation({ evidence, targetMark, benchmarkMark, observedAt: now })
     expect(result).toMatchObject({ status: 'COMPARISON_AVAILABLE', classification: 'PRICE_ONLY_QUOTE_COMPARISON', decisionAction: 'WAIT',
       boundaries: { actualOwnerInvestment: false, simulatedFill: false, dividendsIncluded: false, corporateActionsIncluded: false, liveBrokerExecution: 'NEVER' } })
-    expect(result.targetReturnPercent).toBeCloseTo(10)
-    expect(result.benchmarkReturnPercent).toBeCloseTo(5)
-    expect(result.relativeReturnPoints).toBeCloseTo(5)
+    expect(result).toMatchObject({ priceComparability: 'TARGET_BASIS_UNVERIFIED', targetReturnPercent: null,
+      benchmarkReturnPercent: null, relativeReturnPoints: null, marks: { target: targetMark, benchmark: benchmarkMark } })
     expect(JSON.stringify(evidence)).toBe(before)
   })
 
@@ -69,7 +67,7 @@ describe('long-term forward price evidence', () => {
     const observation = saved(corporateActions)
     const summary = summarizeLongTermForwardPrices(review, [observation])
     const [sample] = summary.samples
-    expect(sample.targetReturnPercent).toBeCloseTo(-45)
+    expect(sample.targetReturnPercent).toBeCloseTo(10)
     expect(sample.performance.target.priceReturnPercent).toBeCloseTo(10)
     expect(sample.performance.target.totalReturnPercent).toBeCloseTo(12)
     expect(sample.performance.benchmark).toBeNull()
@@ -91,8 +89,7 @@ describe('long-term forward price evidence', () => {
       { ...corporateActions.events[1], availableAt: '2026-12-01T12:00:00Z' }] }
     const lateSummary = summarizeLongTermForwardPrices(review, [saved(lateEvidence)])
     expect(lateSummary.samples[0].performance).toBeNull()
-    expect(lateSummary.waitComparison.basis).toBe('PRICE_ONLY')
-    expect(lateSummary.waitComparison.investmentMinusCashPoints).toBeCloseTo(-45)
+    expect(lateSummary.waitComparison).toBeNull()
     expect(observation.payload.observation.performance.target.totalReturnPercent).toBe(999)
   })
 
@@ -121,7 +118,7 @@ describe('long-term forward price evidence', () => {
     const latest = { ...targetMark, value: 54 }
     const latestRow = saved(latest, benchmarkMark, [split, distribution], [{ ...distribution, id: 'vti-cash', value: 2 }])
     const summary = summarizeLongTermForwardPrices(review, [latestRow, saved(first, null, [])])
-    expect(summary.sampledDrawdownPercent).toBeCloseTo(-55)
+    expect(summary.sampledDrawdownPercent).toBeCloseTo(-10)
     expect(summary.cashInclusive.targetReturnPercent).toBeCloseTo(10)
     expect(summary.cashInclusive.benchmarkReturnPercent).toBeCloseTo(6)
     expect(summary.cashInclusive.relativeReturnPoints).toBeCloseTo(4)

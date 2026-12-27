@@ -59,7 +59,7 @@ export function useWatchlist({
   const [isPacing, setIsPacing] = useState(Boolean(Number(initialNextRefreshAt)))
   const autoLoadStarted = useRef(false)
 
-  const fetchQuotes = useCallback(async (group = selectedGroup) => {
+  const fetchQuotes = useCallback(async (group = selectedGroup, refresh = false) => {
     const normalizedGroup = normalizeWatchlistGroup(group)
     if (!normalizedGroup) return []
     if (Date.now() < nextRefreshAt) {
@@ -73,9 +73,10 @@ export function useWatchlist({
     setError(null)
 
     try {
-      const response = await workspaceApiClient.getWatchlist(normalizedGroup)
+      const response = await workspaceApiClient.getWatchlist(normalizedGroup, { refresh })
+      if (response.acquisition?.mode === 'PASSIVE') return []
       const nextGroupQuotes = response.quotes ?? []
-      const pacedUntil = Number(response.acquisition?.requestedCredits) > 0 ? reservedUntil : nextRefreshAt
+      const pacedUntil = (response.acquisition?.plannedSymbols?.length ?? 0) > 0 ? reservedUntil : nextRefreshAt
       if (pacedUntil > nextRefreshAt) {
         setNextRefreshAt(pacedUntil)
         setIsPacing(true)
@@ -162,6 +163,6 @@ export function useWatchlist({
     isPacing,
     nextRefreshAt,
     error,
-    refresh: () => fetchQuotes(selectedGroup),
+    refresh: () => fetchQuotes(selectedGroup, true),
   }
 }

@@ -43,7 +43,8 @@ describe('Part 11A Netlify workspace API', () => {
         quotes: expect.any(Array),
       },
     })
-    expect(response.json.data.quotes.length).toBeGreaterThan(0)
+    expect(response.json.data.quotes).toEqual([])
+    expect(response.json.data.securities.length).toBeGreaterThan(0)
   })
 
   it('returns the safe provider cause for a mock-only Watchlist fallback', async () => {

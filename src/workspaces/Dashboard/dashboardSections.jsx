@@ -15,7 +15,9 @@ import { MarketDataStatus } from '../../components/MarketDataStatus.jsx'
 import { VtiIssuerExposure } from '../../components/VtiIssuerExposure.jsx'
 import { workspaceApiClient } from '../../api/workspaceApiClient.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
-import { InvestmentOpportunityBriefing } from '../../components/InvestmentOpportunityBriefing.jsx'
+import { InvestmentOpportunityBriefingView } from '../../components/InvestmentOpportunityBriefing.jsx'
+import { researchCandidateFreshness } from '../../../lib/discovery/investmentOpportunityBriefing.js'
+import { useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
 import { broadScreenPageSize, nextBroadScreenOffset, useMarketSession } from '../../state/marketSessionState.js'
 
 function display(value) { return String(value ?? 'UNKNOWN').replaceAll('_', ' ') }
@@ -183,13 +185,16 @@ function InvestmentResearchScreen({ result }) {
       .map((deadline) => setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, deadline - checkedAt + 1)))
     return () => timers.forEach(clearTimeout)
   }, [broad, result])
-  const current = (candidate) => !broad || (result.snapshot?.status === 'DATED' && Date.parse(candidate.expiresAt) > Math.max(now, Date.parse(result.generatedAt) || 0))
+  const status = candidate => researchCandidateFreshness(candidate, result, Math.max(now, Date.parse(result.generatedAt) || 0))
+  const current = candidate => status(candidate) === 'CURRENT'
   const ranked = (candidate) => current(candidate) && Number.isFinite(candidate.score)
   const comparisonGroup = (candidate) => `${candidate.comparisonIndustry ?? ''}:${candidate.cashExpenditureBasis ?? ''}`
   const candidates = broad ? [...result.candidates].sort((a, b) => Number(ranked(b)) - Number(ranked(a))
     || (ranked(a) && ranked(b) ? comparisonGroup(a).localeCompare(comparisonGroup(b)) || b.score - a.score : 0) || a.sourceRank - b.sourceRank) : result.candidates
   const qualified = candidates.filter((candidate) => current(candidate) && candidate.stage === 'RESEARCH_QUALIFIED').length
-  const expired = broad ? candidates.filter((candidate) => !current(candidate)).length : 0
+  const expired = candidates.filter(candidate => status(candidate) === 'EXPIRED').length
+  const unavailable = candidates.filter(candidate => status(candidate) === 'UNAVAILABLE').length
+  const pending = candidates.filter(candidate => status(candidate) === 'PENDING_TIMESTAMP_ALIGNMENT').length
   return <section aria-label="Investment research screening">
     {broad ? <><p>Market-cap membership as of <time dateTime={result.snapshot.asOf}>{result.snapshot.asOf}</time> · <a href={result.snapshot.sourceUrl}>Ranking source</a> · <a href={result.snapshot.identitySourceUrl}>SEC identity source</a>.</p>
       <p>{result.snapshot.coverage}</p><p>Financial ranking within the same SEC industry group and cash-expenditure definition. Four equal criteria: positive operating margin, positive free cash flow margin, positive annual revenue growth, and debt/equity between 0 and 2. These are initial research criteria.</p>
@@ -197,19 +202,19 @@ function InvestmentResearchScreen({ result }) {
     <p role="status">{candidates.length} of {result.universeSize} {broad ? 'snapshot candidates' : 'registered securities'} screened · {qualified} research-qualified at screening.
       {result.status === 'PROVIDER_PAUSED' ? ' SEC requests paused after a rate limit or timeout.' : ''}
       {result.pausedSymbol ? ` Resume at ${result.pausedSymbol}.` : ''}</p>
-    {broad ? <><p>{candidates.filter(({ retrievedAt }) => retrievedAt).length} with identity-bound SEC evidence · {candidates.length - qualified - expired} unqualified · {expired} expired · {Math.max(0, result.universeSize - candidates.length)} remaining.</p>
+    {broad ? <><p>{candidates.filter(({ retrievedAt }) => retrievedAt).length} with identity-bound SEC evidence · {candidates.length - qualified - expired - unavailable - pending} unqualified · {expired} expired · {unavailable} unavailable{pending ? ` · ${pending} awaiting timestamp alignment` : ''} · {Math.max(0, result.universeSize - candidates.length)} remaining.</p>
       {result.providerBudget ? <p>Latest page: {result.providerBudget.cacheHits} cached results · up to {result.providerBudget.maxSecRequests} SEC requests · {result.providerBudget.quoteRequests} quote requests.</p> : null}</> : null}
     <ul>{candidates.map((candidate) => {
       const { symbol, issuer, stage, quality, reasons, asOf, sourceUrl, fund, suitability, sourceRank, riskSignals, researchRoute } = candidate
       const route = researchRoute ?? (!broad ? `/research/${symbol}` : null)
       return <li key={symbol}>
       <strong>{symbol} · {issuer}</strong>
-      <p>{current(candidate) ? display(stage) : 'Evidence expired'} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
+      <p>{current(candidate) ? display(stage) : status(candidate) === 'EXPIRED' ? 'Evidence expired' : status(candidate) === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment' : 'Evidence unavailable'} · {suitability.label}{asOf ? <> · evidence as of <time dateTime={asOf}>{asOf}</time></> : null}.</p>
       {broad ? <p>Snapshot size rank {sourceRank} · {ranked(candidate) ? `${candidate.score}/4 financial criteria met` : 'Financial ranking unavailable'}.</p> : null}
       {broad && candidate.comparisonIndustry && candidate.cashExpenditureBasis ? <p>SEC industry group {candidate.comparisonIndustry} · Cash expenditure basis: {candidate.cashExpenditureBasis === 'PRODUCTIVE_ASSET_CASH_PURCHASES' ? 'productive assets, including software and intangible assets' : 'property, plant and equipment'}.</p> : null}
       {broad && ranked(candidate) && riskSignals.length ? <p>Financial concerns: {riskSignals.map(display).join(', ')}.</p> : null}
       {suitability.companyDecisionModel ? <p>{current(candidate) && candidate.valuationStatus === 'VALUATION_QUALIFIED' ? 'Existing valuation model qualified for research.' : 'Valuation model available in Research.'}</p> : null}
-      {current(candidate) && quality !== 'NOT_ASSESSED' ? <p>{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
+      {quality !== 'NOT_ASSESSED' ? <p>{!current(candidate) ? 'At screening: ' : ''}{display(quality)} for profitability, cash flow, revenue growth and leverage.</p> : null}
       {broad && candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time> · {display(candidate.freshness)}.</p> : null}
       {!broad && candidate.expiresAt !== undefined ? <p>{Date.parse(candidate.expiresAt) > now ? <>Source evidence current through <time>{candidate.expiresAt}</time>.</> : 'Filed-period research remains visible. Current source evidence is unavailable or expired.'}</p> : null}
       <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current(candidate)} />
@@ -316,7 +321,7 @@ function DiscoveryChangeNotifications({ durable, identityKey }) {
   </section>
 }
 
-function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable, identityKey }) {
+function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable, identityKey, briefing }) {
   const [now, setNow] = useState(Date.now)
   const [budget, setBudget] = useState(DISCOVERY_CYCLE_SEC_BUDGET)
   const [frequency, setFrequency] = useState('')
@@ -344,12 +349,12 @@ function DiscoveryCyclePanel({ controller, cycle, progress, disabled, durable, i
     {running || paused ? <button type="button" disabled={durable?.busy} onClick={controller.cancel}>Cancel discovery</button> : null}
     <p role="status">{display(cycle.status)} · {summary.screened} of {DISCOVERY_CYCLE_TARGETS.length} securities screened · {summary.broadScreened} of 100 broad-market companies.</p>
     <progress value={summary.screened} max={DISCOVERY_CYCLE_TARGETS.length} aria-label="Discovery progress" />
-    <p>{summary.researchQualified} research-qualified · {summary.valuationQualified} valuation-qualified · {summary.additionalEvidence} requiring additional evidence or specialized review · {summary.expiredOrUnavailable} expired or unavailable.</p>
+    <p>{briefing.qualified} research-qualified · {briefing.valuationQualified} valuation-qualified · {briefing.needsEvidence} requiring further evidence · {briefing.expired} expired · {briefing.unavailable} unavailable.</p>
     <p>SEC request allowance reserved: {cycle.reservedSec}/{durable?.server.run?.maxSecRequests ?? DISCOVERY_CYCLE_SEC_BUDGET}. Reported acquisition ceiling: {cycle.reportedSecCeiling}. Quote requests: 0.</p>
     {cycle.notice ? <p>{cycle.notice}</p> : null}
     {cooling ? <p>Resume after <time>{new Date(cycle.retryAt).toISOString()}</time>.</p> : null}
-    {summary.groupLeaders.length ? <details><summary>Highest-ranked research candidates within comparable groups</summary><ul>
-      {summary.groupLeaders.map(candidate => <li key={candidate.symbol}>{candidate.symbol} · {candidate.score}/4 · industry {candidate.comparisonIndustry} · <LinkOrAnchor to={candidate.researchRoute}>Research</LinkOrAnchor></li>)}
+    {briefing.leaders.length ? <details><summary>Highest-ranked research candidates within comparable groups</summary><ul>
+      {briefing.leaders.map(({ candidate }) => <li key={candidate.symbol}>{candidate.symbol} · {candidate.score}/4 · industry {candidate.comparisonIndustry} · <LinkOrAnchor to={candidate.researchRoute}>Research</LinkOrAnchor></li>)}
     </ul><p>Ranking compares financial screening criteria within an industry and expenditure basis. A research ranking does not imply attractive valuation or purchase eligibility.</p></details> : null}
     {summary.changes.length ? <details open><summary>Material financial changes in newer reporting periods</summary><ul>{summary.changes.map(change => <li key={`${change.symbol}:${change.metric}:${change.current.end}`}>
       {change.symbol} · {change.metric} changed from {change.previous.value.toFixed(2)} to {change.current.value.toFixed(2)} {change.current.unit} · <a href={change.previous.sourceUrl}>Earlier filing</a> · <a href={change.current.sourceUrl}>Newer filing</a>
@@ -433,7 +438,7 @@ export function LongTermOpportunityPanel({ state } = {}) {
     setLiveState({ isLoading: false, discovery: null, error: null })
   }
   async function evaluatePrices() {
-    if (researchInFlight.current || !durableRun?.cycle?.results) return
+    if (researchInFlight.current || !durableRun?.cycle?.results || !briefing.eligibleCount) return
     researchInFlight.current = true
     const identityKey = marketSession?.identityKey
     setQuoteReview(previous => ({ ...(previous?.identityKey === identityKey ? previous : null), identityKey, loading: true, error: null }))
@@ -496,21 +501,28 @@ export function LongTermOpportunityPanel({ state } = {}) {
   }
   const discovery = resolved.discovery
   const now = Math.max(useOpportunityClock(discovery), resolved.receivedAt ?? 0)
+  const briefing = useInvestmentOpportunityBriefing({
+    results: durableMode ? durableRun?.cycle?.results ?? {} : briefingResults,
+    changes: durableMode ? durableRun?.cycle?.changes ?? [] : [...screen.changes, ...cycle.changes],
+    discovery, evaluatedQuotes: activeQuoteReview?.quotes,
+    receivedAt: Math.max(screen.receivedAt, durableRun?.cycle?.updatedAt ?? cycle.updatedAt ?? 0, resolved.receivedAt ?? 0, activeQuoteReview?.receivedAt ?? 0),
+  })
+  const quoteAccounting = activeQuoteReview?.accounting
   return <WorkspacePanel id="long-term-opportunity-research" title="Long-term Opportunity Research" subtitle="Owner-triggered · server-owned evidence · read-only">
     {!state && durableMode ? <>
-      <button type="button" onClick={evaluatePrices} disabled={!durableRun?.cycle?.results || activeQuoteReview?.loading || resolved.isLoading || screen.loading}>
+      <button type="button" onClick={evaluatePrices} disabled={!briefing.eligibleCount || activeQuoteReview?.loading || resolved.isLoading || screen.loading}>
         {activeQuoteReview?.loading ? 'Evaluating current prices…' : 'Evaluate long-term opportunities'}
       </button>
-      <p>Compares up to five qualified valuations using retained financial evidence. Uses up to five quote credits.</p>
+      <p>{briefing.eligibleCount} eligible for current price comparison. {briefing.eligibleCount ? 'Evaluates up to five companies using at most five quote credits.' : 'Review retained Research. Current financial verification and a supported valuation are required before evaluating prices.'}</p>
       {activeQuoteReview?.error ? <p role="alert">{activeQuoteReview.error}</p> : null}
       {activeQuoteReview?.evaluated ? <p role="status">{activeQuoteReview.evaluated.length === 0 ? 'No current qualified valuation evidence is available.'
-        : `${activeQuoteReview.evaluated.join(', ')} evaluated · ${activeQuoteReview.requestedCredits} quote credits requested.`}
+        : `${activeQuoteReview.evaluated.join(', ')} selected for evaluation.`}
+        {quoteAccounting ? ` ${quoteAccounting.plannedSymbols.length} symbols planned · ${quoteAccounting.reservedCredits} credits reserved · ${quoteAccounting.submittedRequests} provider requests submitted · actual credits ${quoteAccounting.confirmedCredits ?? 'unconfirmed'}.` : null}
         {activeQuoteReview.issue === 'PROVIDER_PAUSED' ? ' The quote provider is rate-limiting requests.' : null}
         {activeQuoteReview.issue === 'SHARED_BUDGET_UNAVAILABLE' ? ' Shared quote capacity is unavailable or an evaluation is already in progress.' : null}
         {activeQuoteReview.issue === 'QUOTES_UNAVAILABLE' ? ' The quote provider could not supply current prices.' : null}</p> : null}
     </> : null}
-    <InvestmentOpportunityBriefing results={durableMode ? durableRun?.cycle?.results ?? {} : briefingResults} changes={durableMode ? durableRun?.cycle?.changes ?? [] : [...screen.changes, ...cycle.changes]} discovery={discovery}
-      evaluatedQuotes={activeQuoteReview?.quotes} receivedAt={Math.max(screen.receivedAt, durableRun?.cycle?.updatedAt ?? cycle.updatedAt ?? 0, resolved.receivedAt ?? 0, activeQuoteReview?.receivedAt ?? 0)} ResearchLink={LinkOrAnchor} />
+    <InvestmentOpportunityBriefingView briefing={briefing} discovery={discovery} ResearchLink={LinkOrAnchor} />
     {!state ? <details open><summary>Screen companies and ETFs</summary>
       <p>Review filings and fund disclosures without entering account details.</p>
       <label>Research universe <select value={screenUniverse} disabled={screen.loading || resolved.isLoading || retryAt != null} onChange={(event) => {
@@ -530,9 +542,9 @@ export function LongTermOpportunityPanel({ state } = {}) {
       {screen.notice ? <p role="status">{screen.notice}</p> : null}
       {screen.result ? <InvestmentResearchScreen result={screen.result} /> : null}
     </details> : null}
-    {!state && controller ? durableMode ? <DiscoveryCyclePanel durable={durable} identityKey={marketSession?.identityKey} cycle={durableRun ? { ...durableRun.cycle, status: durableRun.status.toUpperCase(), workerActive: false, inFlight: false } : EMPTY_CYCLE}
+    {!state && controller ? durableMode ? <DiscoveryCyclePanel briefing={briefing} durable={durable} identityKey={marketSession?.identityKey} cycle={durableRun ? { ...durableRun.cycle, status: durableRun.status.toUpperCase(), workerActive: false, inFlight: false } : EMPTY_CYCLE}
       controller={{ pause: () => durable.control('pause', { runId: durableRun.runId }), resume: () => durable.control('resume', { runId: durableRun.runId }), cancel: () => durable.control('cancel', { runId: durableRun.runId }) }} disabled={durable.busy} />
-      : <DiscoveryCyclePanel controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
+      : <DiscoveryCyclePanel briefing={briefing} controller={controller} cycle={cycle} progress={() => marketSession.readResearchScreenProgress()} disabled={screen.loading || resolved.isLoading || retryAt != null} /> : null}
     <p>Portfolio evaluation uses current market evidence and requires a current account snapshot for personalized proposals. <a href="/portfolio#contribution-planner">Explore hypothetical contributions</a>.</p>
     {!state ? <details><summary>Choose research symbols ({symbols.length} of {MAX_LONG_TERM_RESEARCH_SYMBOLS})</summary>
       <fieldset disabled={resolved.isLoading}><legend>Choose up to {MAX_LONG_TERM_RESEARCH_SYMBOLS} verified symbols</legend><ul>
@@ -659,7 +671,7 @@ export function DashboardSections({ summary }) {
       <DailyBriefingPanel state={dailyBriefingState} />
       <GovernedDiscoveryPanel />
       <GovernedObservationPanel />
-      <WorkspacePanel id="dashboard-summary" title="Portfolio Summary" subtitle="Executive overview">
+      <WorkspacePanel id="dashboard-summary" title="Dashboard Summary" subtitle="Executive overview">
         <div className="metric-grid">
           <MetricCard label="Account Value" value={summary.accountValue} />
           <MetricCard label="Risk Score" value={summary.riskScore} />
@@ -667,7 +679,7 @@ export function DashboardSections({ summary }) {
           <MetricCard label="System Health" value={summary.systemStatus} />
         </div>
       </WorkspacePanel>
-      <WorkspacePanel id="portfolio-summary" title="Portfolio Summary" subtitle="Paper account snapshot">
+      <WorkspacePanel id="portfolio-summary" title="Paper Portfolio Summary" subtitle="Paper account snapshot">
         <PortfolioSummaryPanel />
       </WorkspacePanel>
       <WorkspacePanel id="market-overview" title="Market Overview" subtitle="Selected market context">

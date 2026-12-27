@@ -7,7 +7,7 @@ import SymbolResearchWorkspace, { InvestmentResearchAnalysis, ResearchObservatio
 import { useMarketSession } from '../../state/marketSessionState.js'
 import { InvestmentScreenEvidence } from '../../components/InvestmentScreenEvidence.jsx'
 import { useInvestmentEvidenceClock, useInvestmentOpportunityBriefing } from '../../hooks/useInvestmentOpportunityBriefing.js'
-import { selectScreenedResearch } from '../../../lib/discovery/investmentOpportunityBriefing.js'
+import { retainedValuationEvidence, selectScreenedResearch } from '../../../lib/discovery/investmentOpportunityBriefing.js'
 import { useDurableDiscovery } from '../../hooks/useDurableDiscovery.js'
 import { ComparativeInvestmentResearch } from '../../components/ComparativeInvestmentResearch.jsx'
 import { getInvestmentAdvisoryIdentity } from '../../../lib/research/broadMarketUniverse.js'
@@ -28,6 +28,7 @@ function ScreeningResearchDetails({ symbol }) {
   const candidate = item?.candidate
   const freshnessStatus = item?.freshnessStatus ?? 'UNAVAILABLE'
   const current = freshnessStatus === 'CURRENT'
+  const historicalValuation = item?.previouslyQualified ? retainedValuationEvidence(candidate, now) : null
   return <WorkspacePage title={candidate ? `${symbol} · ${candidate.issuer}` : symbol} description="Financial screening research · read-only">
     <Link to="/dashboard">Return to opportunity discovery</Link>
     {' · '}<Link to={`/research?compare=${symbol}`}>Compare research candidates</Link>
@@ -38,7 +39,10 @@ function ScreeningResearchDetails({ symbol }) {
         {current && Number.isFinite(candidate.score) ? <p>{candidate.score}/4 initial financial criteria met in SEC industry group {candidate.comparisonIndustry}.</p> : null}
         <p>Cash expenditure basis: {candidate.cashExpenditureBasis === 'PRODUCTIVE_ASSET_CASH_PURCHASES' ? 'productive assets, including software and intangible assets' : 'property, plant and equipment'}.</p>
         {candidate.retrievedAt ? <p>SEC evidence retrieved <time dateTime={candidate.retrievedAt}>{candidate.retrievedAt}</time>.</p> : null}
-        <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current} />
+        {candidate.filingVerification ? <p>Filing {candidate.filingVerification.form} · filed {candidate.filingVerification.filed} · last verified in SEC submissions <time>{candidate.filingVerification.verifiedAt}</time>.</p>
+          : !candidate.fund ? <p>Separate filing recency check time was not recorded for this result.</p> : null}
+        <InvestmentScreenEvidence candidate={candidate} valuationCurrent={current} historicalValuation={historicalValuation} />
+        {freshnessStatus === 'EXPIRED' ? <p>Current verification expired <time>{candidate.expiresAt}</time>. A new SEC verification is required to establish current filing recency, including any newer or amended filing.</p> : null}
         {candidate.reasons.map((reason) => <p key={reason}>{reason}</p>)}
         <a href={candidate.sourceUrl}>Open annual SEC filing</a>
       </> : <p role="status">No retained financial screening evidence is available for this issuer.</p>}

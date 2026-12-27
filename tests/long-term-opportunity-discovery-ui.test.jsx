@@ -11,6 +11,7 @@ import { MarketSessionProvider } from '../src/state/MarketSessionProvider.jsx'
 import { broadScreenPageSize, nextBroadScreenOffset } from '../src/state/marketSessionState.js'
 import ResearchWorkspace from '../src/workspaces/Research/ResearchWorkspace.jsx'
 import { broadMarketSnapshotAt } from '../lib/research/broadMarketUniverse.js'
+import { getValuationAssumptions } from '../lib/research/valuationAssumptions.js'
 import { emptyDiscoveryCycle } from '../lib/discovery/investmentDiscoveryCycle.js'
 
 let root; let container
@@ -51,15 +52,15 @@ describe('Owner long-term opportunity presentation', () => {
   it('consolidates bounded screening evidence into the briefing without portfolio requests and removes expired leaders', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
-    const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/annual.htm'
+    const sourceUrl = 'https://www.sec.gov/Archives/edgar/data/320193/000032019326000100/annual.htm'
     const observation = { value: 18, unit: 'percent', start: '2025-10-01', end: '2026-09-30', sourceUrl }
-    const candidate = { symbol: 'AAPL', issuer: 'Apple Inc.', sourceRank: 1, stage: 'RESEARCH_QUALIFIED', freshness: 'FRESH',
+    const candidate = { symbol: 'AAPL', issuer: 'Apple Inc.', cik: '0000320193', sourceRank: 1, stage: 'RESEARCH_QUALIFIED', freshness: 'FRESH',
       retrievedAt: '2026-12-20T11:59:00Z', expiresAt: '2026-12-20T12:01:00Z', evidenceReusableUntil: '2026-12-20T12:01:00Z',
       score: 4, comparisonIndustry: '35', cashExpenditureBasis: 'PPE_CASH_PURCHASES', sourceUrl, asOf: '2026-09-30',
       quality: 'MEETS_INITIAL_CRITERIA', reasons: [], riskSignals: [], suitability: { label: 'Operating company', financialResearch: true, companyDecisionModel: true },
       researchRoute: '/research/AAPL', metrics: { operatingMargin: observation, revenueGrowth: { ...observation, value: 12 }, freeCashFlowMargin: { ...observation, value: 20 } },
       valuationStatus: 'VALUATION_QUALIFIED', valuationSummary: { range: { low: 100, base: 200, high: 300, unit: 'USD/share' },
-        sourceUrl, periodEnd: '2026-09-30', assumptionProfileVersion: 'reviewed-fixture', method: 'EQUITY_FREE_CASH_FLOW_APPROXIMATION' } }
+        sourceUrl, periodEnd: '2026-09-30', assumptionProfileVersion: getValuationAssumptions('AAPL').version, method: 'EQUITY_FREE_CASH_FLOW_APPROXIMATION' } }
     const screening = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 1,
       universeSize: 100, status: 'COMPLETE', generatedAt: '2026-12-20T12:00:00Z', snapshot: broadMarketSnapshotAt('2026-12-20T12:00:00Z'),
       candidates: [candidate], boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' } })
@@ -79,11 +80,11 @@ describe('Owner long-term opportunity presentation', () => {
     expect(briefing.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
     expect(briefing.querySelector('.investment-briefing-grid .investment-briefing-card')).not.toBeNull()
     act(() => vi.advanceTimersByTime(60_001))
-    expect(briefing.textContent).not.toContain('Bear $100.00')
+    expect(briefing.textContent).toContain('Historical model · bear $100.00')
     expect(briefing.textContent).toContain('0 research-qualified')
     expect(briefing.textContent).toContain('Previously qualified research (1) · current evidence expired')
     expect(briefing.textContent).toContain('Previously met 4/4 financial criteria.')
-    expect(briefing.textContent).toContain('Current ranks, valuation classifications and purchase terms require renewed qualifying evidence')
+    expect(briefing.textContent).toContain('Current ranks, price-relative comparisons and purchase terms require renewed qualifying evidence')
     expect(screening).toHaveBeenCalledOnce()
     expect(decisions).not.toHaveBeenCalled()
   })
@@ -174,7 +175,7 @@ describe('Owner long-term opportunity presentation', () => {
         expiresAt: '2026-12-20T18:00:00Z', evidenceReusableUntil: '2026-12-20T18:00:00Z', valuationStatus: 'VALUATION_QUALIFIED' }] }))
     await act(async () => view.querySelector('a[href="/"]').click())
     expect(view.textContent).toContain('PAUSED · 1 of 110 securities screened')
-    expect(view.textContent).toContain('1 research-qualified · 1 valuation-qualified')
+    expect(view.textContent).toContain('0 research-qualified · 0 valuation-qualified')
     expect(button('Resume discovery').disabled).toBe(true)
     await act(async () => button('Cancel discovery').click())
     expect(view.textContent).toContain('CANCELLED · 1 of 110 securities screened')
@@ -243,12 +244,12 @@ describe('Owner long-term opportunity presentation', () => {
   it('selects the dated broad universe, orders comparable candidates, and withdraws expired rankings', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
-    const example = { issuer: 'Fixture issuer', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
+    const example = { issuer: 'Fixture issuer', retrievedAt: '2026-12-20T11:59:00Z', freshness: 'FRESH', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
       comparisonIndustry: '73', cashExpenditureBasis: 'PPE_CASH_PURCHASES',
       sourceUrl: 'https://www.sec.gov/Archives/fixture', suitability: { label: 'Operating company' }, riskSignals: [], expiresAt: '2026-12-20T12:01:00Z' }
     const screen = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 2,
-      universeSize: 100, generatedAt: '2026-12-20T12:00:00Z', status: 'COMPLETE', snapshot: { asOf: '2026-12-16', status: 'DATED',
-        sourceUrl: 'https://www.marketcapleague.com/', identitySourceUrl: 'https://www.sec.gov/files/company_tickers_exchange.json', coverage: 'Limited source coverage.' },
+      universeSize: 100, generatedAt: '2026-12-20T12:00:00Z', status: 'COMPLETE', snapshot: broadMarketSnapshotAt('2026-12-20T12:00:00Z'),
+      boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' },
       candidates: [{ ...example, symbol: 'AAPL', sourceRank: 1, score: 2, researchRoute: '/research/AAPL' }, { ...example, symbol: 'GOOGL', sourceRank: 2, score: 4 }] })
     const view = render(<LongTermOpportunityPanel />)
     const select = view.querySelector('select')
@@ -269,13 +270,13 @@ describe('Owner long-term opportunity presentation', () => {
   it('shows differing cash-expenditure bases and missing current quarter evidence without comparing the scores across groups', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
-    const common = { issuer: 'Fixture issuer', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
+    const common = { issuer: 'Fixture issuer', retrievedAt: '2026-12-20T11:59:00Z', freshness: 'FRESH', stage: 'RESEARCH_QUALIFIED', quality: 'MEETS_INITIAL_CRITERIA', reasons: [],
       sourceUrl: 'https://www.sec.gov/Archives/fixture', suitability: { label: 'Operating company' }, riskSignals: [],
       comparisonIndustry: '73', expiresAt: '2026-12-20T13:00:00Z' }
-    const snapshot = { asOf: '2026-12-16', status: 'DATED', sourceUrl: 'https://www.marketcapleague.com/',
-      identitySourceUrl: 'https://www.sec.gov/files/company_tickers_exchange.json', coverage: 'Limited source coverage.' }
+    const snapshot = broadMarketSnapshotAt('2026-12-20T12:00:00Z')
     vi.spyOn(workspaceApiClient, 'screenInvestmentResearch').mockResolvedValue({ universe: 'top100', offset: 0, nextOffset: 2,
       universeSize: 100, generatedAt: '2026-12-20T12:00:00Z', status: 'COMPLETE', snapshot,
+      boundaries: { researchOnly: true, recommendationAuthority: false, governedTradingAuthority: false, liveBrokerExecution: 'NEVER' },
       candidates: [{ ...common, symbol: 'GOOGL', score: 4, sourceRank: 2, cashExpenditureBasis: 'PRODUCTIVE_ASSET_CASH_PURCHASES',
         cashFlowEvidence: { quarterly: { freeCashFlow: null }, yearToDate: { freeCashFlow: { value: -10, start: '2026-01-01', end: '2026-09-30', sourceUrl: common.sourceUrl, concept: 'AtlasFreeCashFlow' } } } },
       { ...common, symbol: 'MSFT', score: 2, sourceRank: 3, cashExpenditureBasis: 'PPE_CASH_PURCHASES' }] })
@@ -311,13 +312,13 @@ describe('Owner long-term opportunity presentation', () => {
     await act(async () => { button.click(); button.click() })
     expect(screen).toHaveBeenCalledExactlyOnceWith(0)
     const result = view.querySelector('[aria-label="Investment research screening"]')
-    expect(result.textContent).toContain('RESEARCH QUALIFIED')
+    expect(result.textContent).toContain('Evidence unavailable')
     expect(result.textContent).toContain('MEETS INITIAL CRITERIA')
     expect(result.textContent).not.toContain('proposed')
     expect(result.querySelector('a[href="/research/AAPL"]')).not.toBeNull()
     await act(async () => button.click())
     expect(screen).toHaveBeenLastCalledWith(2)
-    expect(result.textContent).toContain('2 of 13 registered securities screened · 2 research-qualified at screening')
+    expect(result.textContent).toContain('2 of 13 registered securities screened · 0 research-qualified at screening')
     expect(result.textContent).toContain('SEC requests paused after a rate limit or timeout. Resume at NVDA.')
     expect(button.disabled).toBe(true)
     expect(portfolioEvaluationButton(view).disabled).toBe(true)

@@ -54,6 +54,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
   const [totalContributionsUsd, setTotalContributionsUsd] = useState(snapshot?.totalContributionsUsd == null ? '' : String(snapshot.totalContributionsUsd))
   const [fractionalSymbols, setFractionalSymbols] = useState(snapshot?.fractionalPlanningSymbols?.join(', ') ?? '')
   const [vtiTarget, setVtiTarget] = useState(snapshot?.vtiTargetAllocationPercent == null ? '' : String(snapshot.vtiTargetAllocationPercent))
+  const [combinedLimit, setCombinedLimit] = useState(snapshot?.combinedIssuerLimitPercent ?? '')
   const [holdings, setHoldings] = useState(() => snapshot?.holdings?.map((holding) => ({ symbol: holding.symbol, quantity: String(holding.quantity),
     averageCostUsd: holding.averageCostUsd == null ? '' : String(holding.averageCostUsd) })) ?? [])
   const [validationError, setValidationError] = useState(null)
@@ -65,6 +66,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
       totalContributionsUsd: totalContributionsUsd === '' ? null : totalContributionsUsd,
       fractionalPlanningSymbols: decisionDomain === 'LONG_TERM_INVESTMENT' ? fractionalSymbols.split(',').map((symbol) => symbol.trim()).filter(Boolean) : [],
       vtiTargetAllocationPercent: decisionDomain === 'LONG_TERM_INVESTMENT' && vtiTarget.trim() ? vtiTarget.trim() : null,
+      combinedIssuerLimitPercent: decisionDomain === 'LONG_TERM_INVESTMENT' ? String(combinedLimit).trim() : null,
       holdings: holdings.filter((holding) => holding.symbol || holding.quantity || holding.averageCostUsd) })
     if (!normalized.ok) {
       setValidationError(normalized.code.replaceAll('_', ' '))
@@ -91,6 +93,10 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
         <input value={vtiTarget} onChange={(event) => setVtiTarget(event.target.value)} inputMode="decimal" placeholder="Optional" />
         <small>Enter the share of your Roth IRA you want to hold in VTI, from 0 to 100.</small>
       </label> : null}
+      {decisionDomain === 'LONG_TERM_INVESTMENT' ? <label>Combined issuer exposure limit (%)
+        <input value={combinedLimit} onChange={(event) => setCombinedLimit(event.target.value)} inputMode="decimal" placeholder="Optional" />
+        <small>Set an optional limit for direct and disclosed indirect exposure to one company. Incomplete ETF holdings may prevent verifying the limit.</small>
+      </label> : null}
       <div className="owner-holdings" aria-label="Owner-reported holdings">
         <div><strong>Holdings</strong><button type="button" onClick={() => setHoldings((current) => [...current, { symbol: '', quantity: '', averageCostUsd: '' }])}>Add holding</button></div>
         {holdings.map((holding, index) => <div className="owner-holding-row" key={`${index}-${holding.symbol}`}>
@@ -108,6 +114,7 @@ export function OwnerPortfolioInputPanel({ decisionDomain, state }) {
       <p>{workflow.accountReference} · as of {reviewedSnapshot.asOfDate} · cash {reviewedSnapshot.cashUsd == null ? 'not provided' : `$${reviewedSnapshot.cashUsd}`} · contributions {reviewedSnapshot.totalContributionsUsd == null ? 'not provided' : `$${reviewedSnapshot.totalContributionsUsd}`} · {reviewedSnapshot.holdings.length} holdings.</p>
       {reviewedSnapshot.fractionalPlanningSymbols ? <p>Fractional-share planning symbols: {reviewedSnapshot.fractionalPlanningSymbols.join(', ') || 'none confirmed'}.</p> : null}
       {reviewedSnapshot.vtiTargetAllocationPercent != null ? <p>VTI target allocation: {reviewedSnapshot.vtiTargetAllocationPercent}%.</p> : null}
+      {reviewedSnapshot.combinedIssuerLimitPercent != null ? <p>Combined issuer exposure limit {reviewedSnapshot.combinedIssuerLimitPercent}%.</p> : null}
       <p>This saves an immutable Owner-reported snapshot. It does not contact Fidelity, value positions, create a recommendation, or authorize a trade.</p>
       <div><button type="button" disabled={state.saving} onClick={async () => {
         try { await state.save(reviewedSnapshot); setReviewedSnapshot(null) } catch { setReviewedSnapshot(null) }

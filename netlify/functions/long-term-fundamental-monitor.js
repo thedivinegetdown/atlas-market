@@ -76,7 +76,7 @@ export function createLongTermHoldingMonitor({ fundamentalService = createFundam
         const valuation = buildValuationAnalysis({ packet, assumptions })
         monitoring = buildCompanyValuationMonitor({ ...input, packet, valuation, generatedAt: clock() })
         if (monitoring.quoteRequired) {
-          const quote = await quotes.getQuote(symbol, { providerIdentity })
+          const quote = await quotes.getQuote(symbol, { providerIdentity, strictResearchQuote: true })
           monitoring = buildCompanyValuationMonitor({ ...input, packet, valuation, quote: quote ?? null, generatedAt: clock() })
         }
       }

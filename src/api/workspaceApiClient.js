@@ -171,7 +171,10 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
       })
       return response.investmentResearchAdvisory
     },
-    getWatchlist(group = 'core') {
+    getWatchlist(group = 'core', { refresh = false } = {}) {
+      if (refresh) return request('watchlist-refresh', {}, 'Unable to refresh Watchlist prices', {
+        method: 'POST', body: { organizationId: 'org-atlas-local', group },
+      })
       return request('watchlist', { group }, 'Unable to load watchlist')
     },
 
@@ -329,10 +332,10 @@ export function createWorkspaceApiClient({ fetchImpl, accessTokenProvider = read
         body: { organizationId: 'org-atlas-local', operation, ...parameters } })
     },
 
-    saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols, vtiTargetAllocationPercent }) {
+    saveInvestmentAccountContext({ decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols, vtiTargetAllocationPercent, combinedIssuerLimitPercent }) {
       return request('investment-account-contexts', {}, 'Unable to save investment account context', { method: 'POST',
         body: { organizationId: 'org-atlas-local', decisionDomain, asOfDate, cashUsd, totalContributionsUsd, holdings, fractionalPlanningSymbols,
-          vtiTargetAllocationPercent, reviewConfirmed: true } })
+          vtiTargetAllocationPercent, combinedIssuerLimitPercent, reviewConfirmed: true } })
     },
 
     getStrategySuitability(symbol, timeframe = '1D') {
