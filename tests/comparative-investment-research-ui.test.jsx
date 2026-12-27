@@ -49,13 +49,18 @@ describe('comparative research Owner presentation', () => {
     vi.setSystemTime(new Date(NOW))
     const base = results.top100.candidates[0].valuationSummary.range.base
     const quote = { symbol: 'AAPL', price: base * 0.7, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
-      provenance: { provider: 'fixture', dataStatus: 'LIVE', observedAt: NOW, fallbackUsed: false } }
+      provenance: { provider: 'fixture', dataStatus: 'LIVE', observedAt: NOW, sourceObservedAt: NOW, receivedAt: NOW,
+        sourceTimestampStatus: 'VALID', fallbackUsed: false, mock: false, delayed: false } }
     const snapshot = { quotes: [quote] }
     const context = { readWatchlist: () => snapshot, readComparisonDisclosures: () => ({}) }
     const screenRequest = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch')
     const accounts = vi.spyOn(workspaceApiClient, 'getInvestmentAccountContext')
     await render(<MarketSessionContext.Provider value={context}><InvestmentOpportunityBriefing results={results} ResearchLink={ResearchLink} /></MarketSessionContext.Provider>)
     const panel = container.querySelector('[aria-label="Comparative investment research"]')
+    const shortlist = container.querySelector('[aria-label="Long-term investment shortlist"]')
+    expect(shortlist.textContent).toContain('Attractive valuation (1)')
+    expect(shortlist.textContent).toContain('Base margin of safety 30%')
+    expect(shortlist.querySelector('a[href="/portfolio#contribution-planner"]')).toBeTruthy()
     expect(panel.querySelectorAll('.investment-briefing-card')).toHaveLength(2)
     expect(panel.textContent).toContain('The selected peers have equal initial financial priority')
     expect(panel.textContent).toContain('Potential undervaluation')
@@ -71,6 +76,8 @@ describe('comparative research Owner presentation', () => {
     await act(async () => vi.advanceTimersByTime(91_000))
     expect(panel.textContent).not.toContain('Potential undervaluation')
     expect(panel.textContent).toContain('Price-relative conclusions withheld')
+    expect(shortlist.textContent).not.toContain('Attractive valuation (1)')
+    expect(shortlist.textContent).toContain('Dated price comparisons')
     expect(screenRequest).not.toHaveBeenCalled()
     expect(accounts).not.toHaveBeenCalled()
   })
@@ -84,7 +91,10 @@ describe('comparative research Owner presentation', () => {
     const results = { top100: { ...pages[0], candidates: pages.flatMap(page => page.candidates) } }
     vi.useFakeTimers()
     vi.setSystemTime(new Date(now))
-    const context = { readWatchlist: () => ({ quotes: [] }), readComparisonDisclosures: () => ({}) }
+    const appliedValue = results.top100.candidates[0].valuationSummary.range.base
+    const quotes = [{ symbol: 'AMAT', price: appliedValue * .8, instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
+      provenance: { dataStatus: 'LIVE', provider: 'fixture', observedAt: now, mock: false, delayed: false, fallbackUsed: false } }]
+    const context = { readWatchlist: () => ({ quotes }), readComparisonDisclosures: () => ({}) }
     const quoteRequest = vi.spyOn(workspaceApiClient, 'screenInvestmentResearch')
     await render(<MarketSessionContext.Provider value={context}><InvestmentOpportunityBriefing results={results} ResearchLink={ResearchLink} /></MarketSessionContext.Provider>)
     expect(container.textContent).toContain('2 valuation-qualified')
@@ -92,6 +102,10 @@ describe('comparative research Owner presentation', () => {
     expect(container.textContent).toContain('Terminal value contribution')
     expect(container.textContent).toContain('Conditional 25%')
     expect(container.textContent).toContain('Price-relative')
+    const shortlist = container.querySelector('[aria-label="Long-term investment shortlist"]')
+    expect(shortlist.textContent).toContain('Approaching attractive valuation (1)')
+    expect(shortlist.textContent).toContain('Decline to entry 6.25%')
+    expect(shortlist.textContent).toContain('No candidate in the current shortlist qualifies as attractive')
     expect(container.querySelector('a[href="/research/AMAT?view=financial-screen"]')).toBeTruthy()
     expect(quoteRequest).not.toHaveBeenCalled()
     const candidate = pages[0].candidates[0]

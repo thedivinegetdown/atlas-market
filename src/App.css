@@ -2267,7 +2267,36 @@ tr:last-child td {
 .contribution-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 360px) {
-  html:has(.contribution-planner),
-  body:has(.contribution-planner),
-  #root:has(.contribution-planner) { min-width: 0; }
+  html:has(.contribution-planner, .long-term-shortlist),
+  body:has(.contribution-planner, .long-term-shortlist),
+  #root:has(.contribution-planner, .long-term-shortlist) { min-width: 0; }
 }
+
+.long-term-shortlist {
+  display: grid;
+  min-width: 0;
+  gap: .55rem;
+  overflow-wrap: anywhere;
+}
+.long-term-shortlist > details {
+  min-width: 0;
+  padding: .6rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.long-term-shortlist > details > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .55rem;
+  padding: 0;
+  list-style: none;
+}
+.long-term-shortlist-item {
+  display: grid;
+  min-width: 0;
+  gap: .45rem;
+  align-content: start;
+  padding: .55rem;
+  border-inline-start: 2px solid var(--border-bright);
+}
+.long-term-shortlist-item details > p { margin-top: .45rem; }

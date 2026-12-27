@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { buildInvestmentOpportunityBriefing, researchEvidenceTimeBounds } from '../../lib/discovery/investmentOpportunityBriefing.js'
+import { buildInvestmentOpportunityBriefing, DATED_RESEARCH_PRICE_MAX_AGE_MS, researchEvidenceTimeBounds } from '../../lib/discovery/investmentOpportunityBriefing.js'
 import { useMarketSession } from '../state/marketSessionState.js'
 import { LONG_TERM_QUOTE_AGE_MS } from '../../lib/intelligence/longTermPortfolioPricing.js'
 
@@ -13,7 +13,8 @@ export function useInvestmentEvidenceClock({ results, discovery, quotes, receive
     })),
       ...(discovery?.companyComparison?.companies ?? []).map(company => Date.parse(company.marginOfSafety?.expiresAt)),
       ...(discovery?.qualified ?? []).flatMap(candidate => [Date.parse(candidate.summary?.price?.expiresAt), Date.parse(candidate.proposedPlan?.quoteExpiresAt)]),
-      ...(quotes ?? []).map(quote => Date.parse(quote.provenance?.observedAt) + LONG_TERM_QUOTE_AGE_MS)]
+      ...(quotes ?? []).flatMap(quote => [LONG_TERM_QUOTE_AGE_MS, DATED_RESEARCH_PRICE_MAX_AGE_MS + 1]
+        .map(limit => Date.parse(quote.provenance?.observedAt) + limit))]
     // Compare with the time used for this render. If a boundary passed before
     // the effect ran, schedule an immediate recheck rather than skip it.
     const earliest = Math.min(...boundaries.filter(boundary => boundary > now))

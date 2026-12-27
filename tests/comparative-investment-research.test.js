@@ -88,6 +88,7 @@ describe('comparative investment intelligence', () => {
     expect(ranked.comparison.rankedGroups[0].peers).toMatchObject([{ symbol: 'AAPL', priority: 1, score: 4 }, { symbol: 'DELL', priority: 2, score: 3 }])
     expect(item(ranked, 'DELL').classifications).toContain('EMERGING_GROWTH_OPPORTUNITY')
     expect(item(ranked, 'DELL').classifications).toContain('FINANCIAL_DETERIORATION')
+    expect(ranked.shortlist.groups.find(group => group.key === 'DETERIORATING').items[0].candidate.symbol).toBe('DELL')
     const a = weak.candidates[0]
     const d = weak.candidates[1]
     expect(briefing([a, { ...d, comparisonSic: '3572' }]).comparison.rankedGroups).toEqual([])
@@ -192,6 +193,26 @@ describe('comparative investment intelligence', () => {
     expect(item(expired, 'AAPL')).toMatchObject({ financial: null, valuation: null, margin: null, score: null })
   })
 
+  it('uses a dated price only when its original capture qualified against the same then-available model', async () => {
+    const { candidates } = await screenFixtures({ AAPL: acquisitionFixture('AAPL') })
+    const quote = { symbol: 'AAPL', price: candidates[0].valuationSummary.range.base * .76,
+      instrumentIdentity: { mic: 'XNAS', currency: 'USD' },
+      provenance: { provider: 'fixture', observedAt: NOW, sourceObservedAt: NOW, receivedAt: NOW,
+        sourceTimestampStatus: 'VALID', dataStatus: 'LIVE', fallbackUsed: false, mock: false, delayed: false } }
+    const now = TIME + 91_000
+    const result = briefing(candidates, { now, quotes: [quote] })
+    expect(result.shortlist.dated).toMatchObject([{ candidate: { symbol: 'AAPL' }, entry: { position: 'ENTRY_TO_BASE' } }])
+    expect(result.shortlist.currentEntryCount).toBe(0)
+    expect(result.recommendations).toEqual([])
+    expect(briefing(candidates, { now: Date.parse(candidates[0].expiresAt) + 1, quotes: [quote] }).shortlist.dated).toHaveLength(1)
+    for (const provenance of [{ dataStatus: 'STALE' }, { fallbackUsed: true }, { sourceTimestampStatus: 'MALFORMED' },
+      { receivedAt: new Date(TIME - 1).toISOString() }, { delayed: true }, { observedAt: new Date(TIME - 86_400_000).toISOString() }]) {
+      expect(briefing(candidates, { now, quotes: [{ ...quote, provenance: { ...quote.provenance, ...provenance } }] }).shortlist.dated).toEqual([])
+    }
+    expect(briefing(candidates, { now, quotes: [quote, { ...quote, price: 100 }] }).shortlist.dated).toEqual([])
+    expect(briefing(candidates, { now: TIME + 8 * 86_400_000, quotes: [quote] }).shortlist.dated).toEqual([])
+  })
+
   it('uses appropriate issuer profiles and retains fund evidence without corporate ranking', async () => {
     const { candidates } = await screenFixtures({ JPM: acquisitionFixture('JPM', '6021'), PLD: acquisitionFixture('PLD', '6798'), AAPL: acquisitionFixture('AAPL') })
     const page = await screenInvestmentResearch({ offset: RESEARCH_SCREEN_SYMBOLS.indexOf('VTI'), limit: 1, now: NOW, fundamentalService: {} })
@@ -202,6 +223,7 @@ describe('comparative investment intelligence', () => {
     }
     expect(result.comparison.rankedGroups).toEqual([])
     expect(page.providerBudget.maxSecRequests).toBe(0)
+    expect(result.shortlist.groups.find(group => group.key === 'FUND').items[0].candidate.symbol).toBe('VTI')
   })
 
   it('accepts only matching validated filing excerpts for comparative business research', async () => {

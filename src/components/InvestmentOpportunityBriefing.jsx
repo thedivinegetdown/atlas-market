@@ -1,6 +1,7 @@
 import { researchSourceUrl } from '../../lib/discovery/investmentOpportunityBriefing.js'
 import { InvestmentScreenEvidence } from './InvestmentScreenEvidence.jsx'
 import { ComparativeInvestmentResearch } from './ComparativeInvestmentResearch.jsx'
+import { InvestmentOpportunityShortlist } from './InvestmentOpportunityShortlist.jsx'
 import { useInvestmentOpportunityBriefing } from '../hooks/useInvestmentOpportunityBriefing.js'
 import { modeledMarginOfSafetyReference } from '../../lib/intelligence/longTermActionPolicyDefinition.js'
 
@@ -62,6 +63,7 @@ export function InvestmentOpportunityBriefing({ results, changes, discovery, rec
     <h3>Investment opportunity briefing</h3>
     <p>Two-minute research review · deterministic financial evidence · no portfolio information or additional acquisition required.</p>
     <p role="status"><strong>{briefing.screened}/{briefing.total} securities screened</strong>{briefing.screened ? <> · {briefing.qualified} research-qualified · {briefing.valuationQualified} valuation-qualified · {briefing.needsEvidence} requiring current or additional evidence ({briefing.pending ? `${briefing.pending} awaiting timestamp alignment · ` : ''}{briefing.expired} expired or unavailable).</> : ' · no screening evidence available yet.'}</p>
+    <InvestmentOpportunityShortlist shortlist={briefing.shortlist} hasContributionReview={Boolean(discovery?.weeklyContribution)} ResearchLink={ResearchLink} />
     {briefing.leaders.length ? <>
       <h4>Research leaders by comparable group</h4><p>Showing {briefing.leaders.length} of {briefing.peerGroupCount} industry and cash-expenditure group leaders, ordered by snapshot size rank.</p>
       <div className="investment-briefing-grid">{briefing.leaders.map(item => <ResearchOpportunity key={item.candidate.symbol} item={item} ResearchLink={ResearchLink} />)}</div>
@@ -78,7 +80,7 @@ export function InvestmentOpportunityBriefing({ results, changes, discovery, rec
       <strong>{candidate.symbol}</strong> · {current ? candidate.reasons?.[0] ?? candidate.suitability?.evidence ?? 'Further evidence required.' : freshnessStatus === 'PENDING_TIMESTAMP_ALIGNMENT' ? 'Awaiting timestamp alignment.' : 'Current evidence unavailable or expired.'} · <Source url={candidate.sourceUrl}>Source</Source>
     </li>)}</ul><p>See screening results for remaining gaps.</p></details> : null}
     <details><summary>Compare long-term research candidates</summary><ComparativeInvestmentResearch comparison={briefing.comparison} ResearchLink={ResearchLink} /></details>
-    <h4>Actionable investment recommendations</h4>
+    <h4>Personalized proposals for human review</h4>
     {briefing.recommendations.length ? <>
       <p>{briefing.recommendationCount} existing portfolio proposals eligible for human review. Review the complete evaluation below.</p>
       <ul>{briefing.recommendations.map(candidate => <li key={candidate.symbol}>

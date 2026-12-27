@@ -133,7 +133,7 @@ function WeeklyContributionReview({ review, now }) {
   const { selection, alternatives, exclusions, risks } = review
   const current = selection && Date.parse(selection.expiresAt) >= now
   const competing = alternatives.filter(({ expiresAt }) => Date.parse(expiresAt) >= now)
-  return <section aria-label="Weekly contribution review">
+  return <section id="weekly-contribution-review" aria-label="Weekly contribution review">
     <h3>Weekly contribution review</h3>
     <p>{current ? review.reason : selection ? 'Keep cash while the previous proposal is refreshed.' : review.reason}</p>
     {current ? <>
