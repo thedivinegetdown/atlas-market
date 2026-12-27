@@ -3,13 +3,14 @@ import { createDurableDiscoveryRepository } from '../../lib/discovery/durableDis
 import { createOpportunityQuoteEvaluation } from '../../lib/discovery/opportunityQuoteEvaluation.js'
 import { createMarketDataService } from '../../lib/market/marketDataService.js'
 import { reserveDashboardCredits } from '../../lib/market/dashboardCreditReservation.js'
+import { creditBudget } from '../../lib/market/creditBudget.js'
 
 const error = (statusCode, code, message) => ({ ok: false, statusCode, error: { code, message } })
 
 export function createLongTermOpportunityQuotesHandler({ marketDataService, discoveryRepository, reserveCredits = reserveDashboardCredits,
   clock = () => new Date().toISOString(), env = process.env, ...options } = {}) {
   const evaluate = createOpportunityQuoteEvaluation({ clock, marketDataService: marketDataService ?? createMarketDataService({
-    twelveDataApiKey: env.TWELVEDATA_API_KEY ?? '',
+    twelveDataApiKey: env.TWELVEDATA_API_KEY ?? '', budget: creditBudget,
   }) })
   const active = new Set()
   return createOrganizationAuthenticatedApiHandler(async ({ query, body, tenantContext, user, membership, repository }) => {
