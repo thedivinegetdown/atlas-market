@@ -8,6 +8,7 @@ const CASH_LABELS = { operatingCashFlow: 'Operating cash flow', capitalExpenditu
 const BORROWING_LABELS = {
   currentLongTermDebt: 'Current maturities of long-term debt', noncurrentLongTermDebt: 'Noncurrent long-term debt',
   shortTermBorrowings: 'Short-term borrowing / commercial paper liability', reportedLongTermDebt: 'Reported long-term debt including current portion',
+  reconciledLongTermDebt: 'Long-term debt at carrying value, including current maturities',
   financeLeaseLiability: 'Finance lease liability', operatingLeaseLiability: 'Operating lease liability', totalBorrowing: 'Aligned borrowing components',
 }
 const screenNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -33,7 +34,7 @@ function FinancialMetrics({ metrics }) {
 
 function DollarObservations({ observations, labels }) {
   return <dl>{Object.entries(observations).map(([key, observation]) => <div key={key}><dt>{labels[key]}</dt>
-    <dd>{observation ? <>{usd.format(observation.value)} USD · {observation.start ? `${observation.start} to ` : 'As of '}{observation.end} · <SourceLink url={observation.sourceUrl} /> · {observation.concept}</> : 'Unavailable for the current reporting period'}</dd>
+    <dd>{observation ? <>{usd.format(observation.value)} USD · {observation.start ? `${observation.start} to ` : 'As of '}{observation.end} · <SourceLink url={observation.sourceUrl} /> · {observation.provenance?.basis ?? observation.concept}</> : 'Unavailable for the current reporting period'}</dd>
   </div>)}</dl>
 }
 
@@ -74,9 +75,36 @@ function CyclicalValuationDetails({ summary }) {
   </details>
 }
 
+function NormalizedEarningsDetails({ summary }) {
+  const model = summary.normalizedEarningsModel
+  const reference = modeledMarginOfSafetyReference(summary.range)
+  return <details className="financial-screen-evidence"><summary>Normalized earnings valuation and downside</summary>
+    <p>Research estimates use common earnings after interest and tax, excluding separately identified nonoperating income. Reported cash conversion limits the earnings anchor.</p>
+    <p>Modeled earnings anchor {dollars(model.referenceEarningsPerShare)} per share. Cash cross-check {billions(model.cashProxy)}.</p>
+    {Number.isFinite(model.trailingLeasePrincipal) && Number.isFinite(model.trailingLeaseAdditions)
+      ? <p>Trailing finance lease principal {dollars(model.trailingLeasePrincipal / 1e6)}M. New finance lease assets {dollars(model.trailingLeaseAdditions / 1e6)}M. The cash cross-check deducts the larger amount.</p>
+      : null}
+    {reference ? <p>Conditional {reference.marginPercent}% margin-of-safety reference {dollars(reference.value)} per share.</p> : null}
+    <dl>{Object.entries(model.scenarios).map(([name, scenario]) => <div key={name}>
+      <dt>{name[0].toUpperCase() + name.slice(1)}</dt><dd>{dollars(scenario.intrinsicValuePerShare)} per share · {scenario.assumptions.earningsMultiple}× multiple and {percent(scenario.assumptions.earningsFactor)} of normalized earnings</dd>
+    </div>)}</dl>
+    <p>Combined adverse assumptions give {dollars(model.stress.valuePerShare)} per share.</p>
+    <dl>{model.sensitivity.map(factor => <div key={factor.key}><dt>{factor.label}</dt>
+      <dd>{factor.cells.map(cell => (factor.key === 'earningsMultiple' ? cell.input + '×' : percent(cell.input)) + ' → ' + dollars(cell.valuePerShare)).join(' · ')}</dd>
+    </div>)}</dl>
+    <h4>Normalized earnings from reported periods</h4>
+    <dl>{model.history.map(period => <div key={period.end}><dt>{period.end}</dt>
+      <dd>{billions(period.value)} · <SourceLink url={period.sourceUrl} /></dd>
+    </div>)}</dl>
+    <ul>{model.findings.map(finding => <li key={finding.section}>{finding.summary} <SourceLink url={finding.sourceUrl} /></li>)}</ul>
+    <ul>{model.limitations.map(limitation => <li key={limitation}>{limitation}</li>)}</ul>
+  </details>
+}
+
 export function InvestmentScreenEvidence({ candidate, valuationCurrent = false }) {
   return <>
     {valuationCurrent && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.cyclicalModel ? <CyclicalValuationDetails summary={candidate.valuationSummary} /> : null}
+    {valuationCurrent && candidate.valuationStatus === 'VALUATION_QUALIFIED' && candidate.valuationSummary?.normalizedEarningsModel ? <NormalizedEarningsDetails summary={candidate.valuationSummary} /> : null}
     {candidate.metrics ? <FinancialMetrics metrics={candidate.metrics} /> : null}
     {candidate.cashFlowEvidence ? <details className="financial-screen-evidence"><summary>Cash-flow evidence by reporting period</summary>
       {Object.entries(candidate.cashFlowEvidence).map(([period, observations]) => <section key={period}>

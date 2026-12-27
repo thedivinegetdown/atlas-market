@@ -148,6 +148,7 @@
       "symbol": "MA",
       "cik": "0001141391",
       "issuer": "Mastercard Inc",
+      "verifiedFilingNames": [{ "name": "Mastercard Incorporated", "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001141391.json", "verifiedOn": "2026-12-26" }],
       "secTicker": "MA",
       "exchange": "NYSE"
     },
@@ -383,6 +384,7 @@
       "symbol": "LRCX",
       "cik": "0000707549",
       "issuer": "LAM RESEARCH CORP",
+      "verifiedFilingNames": [{ "name": "LAM RESEARCH CORPORATION", "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000707549.json", "verifiedOn": "2026-12-26" }],
       "secTicker": "LRCX",
       "exchange": "Nasdaq"
     },
